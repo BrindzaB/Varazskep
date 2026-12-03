@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import Link from "next/link";
 import MalfiniProductCard from "@/components/shop/MalfiniProductCard";
 import ProductCard from "@/components/shop/ProductCard";
 import CategoryIcon from "@/components/shop/CategoryIcon";
@@ -53,10 +54,6 @@ interface CategoryTab {
 }
 
 const PAGE_SIZE = 30;
-
-// Shared by the search box and the sort select so the two match side by side.
-const FIELD_CLASS =
-  "h-10 w-full rounded-lg border border-border-light bg-white text-sm text-charcoal focus:border-brand-blue focus:outline-none";
 
 interface Props {
   clothingProducts: ClothingProduct[];
@@ -188,19 +185,6 @@ export default function ProductsPageClient({
     return sortProducts(items, sort, (i) => i.product.name, itemPrice);
   }, [allItems, effectiveGender, selectedTab, query, sort]);
 
-  // Products per tile under the current gender and search, so the shelf shows where
-  // there is anything to find.
-  const tabCounts = useMemo<Record<string, number>>(() => {
-    const counts: Record<string, number> = {};
-    for (const tab of tabs) {
-      const tabGender = tab.kind === "local" ? "Összes" : gender;
-      counts[tab.key] = allItems.filter((item) =>
-        matchesFilters(item, tab, tabGender, query),
-      ).length;
-    }
-    return counts;
-  }, [tabs, allItems, gender, query]);
-
   // Popular products in the admin's order; a key whose product is no longer listed
   // (inactive, removed, out of the designer catalogue) is skipped.
   const popularItems = useMemo<ListItem[]>(() => {
@@ -235,190 +219,231 @@ export default function ProductsPageClient({
 
   return (
     <>
-      {tabs.length > 2 && (
-        // The "shelf": one row of category tiles, scrolled sideways (with snap) when
-        // they do not fit, so new admin categories never break the layout. Vertical
-        // padding leaves room for the hover lift inside the scroll box.
-        <div className="-mx-1 mb-4 grid snap-x snap-mandatory auto-cols-[minmax(6.5rem,1fr)] grid-flow-col gap-2.5 overflow-x-auto px-1 pb-2 pt-1 [scrollbar-width:none] sm:auto-cols-[minmax(7rem,1fr)]">
-          {tabs.map((tab) => {
-            const active = categoryKey === tab.key;
-            const count = tabCounts[tab.key] ?? 0;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setCategoryKey(tab.key)}
-                aria-pressed={active}
-                className={`group flex snap-start flex-col items-center gap-1.5 rounded-xl px-2.5 pb-3 pt-3.5 text-center transition duration-150 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue ${
-                  active
-                    ? "bg-brand-blue text-white [--icon-fill:theme(colors.white)]"
-                    : "bg-off-white text-charcoal-dark ring-1 ring-inset ring-border-light [--icon-fill:#9fd9f4] hover:ring-brand-blue/50"
-                }`}
-              >
-                <CategoryIcon
-                  icon={tab.icon}
-                  className={`h-10 w-10 sm:h-12 sm:w-12 ${active ? "text-[#0b3d57]" : "text-charcoal-dark"}`}
-                />
-                <span className="text-sm font-semibold leading-tight">
-                  {tab.label}
-                </span>
-                <span
-                  className={`text-xs ${active ? "text-white/85" : "text-muted"}`}
-                >
-                  {count} termék
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Gender filter + search + sort row */}
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        {showGenderFilter && (
-          // Segmented control: the chosen option is a raised white "key" on a grey track.
-          <div
-            role="group"
-            aria-label="Kinek?"
-            title={
-              genderDisabled ? "Ebben a kategóriában nincs nemek szerinti szűrés" : undefined
-            }
-            className={`inline-flex rounded-xl bg-border-light/70 p-1 transition-opacity ${
-              genderDisabled ? "pointer-events-none opacity-40" : ""
-            }`}
-          >
-            {GENDER_FILTERS.map((g) => {
-              const active = gender === g && !genderDisabled;
-              return (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => setGender(g)}
-                  disabled={genderDisabled}
-                  aria-pressed={active}
-                  className={`h-8 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
-                    active
-                      ? "bg-white text-charcoal-dark shadow-sm"
-                      : "text-muted hover:text-charcoal-dark"
-                  }`}
-                >
-                  {g}
-                </button>
-              );
-            })}
+      {/* Blue hero band: title, the order-form link and the round category buttons. */}
+      <div className="bg-brand-blue px-4 pb-16 pt-8 text-white">
+        <div className="mx-auto max-w-layout">
+          <div className="grid grid-cols-1 items-center gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <h1 className="text-[2rem] font-extrabold text-white leading-tight tracking-tight sm:text-5xl">
+              Válassz terméket
+            </h1>
+            {/* Alternative for larger (typically corporate) orders — kept secondary
+                to the designer on purpose. On phones it goes under the subtitle. */}
+            <Link
+              href="/megrendelo-lap"
+              className="row-start-3 justify-self-start whitespace-nowrap rounded-full bg-white px-[18px] py-2.5 text-sm font-semibold text-charcoal-dark transition-colors hover:bg-white/90 sm:row-start-auto"
+            >
+              Rendelés megrendelő lapon
+            </Link>
+            <p className="text-white/85 sm:col-span-2">
+              {filtered.length} termék, egyedi nyomtatással
+            </p>
           </div>
-        )}
-        <div className="flex w-full flex-1 flex-wrap items-center gap-3 sm:w-auto">
-          <label className="relative min-w-[14rem] flex-1">
-            <span className="sr-only">Keresés terméknévre</span>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Keresés terméknévre…"
-              className={`${FIELD_CLASS} pl-9 pr-3`}
-            />
-          </label>
-          {/* Native select chrome differs per browser — drawn by hand so it matches
-              the search box in height, border and rounding. */}
-          <label className="relative w-full sm:w-56">
-            <span className="sr-only">Rendezés</span>
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as ProductSort)}
-              className={`${FIELD_CLASS} cursor-pointer appearance-none pl-3 pr-9`}
-            >
-              <option value="name">Név szerint (A–Z)</option>
-              <option value="price-asc">Ár szerint növekvő</option>
-              <option value="price-desc">Ár szerint csökkenő</option>
-            </select>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-              aria-hidden="true"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </label>
+
+          {tabs.length > 2 && (
+            // Phones: one sideways-scrolling row. Tablets: rows of four. Desktop: one
+            // row, every button the same width.
+            <div className="-mr-4 mt-7 flex snap-x snap-mandatory gap-1 overflow-x-auto pr-4 [scrollbar-width:none] sm:mr-0 sm:grid sm:grid-cols-4 sm:gap-x-2 sm:gap-y-[18px] sm:overflow-visible sm:pr-0 lg:flex lg:gap-2">
+              {tabs.map((tab) => {
+                const active = categoryKey === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setCategoryKey(tab.key)}
+                    aria-pressed={active}
+                    className="group flex w-[86px] flex-none snap-start flex-col items-center gap-2 text-center text-[13px] font-semibold leading-tight sm:w-auto sm:text-sm lg:min-w-0 lg:flex-1"
+                  >
+                    <span
+                      className={`grid h-14 w-14 place-items-center rounded-full transition-colors sm:h-16 sm:w-16 ${
+                        active
+                          ? "bg-white text-brand-blue"
+                          : "bg-white/15 text-white group-hover:bg-white/25"
+                      }`}
+                    >
+                      <CategoryIcon icon={tab.icon} variant="solid" className="h-7 w-7" />
+                    </span>
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      {showPopular && (
-        <section className="mb-8 rounded border-2 border-brand-blue p-3 sm:p-5">
-          <h2 className="mb-4 text-lg font-bold uppercase text-brand-blue">
-            Népszerű termékek
-          </h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {popularItems.map((item) => (
-              <ProductListCard key={itemKey(item)} item={item} />
-            ))}
+      <div className="px-4">
+        <div className="mx-auto max-w-layout">
+          {/* Filter bar floating over the band's edge. One row on desktop; from tablet
+              down the gender buttons get their own row; on phones everything stacks,
+              each control full width. */}
+          <div
+            className={`relative -mt-[30px] grid grid-cols-1 gap-2 rounded-3xl bg-white p-2 shadow-[0_10px_30px_rgb(16_24_40/0.10)] sm:grid-cols-[minmax(0,1fr)_230px] ${
+              showGenderFilter
+                ? "lg:grid-cols-[auto_minmax(0,1fr)_230px] lg:rounded-full"
+                : "sm:rounded-full"
+            }`}
+          >
+            {showGenderFilter && (
+              <div
+                role="group"
+                aria-label="Kinek?"
+                title={
+                  genderDisabled
+                    ? "Ebben a kategóriában nincs nemek szerinti szűrés"
+                    : undefined
+                }
+                className={`flex gap-1 transition-opacity sm:col-span-2 lg:col-span-1 ${
+                  genderDisabled ? "pointer-events-none opacity-35" : ""
+                }`}
+              >
+                {GENDER_FILTERS.map((g) => {
+                  const active = gender === g && !genderDisabled;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGender(g)}
+                      disabled={genderDisabled}
+                      aria-pressed={active}
+                      className={`h-[42px] flex-1 rounded-full px-2 text-sm font-semibold transition-colors sm:px-[18px] ${
+                        active
+                          ? "bg-brand-blue text-white"
+                          : "text-muted hover:text-charcoal-dark"
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <label className="flex h-[42px] items-center gap-2 rounded-full bg-surface px-[18px] text-muted focus-within:ring-2 focus-within:ring-brand-blue">
+              <span className="sr-only">Keresés terméknévre</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                className="h-4 w-4 shrink-0"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Keresés terméknévre…"
+                className="h-full w-full bg-transparent text-[15px] text-charcoal-dark outline-none placeholder:text-muted"
+              />
+            </label>
+            {/* Native select chrome differs per browser — the arrow is drawn by hand. */}
+            <label className="relative">
+              <span className="sr-only">Rendezés</span>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as ProductSort)}
+                className="h-[42px] w-full cursor-pointer appearance-none rounded-full bg-surface pl-[18px] pr-11 text-sm font-semibold text-charcoal-dark outline-none focus:ring-2 focus:ring-brand-blue"
+              >
+                <option value="name">Név szerint (A–Z)</option>
+                <option value="price-asc">Ár szerint növekvő</option>
+                <option value="price-desc">Ár szerint csökkenő</option>
+              </select>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </label>
           </div>
-        </section>
-      )}
 
-      {/* Product grid */}
-      {filtered.length === 0 ? (
-        <p className="py-16 text-center text-muted">
-          {query.trim()
-            ? `Nincs a(z) „${query.trim()}” keresésnek megfelelő termék.`
-            : "Nincs termék a kiválasztott szűrőknek megfelelően."}
-        </p>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {pageItems.map((item) => (
-              <ProductListCard key={itemKey(item)} item={item} />
-            ))}
-          </div>
-
-          {/* Pagination */}
-          {pageCount > 1 && (
-            <div className="mt-10 flex flex-wrap justify-center gap-2">
-              {Array.from({ length: pageCount }, (_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setPage(i)}
-                  className={`h-9 w-9 rounded border text-sm font-medium transition-colors ${
-                    page === i
-                      ? "border-brand-blue bg-brand-blue text-white"
-                      : "border-border-light text-charcoal hover:border-brand-blue hover:text-brand-blue"
-                  }`}
-                >
-                  {i + 1}
-                </button>
-              ))}
-            </div>
+          {showPopular && (
+            <section className="mt-10">
+              <h2 className="mb-3.5 text-[22px] font-extrabold tracking-tight text-charcoal-dark">
+                Népszerű most
+              </h2>
+              {/* One row; scrolls sideways (with snap) where the cards do not fit. */}
+              <div className="grid snap-x snap-mandatory auto-cols-[minmax(13rem,1fr)] grid-flow-col gap-4 overflow-x-auto pb-1 [scrollbar-width:none]">
+                {popularItems.map((item) => (
+                  <div key={itemKey(item)} className="grid snap-start">
+                    <ProductListCard item={item} popular />
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
-        </>
-      )}
+
+          <section className="mt-10 pb-14">
+            <h2 className="mb-3.5 text-[22px] font-extrabold tracking-tight text-charcoal-dark">
+              {selectedTab.kind === "all" ? "Összes termék" : selectedTab.label}
+            </h2>
+            {filtered.length === 0 ? (
+              <p className="rounded-3xl bg-white px-6 py-16 text-center text-muted">
+                {query.trim()
+                  ? `Nincs a(z) „${query.trim()}” keresésnek megfelelő termék.`
+                  : "Nincs termék a kiválasztott szűrőknek megfelelően."}
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+                  {pageItems.map((item) => (
+                    <ProductListCard key={itemKey(item)} item={item} />
+                  ))}
+                </div>
+
+                {pageCount > 1 && (
+                  <div className="mt-9 flex flex-wrap justify-center gap-1.5">
+                    {Array.from({ length: pageCount }, (_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setPage(i)}
+                        aria-current={page === i ? "page" : undefined}
+                        className={`h-[42px] min-w-[42px] rounded-full px-3 text-sm font-semibold transition-colors ${
+                          page === i
+                            ? "bg-brand-blue text-white"
+                            : "bg-white text-charcoal-dark hover:text-brand-blue"
+                        }`}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      </div>
     </>
   );
 }
 
-function ProductListCard({ item }: { item: ListItem }) {
+function ProductListCard({
+  item,
+  popular = false,
+}: {
+  item: ListItem;
+  popular?: boolean;
+}) {
   return item.type === "malfini" ? (
-    <MalfiniProductCard product={item.product} minPrice={item.product.minPrice} />
+    <MalfiniProductCard
+      product={item.product}
+      minPrice={item.product.minPrice}
+      popular={popular}
+    />
   ) : (
-    <ProductCard product={item.product} />
+    <ProductCard product={item.product} popular={popular} />
   );
 }

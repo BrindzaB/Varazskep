@@ -6,6 +6,7 @@ import { formatHuf } from "@/lib/utils/format";
 import type { MalfiniProduct, MalfiniVariant } from "@/lib/malfini/types";
 import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import {
+  PRODUCT_CARD_BADGE_CLASS,
   PRODUCT_CARD_CLASS,
   PRODUCT_CARD_IMAGE_INSET_CLASS,
 } from "@/components/shop/productCardStyles";
@@ -13,6 +14,8 @@ import {
 interface MalfiniProductCardProps {
   product: MalfiniProduct;
   minPrice: number;
+  // Shows the "Népszerű" badge (the popular row on the Termékek page).
+  popular?: boolean;
 }
 
 function getFrontImage(variant: MalfiniVariant): string | null {
@@ -22,6 +25,7 @@ function getFrontImage(variant: MalfiniVariant): string | null {
 export default function MalfiniProductCard({
   product,
   minPrice,
+  popular = false,
 }: MalfiniProductCardProps) {
   // Only variants with a front image — mirrors the filter used on the detail page.
   const visibleVariants = product.variants.filter((v) =>
@@ -45,6 +49,7 @@ export default function MalfiniProductCard({
     >
       {/* Product image — 1:1 aspect ratio */}
       <div className="relative aspect-square w-full overflow-hidden bg-white">
+        {popular && <span className={PRODUCT_CARD_BADGE_CLASS}>Népszerű</span>}
         {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -74,51 +79,48 @@ export default function MalfiniProductCard({
         )}
       </div>
 
-      {/* Card body */}
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="line-clamp-2 text-base font-semibold text-charcoal">
+      {/* Card body: name and price on one line, gender and colours under them. The
+          whole card is the link, so no separate button. */}
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <h2 className="text-[15px] font-bold text-charcoal-dark">
             {product.name}
-            <span className="font-mono text-xs font-normal text-muted ml-1">{product.code}</span>
+            <span className="ml-1 text-xs font-normal text-muted">{product.code}</span>
           </h2>
-          {genderLabel && (
-            <span className="shrink-0 whitespace-nowrap text-xs text-muted">
-              {genderLabel}
-            </span>
-          )}
+          <p className="whitespace-nowrap text-[15px] font-bold text-charcoal-dark">
+            {minPrice > 0 ? (
+              <>
+                {formatHuf(minPrice)}
+                <span className="font-normal text-muted">-tól</span>
+              </>
+            ) : (
+              "—"
+            )}
+          </p>
         </div>
 
-        {/* Color swatches — max 4 visible, remainder shown as "+x" */}
-        {visibleVariants.length > 0 && (
-          <div className="mt-2 flex items-center gap-1">
-            {visibleVariants.slice(0, 4).map((v) => (
-              <img
-                key={v.code}
-                src={v.colorIconLink}
-                alt={v.name}
-                title={v.name}
-                onMouseEnter={() => setHoveredVariant(v)}
-                onMouseLeave={() => setHoveredVariant(null)}
-                className="h-5 w-5 rounded-full object-cover cursor-pointer"
-              />
-            ))}
-            {visibleVariants.length > 4 && (
-              <span className="text-xs text-muted">+{visibleVariants.length - 4}</span>
-            )}
-          </div>
-        )}
-
-        {/* The whole card is the link, so no separate button. */}
-        <p className="mt-auto whitespace-nowrap pt-4 text-sm font-medium text-charcoal">
-          {minPrice > 0 ? (
-            <>
-              {formatHuf(minPrice)}
-              <span className="font-normal text-muted">-tól</span>
-            </>
-          ) : (
-            "—"
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <span className="text-[13px] text-muted">{genderLabel ?? ""}</span>
+          {/* Color swatches — max 4 visible, remainder shown as "+x" */}
+          {visibleVariants.length > 0 && (
+            <div className="flex items-center gap-1">
+              {visibleVariants.slice(0, 4).map((v) => (
+                <img
+                  key={v.code}
+                  src={v.colorIconLink}
+                  alt={v.name}
+                  title={v.name}
+                  onMouseEnter={() => setHoveredVariant(v)}
+                  onMouseLeave={() => setHoveredVariant(null)}
+                  className="h-4 w-4 cursor-pointer rounded-full object-cover ring-1 ring-black/10"
+                />
+              ))}
+              {visibleVariants.length > 4 && (
+                <span className="text-xs text-muted">+{visibleVariants.length - 4}</span>
+              )}
+            </div>
           )}
-        </p>
+        </div>
       </div>
     </Link>
   );

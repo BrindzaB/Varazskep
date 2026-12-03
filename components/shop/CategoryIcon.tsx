@@ -89,12 +89,120 @@ const PATHS: Record<CategoryIconKey, Shape[]> = {
   ],
 };
 
+// Solid glyphs for the storefront: one flat shape in currentColor, no outline. Holes
+// (placket, ribbon, lens) are cut with evenodd; `line` parts (handles, cords) are thin
+// strokes in the same colour.
+type Solid = { fill: string[]; line?: string[]; lineWidth?: number };
+
+const SOLID: Record<CategoryIconKey, Solid> = {
+  all: {
+    fill: [
+      "M4.5 3h5A1.5 1.5 0 0 1 11 4.5v5A1.5 1.5 0 0 1 9.5 11h-5A1.5 1.5 0 0 1 3 9.5v-5A1.5 1.5 0 0 1 4.5 3Z",
+      "M14.5 3h5A1.5 1.5 0 0 1 21 4.5v5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 13 9.5v-5A1.5 1.5 0 0 1 14.5 3Z",
+      "M4.5 13h5a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 9.5 21h-5A1.5 1.5 0 0 1 3 19.5v-5A1.5 1.5 0 0 1 4.5 13Z",
+      "M14.5 13h5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-5a1.5 1.5 0 0 1 1.5-1.5Z",
+    ],
+  },
+  tshirt: {
+    fill: ["M8.5 3 3 5.6 1.6 10.4l3.3 1.2.9-2V21h12.4V9.6l.9 2 3.3-1.2L21 5.6 15.5 3c-.6 1.6-1.9 2.5-3.5 2.5S9.1 4.6 8.5 3Z"],
+  },
+  sweatshirt: {
+    fill: ["M8.8 2.8 4.6 4.6 1.8 16.6l3 .9 2-6.6V21h10.4V10.9l2 6.6 3-.9-2.8-12-4.2-1.8c-.4 1.7-1.7 2.8-3.2 2.8s-2.8-1.1-3.2-2.8Z"],
+  },
+  polo: {
+    fill: [
+      "M8.5 3 3 5.6 1.6 10.4l3.3 1.2.9-2V21h12.4V9.6l.9 2 3.3-1.2L21 5.6 15.5 3 12 6.6Zm2.9 4.8v3.4h1.2V7.8Z",
+      "M8.6 2.4 10.2 1.6 12 4.4l1.8-2.8 1.6.8L12 6.1Z",
+    ],
+  },
+  mug: {
+    fill: ["M3.5 7h13v10a4 4 0 0 1-4 4h-5a4 4 0 0 1-4-4Z"],
+    line: ["M16.5 9.5h1.3a2.75 2.75 0 0 1 0 5.5h-1.3"],
+    lineWidth: 2,
+  },
+  pillow: {
+    fill: ["M3.5 4.5c3 1.4 14 1.4 17 0-1.4 3-1.4 12 0 15-3-1.4-14-1.4-17 0 1.4-3 1.4-12 0-15Z"],
+  },
+  bag: {
+    fill: ["M4 7.5h16L19 21H5Z"],
+    line: ["M8.5 7.5V6a3.5 3.5 0 0 1 7 0v1.5"],
+    lineWidth: 1.8,
+  },
+  tote: {
+    fill: ["M3.5 9.5h17l-1 11.5h-15Z"],
+    line: ["M8.2 9.5V7.2a3.8 3.8 0 0 1 7.6 0v2.3"],
+    lineWidth: 1.6,
+  },
+  gymbag: {
+    fill: ["M7.2 8.2h9.6L19.4 21H4.6Z"],
+    line: [
+      "M12 7.6C10.4 3.2 6.6 3 6.2 6S5.4 15 4.6 21",
+      "M12 7.6c1.6-4.4 5.4-4.6 5.8-1.6s.8 9 1.6 15",
+    ],
+  },
+  gift: {
+    fill: [
+      "M3 7.5h18v2.8H3Z",
+      "M4 11.3h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Zm7.2 0v9.7h1.6v-9.7Z",
+    ],
+    line: ["M12 7.5C11 4.5 7 3.5 7 6s3 1.5 5 1.5 5 1 5-1.5-4-1.5-5 1.5"],
+    lineWidth: 1.6,
+  },
+  image: {
+    fill: [
+      "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm4 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM5 18.5h14l-4.5-5.5-3 3.5-2-2Z",
+    ],
+  },
+  phone: {
+    fill: ["M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm4 15.5V19h2v-1.5Z"],
+  },
+  key: {
+    fill: ["M7.5 10a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm0 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"],
+    line: ["m11.4 11.6 9.6-9.6", "m15.5 7.5 2.5 2.5", "m18.5 4.5 2 2"],
+    lineWidth: 2,
+  },
+  tag: {
+    fill: [
+      "M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42zM7.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z",
+    ],
+  },
+};
+
 interface Props {
   icon: CategoryIconKey;
   className?: string;
+  // "line" (default): outline drawing, used in the admin icon picker.
+  // "solid": flat glyph without outline, used on the storefront.
+  variant?: "line" | "solid";
 }
 
-export default function CategoryIcon({ icon, className }: Props) {
+export default function CategoryIcon({ icon, className, variant = "line" }: Props) {
+  if (variant === "solid") {
+    const glyph = SOLID[icon];
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        className={className}
+        aria-hidden="true"
+      >
+        {glyph.fill.map((d) => (
+          <path key={d} d={d} fill="currentColor" fillRule="evenodd" />
+        ))}
+        {glyph.line?.map((d) => (
+          <path
+            key={d}
+            d={d}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={glyph.lineWidth ?? 1.4}
+            strokeLinecap="round"
+          />
+        ))}
+      </svg>
+    );
+  }
+
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"

@@ -6,15 +6,18 @@ import { formatHuf, getMinPrice } from "@/lib/utils/format";
 import { COLOR_MAP } from "@/lib/utils/colors";
 import type { ProductWithVariants } from "@/lib/services/product";
 import {
+  PRODUCT_CARD_BADGE_CLASS,
   PRODUCT_CARD_CLASS,
   PRODUCT_CARD_IMAGE_FULL_CLASS,
 } from "@/components/shop/productCardStyles";
 
 interface ProductCardProps {
   product: ProductWithVariants;
+  // Shows the "Népszerű" badge (the popular row on the Termékek page).
+  popular?: boolean;
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product, popular = false }: ProductCardProps) {
   const minPrice = getMinPrice(product.variants);
   const uniqueColors = Array.from(new Set(product.variants.map((v) => v.color)));
 
@@ -45,6 +48,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     >
       {/* Product image — 1:1 aspect ratio */}
       <div className="relative aspect-square w-full overflow-hidden bg-white">
+        {popular && <span className={PRODUCT_CARD_BADGE_CLASS}>Népszerű</span>}
         {displayImageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -74,21 +78,33 @@ export default function ProductCard({ product }: ProductCardProps) {
         )}
       </div>
 
-      {/* Card body */}
-      <div className="flex flex-1 flex-col p-4">
-        <h2 className="text-base font-semibold text-charcoal">
-          {product.name}
-        </h2>
+      {/* Card body: same layout as the Malfini card — name and price on one line,
+          description and colours under them. The whole card is the link. */}
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <h2 className="text-[15px] font-bold text-charcoal-dark">{product.name}</h2>
+          <p className="whitespace-nowrap text-[15px] font-bold text-charcoal-dark">
+            {formatHuf(minPrice)}
+            {product.variants.length > 1 && (
+              <span className="font-normal text-muted">-tól</span>
+            )}
+          </p>
+        </div>
 
-        {/* Color swatches — max 4 visible, remainder shown as "+x" */}
-        {uniqueColors.length > 0 && (
-          <div className="mt-2 flex items-center gap-1">
+        {product.description && (
+          <p className="line-clamp-2 text-[13px] text-muted">{product.description}</p>
+        )}
+
+        {/* Color swatches — max 4 visible, remainder shown as "+x". A single colour
+            (e.g. a white mug) is no choice, so no swatch. */}
+        {uniqueColors.length > 1 && (
+          <div className="mt-auto flex items-center justify-end gap-1">
             {uniqueColors.slice(0, 4).map((color) => (
               <span
                 key={color}
                 title={color}
                 style={{ backgroundColor: COLOR_MAP[color] ?? "#9ca3af" }}
-                className="h-4 w-4 rounded-full border border-border-light cursor-pointer"
+                className="h-4 w-4 cursor-pointer rounded-full ring-1 ring-black/10"
                 onMouseEnter={() => handleSwatchEnter(color)}
                 onMouseLeave={handleSwatchLeave}
               />
@@ -98,20 +114,6 @@ export default function ProductCard({ product }: ProductCardProps) {
             )}
           </div>
         )}
-
-        {product.description && (
-          <p className="mt-1 line-clamp-2 text-sm text-muted">
-            {product.description}
-          </p>
-        )}
-
-        {/* The whole card is the link, so no separate button. */}
-        <p className="mt-auto whitespace-nowrap pt-4 text-sm font-medium text-charcoal">
-          {formatHuf(minPrice)}
-          {product.variants.length > 1 && (
-            <span className="font-normal text-muted">-tól</span>
-          )}
-        </p>
       </div>
     </Link>
   );
