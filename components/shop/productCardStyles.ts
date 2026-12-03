@@ -1,10 +1,11 @@
 // Shared look of the product cards on the Termékek page — Malfini garments and local
 // products (mugs, pillows) must frame, round and hover identically.
 
-// The card itself: a white 24px-rounded surface on the grey page, no border; hover adds a
-// soft shadow and zooms the photo slightly.
+// The card itself: a white 24px-rounded surface on the grey page, lifted by a hairline
+// edge and a small, soft two-layer shadow; hover deepens the shadow and zooms the photo
+// slightly.
 export const PRODUCT_CARD_CLASS =
-  "group flex w-full flex-col overflow-hidden rounded-3xl bg-white transition-shadow duration-200 hover:shadow-[0_8px_24px_rgb(16_24_40/0.08)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+  "group flex w-full flex-col overflow-hidden rounded-3xl bg-white shadow-[0_0_0_1px_rgb(16_24_40/0.04),0_1px_2px_rgb(16_24_40/0.04),0_4px_12px_rgb(16_24_40/0.04)] transition-shadow duration-200 hover:shadow-[0_0_0_1px_rgb(16_24_40/0.05),0_2px_4px_rgb(16_24_40/0.05),0_12px_28px_rgb(16_24_40/0.09)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
 
 const PRODUCT_CARD_IMAGE_BASE =
   "h-full w-full transition-transform duration-300 group-hover:scale-[1.04]";

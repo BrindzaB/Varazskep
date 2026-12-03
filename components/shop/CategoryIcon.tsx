@@ -129,8 +129,9 @@ const SOLID: Record<CategoryIconKey, Solid> = {
     fill: ["M3.5 7h13v10a4 4 0 0 1-4 4h-5a4 4 0 0 1-4-4Z"],
     line: ["M16.5 9.5h1.3a2.75 2.75 0 0 1 0 5.5h-1.3"],
     lineWidth: 2,
-    // Drawing spans x 3.5–21.6, y 7–21.
-    shift: [-0.5, -2],
+    // Drawing spans x 3.5–21.6, y 7–21; the heavy body sits left of the thin handle,
+    // so the optical centre is nudged right of the geometric one.
+    shift: [0.5, -2],
   },
   pillow: {
     fill: ["M3.5 4.5c3 1.4 14 1.4 17 0-1.4 3-1.4 12 0 15-3-1.4-14-1.4-17 0 1.4-3 1.4-12 0-15Z"],

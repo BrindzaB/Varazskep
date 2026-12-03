@@ -81,10 +81,10 @@ export default function MalfiniProductCard({
 
       {/* Card body: name and price on one line, gender and colours under them. The
           whole card is the link, so no separate button. */}
-      <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3.5 pt-1 sm:px-4 sm:pb-4">
+      <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3.5 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
         {/* The price always shares the name's line: a long name wraps, the price
             never moves under it. The model code goes under the name. */}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 hyphens-auto text-sm font-bold leading-snug [overflow-wrap:anywhere] sm:text-[15px] text-charcoal-dark">
             {product.name}
             <span className="block text-xs font-normal text-muted">{product.code}</span>
