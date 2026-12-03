@@ -56,7 +56,7 @@ const PAGE_SIZE = 30;
 
 // Shared by the search box and the sort select so the two match side by side.
 const FIELD_CLASS =
-  "h-10 w-full rounded border border-border-light bg-white text-sm text-charcoal focus:border-brand-blue focus:outline-none";
+  "h-10 w-full rounded-lg border border-border-light bg-white text-sm text-charcoal focus:border-brand-blue focus:outline-none";
 
 interface Props {
   clothingProducts: ClothingProduct[];
@@ -89,6 +89,29 @@ function searchFields(item: ListItem): string[] {
   return item.type === "malfini"
     ? [item.product.name, malfiniCategoryLabel(item.product)]
     : [item.product.name, item.product.category ?? ""];
+}
+
+function matchesFilters(
+  item: ListItem,
+  tab: CategoryTab,
+  gender: GenderFilter,
+  query: string,
+): boolean {
+  if (item.type === "malfini") {
+    // Clothing — shown under "Összes" and Malfini category tabs.
+    if (tab.kind === "local") return false;
+    if (tab.kind === "malfini" && malfiniCategoryKey(item.product) !== tab.code)
+      return false;
+    if (gender !== "Összes") {
+      const matches = GENDER_MATCH[item.product.genderCode ?? ""] ?? [];
+      if (!matches.includes(gender)) return false;
+    }
+  } else {
+    // Local — shown under "Összes" and local category tabs.
+    if (tab.kind === "malfini") return false;
+    if (tab.kind === "local" && item.product.category !== tab.code) return false;
+  }
+  return matchesSearch(searchFields(item), query);
 }
 
 export default function ProductsPageClient({
@@ -153,34 +176,30 @@ export default function ProductsPageClient({
     [clothingProducts, localProducts],
   );
 
-  const filtered = useMemo<ListItem[]>(() => {
-    const items = allItems.filter((item) => {
-      if (item.type === "malfini") {
-        // Clothing — shown under "Összes" and Malfini category tabs.
-        if (selectedTab.kind === "local") return false;
-        if (
-          selectedTab.kind === "malfini" &&
-          malfiniCategoryKey(item.product) !== selectedTab.code
-        )
-          return false;
-        if (gender !== "Összes") {
-          const matches = GENDER_MATCH[item.product.genderCode ?? ""] ?? [];
-          if (!matches.includes(gender)) return false;
-        }
-      } else {
-        // Local — shown under "Összes" and local category tabs.
-        if (selectedTab.kind === "malfini") return false;
-        if (
-          selectedTab.kind === "local" &&
-          item.product.category !== selectedTab.code
-        )
-          return false;
-      }
-      return matchesSearch(searchFields(item), query);
-    });
+  // The gender filter only applies to clothing: under a local category tab it is off,
+  // so the counts and the list ignore it there.
+  const effectiveGender: GenderFilter =
+    selectedTab.kind === "local" ? "Összes" : gender;
 
+  const filtered = useMemo<ListItem[]>(() => {
+    const items = allItems.filter((item) =>
+      matchesFilters(item, selectedTab, effectiveGender, query),
+    );
     return sortProducts(items, sort, (i) => i.product.name, itemPrice);
-  }, [allItems, gender, selectedTab, query, sort]);
+  }, [allItems, effectiveGender, selectedTab, query, sort]);
+
+  // Products per tile under the current gender and search, so the shelf shows where
+  // there is anything to find.
+  const tabCounts = useMemo<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    for (const tab of tabs) {
+      const tabGender = tab.kind === "local" ? "Összes" : gender;
+      counts[tab.key] = allItems.filter((item) =>
+        matchesFilters(item, tab, tabGender, query),
+      ).length;
+    }
+    return counts;
+  }, [tabs, allItems, gender, query]);
 
   // Popular products in the admin's order; a key whose product is no longer listed
   // (inactive, removed, out of the designer catalogue) is skipped.
@@ -192,18 +211,15 @@ export default function ProductsPageClient({
     });
   }, [allItems, popularKeys]);
 
-  // Reset gender when a local category is selected (gender only applies to clothing).
-  useEffect(() => {
-    if (selectedTab.kind === "local") setGender("Összes");
-  }, [selectedTab]);
-
   // Reset to page 0 whenever filters, search or sort change.
   useEffect(() => {
     setPage(0);
   }, [gender, categoryKey, query, sort]);
 
-  const showGenderFilter =
-    selectedTab.kind !== "local" && clothingProducts.length > 0;
+  // Shown whenever there is clothing; under a local category it stays in place but is
+  // switched off, so the toolbar does not jump around between tiles.
+  const showGenderFilter = clothingProducts.length > 0;
+  const genderDisabled = selectedTab.kind === "local";
 
   // The popular box belongs to the unfiltered first page only — once the customer
   // narrows the list down, it would just repeat products they did not ask for.
@@ -220,80 +236,80 @@ export default function ProductsPageClient({
   return (
     <>
       {tabs.length > 2 && (
-        <>
-          {/* Desktop: underlined tabs with the icon above the label. Horizontally
-              scrollable so they never widen the page. */}
-          <div className="mb-6 hidden overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_theme(colors.border.light)] md:block">
-            <div className="flex w-max">
-              {tabs.map((tab) => {
-                const active = categoryKey === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setCategoryKey(tab.key)}
-                    aria-pressed={active}
-                    className={`flex shrink-0 flex-col items-center gap-1 whitespace-nowrap border-b-2 px-5 py-2.5 text-sm font-bold text-brand-violet transition-colors ${
-                      active
-                        ? "border-brand-violet"
-                        : "border-transparent hover:border-brand-violet/40"
-                    }`}
-                  >
-                    <CategoryIcon icon={tab.icon} className="h-6 w-6" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        // The "shelf": one row of category tiles, scrolled sideways (with snap) when
+        // they do not fit, so new admin categories never break the layout. Vertical
+        // padding leaves room for the hover lift inside the scroll box.
+        <div className="-mx-1 mb-4 grid snap-x snap-mandatory auto-cols-[minmax(6.5rem,1fr)] grid-flow-col gap-2.5 overflow-x-auto px-1 pb-2 pt-1 [scrollbar-width:none] sm:auto-cols-[minmax(7rem,1fr)]">
+          {tabs.map((tab) => {
+            const active = categoryKey === tab.key;
+            const count = tabCounts[tab.key] ?? 0;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setCategoryKey(tab.key)}
+                aria-pressed={active}
+                className={`group flex snap-start flex-col items-center gap-1.5 rounded-xl px-2.5 pb-3 pt-3.5 text-center transition duration-150 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue ${
+                  active
+                    ? "bg-brand-blue text-white [--icon-fill:theme(colors.white)]"
+                    : "bg-off-white text-charcoal-dark ring-1 ring-inset ring-border-light [--icon-fill:#9fd9f4] hover:ring-brand-blue/50"
+                }`}
+              >
+                <CategoryIcon
+                  icon={tab.icon}
+                  className={`h-10 w-10 sm:h-12 sm:w-12 ${active ? "text-[#0b3d57]" : "text-charcoal-dark"}`}
+                />
+                <span className="text-sm font-semibold leading-tight">
+                  {tab.label}
+                </span>
+                <span
+                  className={`text-xs ${active ? "text-white/85" : "text-muted"}`}
+                >
+                  {count} termék
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-          {/* Mobile: pill-shaped tiles that wrap onto new rows — round, so they do
-              not read as more of the square gender filter buttons below. */}
-          <div className="mb-6 flex flex-wrap gap-2 md:hidden">
-            {tabs.map((tab) => {
-              const active = categoryKey === tab.key;
+      {/* Gender filter + search + sort row */}
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        {showGenderFilter && (
+          // Segmented control: the chosen option is a raised white "key" on a grey track.
+          <div
+            role="group"
+            aria-label="Kinek?"
+            title={
+              genderDisabled ? "Ebben a kategóriában nincs nemek szerinti szűrés" : undefined
+            }
+            className={`inline-flex rounded-xl bg-border-light/70 p-1 transition-opacity ${
+              genderDisabled ? "pointer-events-none opacity-40" : ""
+            }`}
+          >
+            {GENDER_FILTERS.map((g) => {
+              const active = gender === g && !genderDisabled;
               return (
                 <button
-                  key={tab.key}
+                  key={g}
                   type="button"
-                  onClick={() => setCategoryKey(tab.key)}
+                  onClick={() => setGender(g)}
+                  disabled={genderDisabled}
                   aria-pressed={active}
-                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-1.5 text-sm font-bold transition-colors ${
+                  className={`h-8 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
                     active
-                      ? "border-brand-violet bg-brand-violet text-white"
-                      : "border-border-light bg-white text-brand-violet hover:border-brand-violet"
+                      ? "bg-white text-charcoal-dark shadow-sm"
+                      : "text-muted hover:text-charcoal-dark"
                   }`}
                 >
-                  <CategoryIcon icon={tab.icon} className="h-4 w-4" />
-                  {tab.label}
+                  {g}
                 </button>
               );
             })}
           </div>
-        </>
-      )}
-
-      {/* Gender filter + search + sort row */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        {showGenderFilter && (
-          <div className="flex flex-wrap gap-2 rounded">
-            {GENDER_FILTERS.map((g) => (
-              <button
-                key={g}
-                onClick={() => setGender(g)}
-                className={`h-8 rounded border px-3 text-sm font-medium transition-colors ${
-                  gender === g
-                    ? "border-brand-blue bg-brand-blue text-white"
-                    : "border-border-light bg-white text-charcoal hover:border-brand-blue hover:text-brand-blue"
-                }`}
-              >
-                {g}
-              </button>
-            ))}
-          </div>
         )}
-        <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
-          <label className="relative w-full sm:w-64">
+        <div className="flex w-full flex-1 flex-wrap items-center gap-3 sm:w-auto">
+          <label className="relative min-w-[14rem] flex-1">
             <span className="sr-only">Keresés terméknévre</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
