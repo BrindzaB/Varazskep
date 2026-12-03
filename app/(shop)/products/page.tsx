@@ -39,10 +39,9 @@ export default async function ProductsPage() {
   }));
 
   return (
-    // Light grey ground so the white product cards (white product photos) stand out.
-    // The blue hero band, title and filters live in the client component, since the
-    // category buttons sit inside the band.
-    <section className="bg-surface">
+    // The page ground comes from the shop layout. The blue hero band, title and filters
+    // live in the client component, since the category buttons sit inside the band.
+    <section>
       <ProductsPageClient
         clothingProducts={clothingWithPrices}
         localProducts={localProducts}

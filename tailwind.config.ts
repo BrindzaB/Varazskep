@@ -26,8 +26,8 @@ const config: Config = {
           light: "#464c52",
         },
         "off-white": "#f8f9fa",
-        // Products page ground and the fields on its white filter bar.
-        surface: "#f3f4f6",
+        // Webshop page ground (shop layout) and the fields on the white filter bar.
+        surface: "#f5f6f8",
         // Border colors
         border: {
           light: "#e9ecef",

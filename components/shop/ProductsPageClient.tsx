@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import MalfiniProductCard from "@/components/shop/MalfiniProductCard";
 import ProductCard from "@/components/shop/ProductCard";
@@ -368,21 +368,7 @@ export default function ProductsPageClient({
             </label>
           </div>
 
-          {showPopular && (
-            <section className="mt-10">
-              <h2 className="mb-3.5 text-[22px] font-extrabold tracking-tight text-charcoal-dark">
-                Népszerű most
-              </h2>
-              {/* One row; scrolls sideways (with snap) where the cards do not fit. */}
-              <div className="grid snap-x snap-mandatory auto-cols-[minmax(13rem,1fr)] grid-flow-col gap-4 overflow-x-auto pb-1 [scrollbar-width:none]">
-                {popularItems.map((item) => (
-                  <div key={itemKey(item)} className="grid snap-start">
-                    <ProductListCard item={item} popular />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          {showPopular && <PopularRow items={popularItems} />}
 
           <section className="mt-10 pb-14">
             <h2 className="mb-3.5 text-[22px] font-extrabold tracking-tight text-charcoal-dark">
@@ -427,6 +413,85 @@ export default function ProductsPageClient({
         </div>
       </div>
     </>
+  );
+}
+
+// The popular products: one row, cards exactly as wide as in the grid below (2 / 3 / 5
+// across), so whole cards are in view. More than fit scroll sideways with snap, paged
+// by the arrow buttons, which only show when there is somewhere to go.
+function PopularRow({ items }: { items: ListItem[] }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
+
+  const updateArrows = useCallback(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    setCanPrev(row.scrollLeft > 4);
+    setCanNext(row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateArrows();
+    window.addEventListener("resize", updateArrows);
+    return () => window.removeEventListener("resize", updateArrows);
+  }, [updateArrows, items]);
+
+  function page(direction: 1 | -1) {
+    const row = rowRef.current;
+    if (row) row.scrollBy({ left: direction * row.clientWidth, behavior: "smooth" });
+  }
+
+  const arrowClass =
+    "grid h-10 w-10 place-items-center rounded-full bg-white text-charcoal-dark transition-colors hover:text-brand-blue disabled:opacity-35 disabled:hover:text-charcoal-dark";
+
+  return (
+    <section className="mt-10">
+      <div className="mb-3.5 flex items-center justify-between gap-4">
+        <h2 className="text-[22px] font-extrabold tracking-tight text-charcoal-dark">
+          Népszerű most
+        </h2>
+        {(canPrev || canNext) && (
+          <div className="flex gap-1.5">
+            {([-1, 1] as const).map((dir) => (
+              <button
+                key={dir}
+                type="button"
+                onClick={() => page(dir)}
+                disabled={dir === -1 ? !canPrev : !canNext}
+                aria-label={dir === -1 ? "Előző népszerű termékek" : "További népszerű termékek"}
+                className={arrowClass}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <path d={dir === -1 ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} />
+                </svg>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div
+        ref={rowRef}
+        onScroll={updateArrows}
+        className="grid snap-x snap-mandatory grid-flow-col auto-cols-[calc((100%-0.75rem)/2)] gap-3 overflow-x-auto [scrollbar-width:none] sm:auto-cols-[calc((100%-2rem)/3)] sm:gap-4 lg:auto-cols-[calc((100%-4rem)/5)]"
+      >
+        {items.map((item) => (
+          <div key={itemKey(item)} className="grid snap-start">
+            <ProductListCard item={item} popular />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

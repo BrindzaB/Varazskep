@@ -92,7 +92,15 @@ const PATHS: Record<CategoryIconKey, Shape[]> = {
 // Solid glyphs for the storefront: one flat shape in currentColor, no outline. Holes
 // (placket, ribbon, lens) are cut with evenodd; `line` parts (handles, cords) are thin
 // strokes in the same colour.
-type Solid = { fill: string[]; line?: string[]; lineWidth?: number };
+// `shift` moves a glyph whose drawing is off-centre (e.g. the mug, whose handle sticks
+// out to the right and whose body sits low) back to the middle of the 24×24 box, so it
+// sits centred in the round category buttons.
+type Solid = {
+  fill: string[];
+  line?: string[];
+  lineWidth?: number;
+  shift?: [number, number];
+};
 
 const SOLID: Record<CategoryIconKey, Solid> = {
   all: {
@@ -114,11 +122,15 @@ const SOLID: Record<CategoryIconKey, Solid> = {
       "M8.5 3 3 5.6 1.6 10.4l3.3 1.2.9-2V21h12.4V9.6l.9 2 3.3-1.2L21 5.6 15.5 3 12 6.6Zm2.9 4.8v3.4h1.2V7.8Z",
       "M8.6 2.4 10.2 1.6 12 4.4l1.8-2.8 1.6.8L12 6.1Z",
     ],
+    // The collar points raise the drawing to y 1.6–21.
+    shift: [0, 0.7],
   },
   mug: {
     fill: ["M3.5 7h13v10a4 4 0 0 1-4 4h-5a4 4 0 0 1-4-4Z"],
     line: ["M16.5 9.5h1.3a2.75 2.75 0 0 1 0 5.5h-1.3"],
     lineWidth: 2,
+    // Drawing spans x 3.5–21.6, y 7–21.
+    shift: [-0.5, -2],
   },
   pillow: {
     fill: ["M3.5 4.5c3 1.4 14 1.4 17 0-1.4 3-1.4 12 0 15-3-1.4-14-1.4-17 0 1.4-3 1.4-12 0-15Z"],
@@ -186,19 +198,21 @@ export default function CategoryIcon({ icon, className, variant = "line" }: Prop
         className={className}
         aria-hidden="true"
       >
-        {glyph.fill.map((d) => (
-          <path key={d} d={d} fill="currentColor" fillRule="evenodd" />
-        ))}
-        {glyph.line?.map((d) => (
-          <path
-            key={d}
-            d={d}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={glyph.lineWidth ?? 1.4}
-            strokeLinecap="round"
-          />
-        ))}
+        <g transform={glyph.shift ? `translate(${glyph.shift.join(" ")})` : undefined}>
+          {glyph.fill.map((d) => (
+            <path key={d} d={d} fill="currentColor" fillRule="evenodd" />
+          ))}
+          {glyph.line?.map((d) => (
+            <path
+              key={d}
+              d={d}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={glyph.lineWidth ?? 1.4}
+              strokeLinecap="round"
+            />
+          ))}
+        </g>
       </svg>
     );
   }

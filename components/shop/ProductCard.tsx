@@ -80,10 +80,13 @@ export default function ProductCard({ product, popular = false }: ProductCardPro
 
       {/* Card body: same layout as the Malfini card — name and price on one line,
           description and colours under them. The whole card is the link. */}
-      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <h2 className="text-[15px] font-bold text-charcoal-dark">{product.name}</h2>
-          <p className="whitespace-nowrap text-[15px] font-bold text-charcoal-dark">
+      <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3.5 pt-1 sm:px-4 sm:pb-4">
+        {/* The price always shares the name's line: a long name wraps instead. */}
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="min-w-0 hyphens-auto text-sm font-bold leading-snug [overflow-wrap:anywhere] sm:text-[15px] text-charcoal-dark">
+            {product.name}
+          </h2>
+          <p className="shrink-0 whitespace-nowrap text-[13px] font-bold leading-snug sm:text-[15px] text-charcoal-dark">
             {formatHuf(minPrice)}
             {product.variants.length > 1 && (
               <span className="font-normal text-muted">-tól</span>
