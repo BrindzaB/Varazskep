@@ -113,11 +113,9 @@ export default function ProductDetailLayout({
         </div>
 
         {(features.length > 0 || docs.length > 0) && (
-          <div
-            className={`mx-auto mt-8 grid max-w-layout grid-cols-1 gap-4 lg:gap-10 ${
-              features.length > 0 && docs.length > 0 ? "lg:grid-cols-2" : ""
-            }`}
-          >
+          // Always two columns on desktop: a lone card (no documents) keeps the left
+          // half, under the photo, instead of stretching across the page.
+          <div className="mx-auto mt-8 grid max-w-layout grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-10">
             {features.length > 0 && (
               <section className={`rounded-3xl bg-white p-6 ${CARD_SHADOW}`}>
                 <h2 className="mb-3.5 text-xl font-extrabold tracking-tight text-charcoal-dark">
