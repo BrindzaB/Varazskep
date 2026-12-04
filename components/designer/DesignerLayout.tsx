@@ -8,28 +8,41 @@ import {
   useRef,
   useState,
 } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DesignerCanvas, {
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
   type DesignerCanvasRef,
 } from "./DesignerCanvas";
-import type { PrintFees } from "@/lib/pricing/printFee";
-import { type ColorEntry } from "./ColorPicker";
-import ClipartPanel from "./ClipartPanel";
-import TextOptionsBar, {
+import DesignerWorkbench, {
+  DesignerCheckout,
+  DesignerProductHeader,
+  SegmentedSwitch,
+  type WorkbenchUpload,
+} from "./DesignerWorkbench";
+import TextToolbar, {
   DEFAULT_TEXT_FONT,
   DEFAULT_TEXT_COLOR,
-} from "./TextOptionsBar";
+} from "./TextToolbar";
+import {
+  OPTION_ASIDE_CLASS,
+  OptionLabel,
+  StockLine,
+  sizeClass,
+  swatchClass,
+} from "@/components/shop/ProductDetailLayout";
+import type { PrintFees } from "@/lib/pricing/printFee";
 import { COLOR_MAP } from "@/lib/utils/colors";
 import { getMockupConfig } from "@/lib/designer/mockupConfig";
 import { templateGeometry } from "@/lib/designer/templates";
 import { buildColoredDataUrl } from "@/lib/designer/colorUtils";
-import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
+import {
+  getProductDesignConfig,
+  malfiniCategoryLabel,
+} from "@/lib/malfini/categoryConfig";
+import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import { malfiniSizeLabel, sortNomenclatures } from "@/lib/malfini/sizeOrder";
 import { useCartStore } from "@/lib/cart/cartStore";
-import { formatHuf } from "@/lib/utils/format";
 import type { ProductWithVariants } from "@/lib/services/product";
 import type {
   MalfiniProduct,
@@ -85,152 +98,21 @@ function ScaledCanvasWrapper({
   );
 }
 
-// ── Shared toolbar UI ─────────────────────────────────────────────────────────
-
-interface ToolbarProps {
-  onClipartOpen: () => void;
-  onAddText: () => void;
-  onImageUploadClick: () => void;
-  isUploading: boolean;
-}
-
-function DesignerToolbar({
-  onClipartOpen,
-  onAddText,
-  onImageUploadClick,
-  isUploading,
-}: ToolbarProps) {
-  return (
-    <aside className="flex w-full flex-row justify-around bg-charcoal px-4 py-3 lg:w-20 lg:flex-shrink-0 lg:flex-col lg:items-center lg:justify-start lg:gap-6 lg:px-0 lg:py-6">
-      <Link
-        href="/designer"
-        title="Termék váltása"
-        aria-label="Termék váltása"
-        className="flex flex-col items-center gap-1 text-white/60 transition-colors hover:text-white"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-6 w-6"
-          aria-hidden="true"
-        >
-          <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <path d="M16 10a4 4 0 01-8 0" />
-        </svg>
-        <span className="text-xs font-medium">Termékek</span>
-      </Link>
-
-      <div className="hidden w-10 border-t border-white/20 lg:block" />
-
-      <button
-        onClick={onClipartOpen}
-        title="Motívumok"
-        aria-label="Motívumok megnyitása"
-        className="flex flex-col items-center gap-1 text-white/60 transition-colors hover:text-white"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-6 w-6"
-          aria-hidden="true"
-        >
-          <rect x="3" y="3" width="7" height="7" rx="1" />
-          <rect x="14" y="3" width="7" height="7" rx="1" />
-          <rect x="3" y="14" width="7" height="7" rx="1" />
-          <rect x="14" y="14" width="7" height="7" rx="1" />
-        </svg>
-        <span className="text-xs font-medium">Motívum</span>
-      </button>
-
-      <div className="hidden w-10 border-t border-white/20 lg:block" />
-
-      <button
-        onClick={onImageUploadClick}
-        disabled={isUploading}
-        title="Saját kép feltöltése"
-        aria-label="Saját kép feltöltése"
-        className="flex flex-col items-center gap-1 text-white/60 transition-colors hover:text-white disabled:opacity-50"
-      >
-        {isUploading ? (
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-6 w-6 animate-spin"
-            aria-hidden="true"
-          >
-            <path d="M21 12a9 9 0 11-6.219-8.56" />
-          </svg>
-        ) : (
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-6 w-6"
-            aria-hidden="true"
-          >
-            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-        )}
-        <span className="text-xs font-medium">Kép</span>
-      </button>
-
-      <div className="hidden w-10 border-t border-white/20 lg:block" />
-
-      <button
-        onClick={onAddText}
-        title="Szöveg hozzáadása"
-        aria-label="Szöveg hozzáadása"
-        className="flex flex-col items-center gap-1 text-white/60 transition-colors hover:text-white"
-      >
-        <span className="text-2xl font-bold leading-none" aria-hidden="true">
-          T
-        </span>
-        <span className="text-xs font-medium">Szöveg</span>
-      </button>
-    </aside>
-  );
-}
-
 // ── Shared designer behaviour ─────────────────────────────────────────────────
 // Everything both product sources do the same way: image upload, design saving,
 // clipart insertion and the controls around the canvas.
 
-// Uploads a customer image and places it on the canvas.
-function useImageUpload(canvasRef: RefObject<DesignerCanvasRef | null>) {
+// Uploads a customer image (picked or dropped) and places it on the canvas.
+function useImageUpload(
+  canvasRef: RefObject<DesignerCanvasRef | null>
+): WorkbenchUpload & { fileInput: ReactNode } {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    // Reset input so the same file can be re-selected if needed
-    e.target.value = "";
-
+  async function uploadFile(file: File): Promise<boolean> {
     setIsUploading(true);
-    setUploadError(null);
+    setError(null);
 
     try {
       const formData = new FormData();
@@ -245,16 +127,39 @@ function useImageUpload(canvasRef: RefObject<DesignerCanvasRef | null>) {
       }
       const { url } = (await res.json()) as { url: string };
       await canvasRef.current?.addImage(url);
+      return true;
     } catch (err) {
-      setUploadError(
-        err instanceof Error ? err.message : "A feltöltés sikertelen."
-      );
+      setError(err instanceof Error ? err.message : "A feltöltés sikertelen.");
+      return false;
     } finally {
       setIsUploading(false);
     }
   }
 
-  return { fileInputRef, isUploading, uploadError, handleFileChange };
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    // Reset input so the same file can be re-selected if needed
+    e.target.value = "";
+    if (file) void uploadFile(file);
+  }
+
+  const fileInput = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      className="hidden"
+      onChange={handleFileChange}
+    />
+  );
+
+  return {
+    isUploading,
+    error,
+    pick: () => fileInputRef.current?.click(),
+    uploadFile,
+    fileInput,
+  };
 }
 
 // Saves the canvas (both sides + preview image) and returns the new design id.
@@ -289,136 +194,50 @@ function insertClipart(
   canvasRef.current?.addClipart(displayUrl, svgUrl, darkSvgUrl);
 }
 
-function DarkModeToggle({
-  showDark,
-  onChange,
-}: {
-  showDark: boolean;
-  onChange: (dark: boolean) => void;
-}) {
-  return (
-    <div className="mb-2 flex rounded-lg border border-border-light bg-white p-1">
-      {[false, true].map((dark) => (
-        <button
-          key={String(dark)}
-          onClick={() => onChange(dark)}
-          aria-pressed={showDark === dark}
-          className={`rounded px-4 py-2 text-sm font-medium transition-colors ${
-            showDark === dark
-              ? "bg-charcoal text-white"
-              : "text-muted hover:text-charcoal"
-          }`}
-        >
-          {dark ? "Sötét alap" : "Világos alap"}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function SideToggle({
+// The switches above the canvas: Elöl / Hátul where the product has two printable
+// sides, and Világos / Sötét alap once a motif with a dark variant is on the design.
+function StageSwitches({
+  hasSides,
   side,
-  onChange,
+  onSideChange,
+  hasDarkCliparts,
+  showDark,
+  onDarkChange,
 }: {
+  hasSides: boolean;
   side: "front" | "back";
-  onChange: (side: "front" | "back") => void;
+  onSideChange: (side: "front" | "back") => void;
+  hasDarkCliparts: boolean;
+  showDark: boolean;
+  onDarkChange: (dark: boolean) => void;
 }) {
   return (
-    <div className="mt-3 flex gap-2 rounded-lg bg-white p-1">
-      {(["front", "back"] as const).map((s) => (
-        <button
-          key={s}
-          onClick={() => onChange(s)}
-          aria-pressed={side === s}
-          className={`rounded px-6 py-2 text-sm font-medium transition-colors ${
-            side === s
-              ? "border border-brand-violet bg-brand-violet text-white"
-              : "border border-border-medium text-muted hover:border-brand-violet hover:text-brand-violet"
-          }`}
-        >
-          {s === "front" ? "Elől" : "Hátul"}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// Font and colour controls for the selected text object.
-function ActiveTextOptions({
-  canvasRef,
-  font,
-  color,
-  onFontChange,
-  onColorChange,
-}: {
-  canvasRef: RefObject<DesignerCanvasRef | null>;
-  font: string;
-  color: string;
-  onFontChange: (font: string) => void;
-  onColorChange: (color: string) => void;
-}) {
-  return (
-    <div className="mt-3">
-      <TextOptionsBar
-        currentFont={font}
-        currentColor={color}
-        onFontChange={(f) => {
-          onFontChange(f);
-          canvasRef.current?.setTextFont(f);
-        }}
-        onColorChange={(c) => {
-          onColorChange(c);
-          canvasRef.current?.setTextColor(c);
-        }}
-      />
-    </div>
-  );
-}
-
-function PriceSummary({
-  price,
-  printFee,
-}: {
-  price: number;
-  printFee: number;
-}) {
-  return (
-    <div className="mt-5 space-y-1">
-      <div className="flex justify-between text-sm text-muted">
-        <span>Termék</span>
-        <span>{formatHuf(price)}</span>
-      </div>
-      {printFee > 0 && (
-        <div className="flex justify-between text-sm text-muted">
-          <span>Nyomtatás</span>
-          <span>{formatHuf(printFee)}</span>
-        </div>
+    <>
+      {hasSides ? (
+        <SegmentedSwitch
+          label="Oldal"
+          value={side}
+          onChange={onSideChange}
+          options={[
+            { value: "front", label: "Elöl" },
+            { value: "back", label: "Hátul" },
+          ]}
+        />
+      ) : (
+        <span />
       )}
-      <div className="flex justify-between border-t border-border-light pt-1 text-base font-semibold text-charcoal">
-        <span>Összesen</span>
-        <span>{formatHuf(price + printFee)}</span>
-      </div>
-    </div>
-  );
-}
-
-function AddToCartButton({
-  onClick,
-  disabled,
-  isSaving,
-}: {
-  onClick: () => void;
-  disabled: boolean;
-  isSaving: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="mt-6 w-full rounded-sm bg-brand-blue px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-violet disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      {isSaving ? "Mentés..." : "Kosárba"}
-    </button>
+      {hasDarkCliparts && (
+        <SegmentedSwitch
+          label="Motívumok változata"
+          value={showDark ? "dark" : "light"}
+          onChange={(v) => onDarkChange(v === "dark")}
+          options={[
+            { value: "light", label: "Világos alap" },
+            { value: "dark", label: "Sötét alap" },
+          ]}
+        />
+      )}
+    </>
   );
 }
 
@@ -453,8 +272,8 @@ export default function DesignerLayout(props: DesignerLayoutProps) {
   return <LocalDesignerLayout {...props} />;
 }
 
-// Font/colour of the selected text object, mirrored from the canvas for the options bar.
-function useActiveText() {
+// Font/colour of the selected text object, mirrored from the canvas for the toolbar.
+function useActiveText(canvasRef: RefObject<DesignerCanvasRef | null>) {
   const [isTextSelected, setIsTextSelected] = useState(false);
   const [activeFont, setActiveFont] = useState<string>(DEFAULT_TEXT_FONT);
   const [activeColor, setActiveColor] = useState<string>(DEFAULT_TEXT_COLOR);
@@ -471,14 +290,23 @@ function useActiveText() {
     }
   }
 
-  return {
-    isTextSelected,
-    activeFont,
-    setActiveFont,
-    activeColor,
-    setActiveColor,
-    handleActiveTextChange,
-  };
+  const toolbar = isTextSelected ? (
+    <TextToolbar
+      currentFont={activeFont}
+      currentColor={activeColor}
+      onFontChange={(f) => {
+        setActiveFont(f);
+        canvasRef.current?.setTextFont(f);
+      }}
+      onColorChange={(c) => {
+        setActiveColor(c);
+        canvasRef.current?.setTextColor(c);
+      }}
+      onDelete={() => canvasRef.current?.deleteActive()}
+    />
+  ) : null;
+
+  return { handleActiveTextChange, toolbar };
 }
 
 // ── Local mode ────────────────────────────────────────────────────────────────
@@ -499,11 +327,11 @@ function LocalDesignerLayout({
   const mockupConfig = getMockupConfig(product.mockupType ?? null)!;
   const geometry = templateGeometry(mockupConfig);
 
-  const availableColors: ColorEntry[] = Array.from(
+  const availableColors = Array.from(
     new Set(product.variants.map((v) => v.color))
   ).map((name) => ({ name, hex: COLOR_MAP[name] ?? "#9ca3af" }));
 
-  // Per-colour product photo shown beside the canvas — sourced from the DB
+  // Per-colour product photo shown under the canvas — sourced from the DB
   // (variant.imageUrl), same as the storefront.
   const colorImages: Record<string, string> = {};
   for (const v of product.variants) {
@@ -514,8 +342,6 @@ function LocalDesignerLayout({
   const shirtColorHex = COLOR_MAP[shirtColorName] ?? "#9ca3af";
 
   const [side, setSide] = useState<"front" | "back">("front");
-  const [isClipartOpen, setIsClipartOpen] = useState(false);
-  const text = useActiveText();
   const [hasClipartsWithDark, setHasClipartsWithDark] = useState(false);
   const [showDark, setShowDark] = useState(false);
 
@@ -538,6 +364,7 @@ function LocalDesignerLayout({
 
   const canvasRef = useRef<DesignerCanvasRef>(null);
   const upload = useImageUpload(canvasRef);
+  const text = useActiveText(canvasRef);
 
   // Static PNG mockups (colorReplaceable === false) are used directly as imageUrl.
   // SVG mockups are fetched and color-replaced via buildColoredDataUrl.
@@ -610,34 +437,33 @@ function LocalDesignerLayout({
     }
   }
 
-  return (
-    <div className="mx-auto flex w-full max-w-layout flex-col bg-white lg:flex-row">
-      <DesignerToolbar
-        onClipartOpen={() => setIsClipartOpen(true)}
-        onAddText={() => canvasRef.current?.addText()}
-        onImageUploadClick={() => upload.fileInputRef.current?.click()}
-        isUploading={upload.isUploading}
-      />
-      <input
-        ref={upload.fileInputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={upload.handleFileChange}
-      />
+  const photo = colorImages[shirtColorName] ?? product.imageUrl ?? null;
+  // A single size (a mug) is no choice: no size note on the price line or the stock.
+  const sizeNote = sizesForColor.length > 1 ? selectedSize : "";
 
-      <div className="flex flex-1 flex-col items-center overflow-y-auto overflow-x-hidden px-2 py-4">
-        {hasClipartsWithDark && (
-          <DarkModeToggle
+  return (
+    <>
+      {upload.fileInput}
+      <DesignerWorkbench
+        onClipartSelect={(svgUrl, darkSvgUrl) =>
+          insertClipart(canvasRef, showDark, svgUrl, darkSvgUrl)
+        }
+        onAddText={() => canvasRef.current?.addText()}
+        upload={upload}
+        stageTop={
+          <StageSwitches
+            hasSides={Boolean(mockupConfig.hasSides)}
+            side={side}
+            onSideChange={setSide}
+            hasDarkCliparts={hasClipartsWithDark}
             showDark={showDark}
-            onChange={(dark) => {
+            onDarkChange={(dark) => {
               setShowDark(dark);
               canvasRef.current?.swapClipartVariants(dark);
             }}
           />
-        )}
-
-        <div className="flex w-full flex-col items-center">
+        }
+        canvas={
           <ScaledCanvasWrapper canvasHeight={geometry.canvasHeight}>
             <DesignerCanvas
               ref={canvasRef}
@@ -653,112 +479,82 @@ function LocalDesignerLayout({
               mockupSize={mockupConfig.mockupSize}
             />
           </ScaledCanvasWrapper>
-
-          {colorImages[shirtColorName] && (
+        }
+        // The flat print template alone does not show the product: its photo, in the
+        // chosen colour, goes under it.
+        stageBelow={
+          colorImages[shirtColorName] ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={colorImages[shirtColorName]}
-              alt={shirtColorName}
-              className="mt-4 max-w-full rounded object-contain"
-              style={{ height: geometry.canvasHeight }}
+              alt={`${product.name} – ${shirtColorName}`}
+              className="mx-auto mb-2 max-h-60 max-w-full rounded-2xl object-contain"
             />
-          )}
-        </div>
+          ) : undefined
+        }
+        textToolbar={text.toolbar}
+        side={
+          <>
+            <DesignerProductHeader
+              name={product.name}
+              subtitle={product.category ?? ""}
+              imageUrl={photo}
+            />
 
-        {text.isTextSelected && (
-          <ActiveTextOptions
-            canvasRef={canvasRef}
-            font={text.activeFont}
-            color={text.activeColor}
-            onFontChange={text.setActiveFont}
-            onColorChange={text.setActiveColor}
-          />
-        )}
+            <div>
+              <OptionLabel label="Méret" />
+              <div className="flex flex-wrap gap-2">
+                {sizesForColor.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => setSelectedSize(size)}
+                    aria-pressed={size === selectedSize}
+                    className={sizeClass(size === selectedSize)}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
+              {selectedVariant && <StockLine inStock={isInStock} sizeLabel={sizeNote} />}
+            </div>
 
-        {upload.uploadError && (
-          <p className="mt-2 text-sm text-error">{upload.uploadError}</p>
-        )}
+            {availableColors.length > 1 && (
+              <div>
+                <OptionLabel
+                  label="Szín"
+                  aside={<span className={OPTION_ASIDE_CLASS}>{shirtColorName}</span>}
+                />
+                <div className="flex flex-wrap gap-2">
+                  {availableColors.map(({ name, hex }) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => handleColorChange(name)}
+                      aria-label={name}
+                      aria-pressed={name === shirtColorName}
+                      title={name}
+                      style={{ backgroundColor: hex }}
+                      className={swatchClass(name === shirtColorName)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
 
-        {mockupConfig.hasSides && <SideToggle side={side} onChange={setSide} />}
-      </div>
-
-      <aside className="flex flex-col border-t border-border-light bg-white p-4 lg:w-72 lg:flex-shrink-0 lg:border-l lg:border-t-0 lg:p-6">
-        <h2 className="text-lg font-semibold text-charcoal">{product.name}</h2>
-
-        <div className="mt-4">
-          <p className="mb-2 text-sm font-medium text-charcoal">Méret</p>
-          <div className="flex flex-wrap gap-2">
-            {sizesForColor.map((size) => (
-              <button
-                key={size}
-                onClick={() => setSelectedSize(size)}
-                aria-pressed={size === selectedSize}
-                className={`rounded-sm border px-3 py-1.5 text-sm font-medium transition-colors ${
-                  size === selectedSize
-                    ? "border-brand-blue bg-brand-blue text-white"
-                    : "border-border-medium text-charcoal hover:border-brand-blue hover:text-brand-blue"
-                }`}
-              >
-                {size}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <p className="mb-2 text-sm font-medium text-charcoal">
-            Szín:{" "}
-            <span className="font-normal text-muted">{shirtColorName}</span>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {availableColors.map(({ name, hex }) => (
-              <button
-                key={hex}
-                onClick={() => handleColorChange(name)}
-                aria-label={name}
-                aria-pressed={shirtColorHex === hex}
-                title={name}
-                style={{ backgroundColor: hex }}
-                className={`h-8 w-8 rounded-full border-2 transition-all ${
-                  shirtColorHex === hex
-                    ? "border-charcoal ring-2 ring-charcoal ring-offset-1"
-                    : "border-border-light hover:border-charcoal"
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        {selectedVariant && (
-          <PriceSummary price={selectedVariant.price} printFee={printFee} />
-        )}
-
-        {selectedVariant && !isInStock && (
-          <p className="mt-2 text-sm text-error">
-            Ez a méret jelenleg nem elérhető.
-          </p>
-        )}
-        {addToCartError && (
-          <p className="mt-2 text-sm text-error">{addToCartError}</p>
-        )}
-
-        <div className="hidden flex-1 lg:block" />
-
-        <AddToCartButton
-          onClick={handleAddToCart}
-          disabled={!isInStock || !selectedVariant || isAddingToCart}
-          isSaving={isAddingToCart}
-        />
-      </aside>
-
-      {isClipartOpen && (
-        <ClipartPanel
-          onSelect={(svgUrl, darkSvgUrl) =>
-            insertClipart(canvasRef, showDark, svgUrl, darkSvgUrl)
-          }
-          onClose={() => setIsClipartOpen(false)}
-        />
-      )}
-    </div>
+            <DesignerCheckout
+              productLabel={sizeNote ? `${product.name}, ${sizeNote}` : product.name}
+              price={selectedVariant?.price ?? null}
+              printFee={printFee}
+              error={addToCartError}
+              disabled={!isInStock || !selectedVariant || isAddingToCart}
+              isSaving={isAddingToCart}
+              onAddToCart={handleAddToCart}
+            />
+          </>
+        }
+      />
+    </>
   );
 }
 
@@ -785,8 +581,6 @@ function MalfiniDesignerLayout({
   const [selectedNomenclature, setSelectedNomenclature] =
     useState<MalfiniNomenclature | null>(initialNomenclature);
   const [side, setSide] = useState<"front" | "back">("front");
-  const [isClipartOpen, setIsClipartOpen] = useState(false);
-  const text = useActiveText();
   const [hasClipartsWithDark, setHasClipartsWithDark] = useState(false);
   const [showDark, setShowDark] = useState(false);
   const [printFee, setPrintFee] = useState(0);
@@ -795,6 +589,7 @@ function MalfiniDesignerLayout({
 
   const canvasRef = useRef<DesignerCanvasRef>(null);
   const upload = useImageUpload(canvasRef);
+  const text = useActiveText(canvasRef);
 
   // Compute imageUrl directly from variant image data — no async work needed.
   // Fall back to front image if back is requested but unavailable.
@@ -803,11 +598,13 @@ function MalfiniDesignerLayout({
     selectedVariant.images.find((i) => i.viewCode === viewCode)?.link ??
     selectedVariant.images.find((i) => i.viewCode === "a")?.link ??
     "";
+  const frontImage =
+    selectedVariant.images.find((i) => i.viewCode === "a")?.link ?? null;
 
-  // Color entries — only variants with a front image are shown.
-  const colorEntries: ColorEntry[] = malfiniProduct.variants
-    .filter((v) => v.images.some((i) => i.viewCode === "a"))
-    .map((v) => ({ name: v.name, hex: v.code, iconUrl: v.colorIconLink }));
+  // Only variants with a front image are offered.
+  const colorVariants = malfiniProduct.variants.filter((v) =>
+    v.images.some((i) => i.viewCode === "a")
+  );
 
   const sortedNomenclatures = sortNomenclatures(selectedVariant.nomenclatures);
 
@@ -815,6 +612,9 @@ function MalfiniDesignerLayout({
   const price = priceMap[selectedSku] ?? 0;
   const stock = availabilityMap[selectedSku] ?? 0;
   const isInStock = stock > 0;
+  const sizeLabel = selectedNomenclature
+    ? malfiniSizeLabel(selectedNomenclature.sizeName)
+    : "";
 
   function handleColorChange(variantCode: string) {
     const newVariant = malfiniProduct.variants.find(
@@ -855,161 +655,131 @@ function MalfiniDesignerLayout({
     }
   }
 
-  return (
-    <div className="mx-auto flex w-full max-w-layout flex-col bg-white lg:flex-row">
-      <DesignerToolbar
-        onClipartOpen={() => setIsClipartOpen(true)}
-        onAddText={() => canvasRef.current?.addText()}
-        onImageUploadClick={() => upload.fileInputRef.current?.click()}
-        isUploading={upload.isUploading}
-      />
-      <input
-        ref={upload.fileInputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={upload.handleFileChange}
-      />
+  const subtitle = [
+    malfiniProduct.code,
+    malfiniProduct.genderCode ? GENDER_LABELS[malfiniProduct.genderCode] : undefined,
+    malfiniCategoryLabel(malfiniProduct),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-      <div className="flex flex-1 flex-col items-center overflow-auto px-2 py-4">
-        {hasClipartsWithDark && (
-          <DarkModeToggle
+  return (
+    <>
+      {upload.fileInput}
+      <DesignerWorkbench
+        onClipartSelect={(svgUrl, darkSvgUrl) =>
+          insertClipart(canvasRef, showDark, svgUrl, darkSvgUrl)
+        }
+        onAddText={() => canvasRef.current?.addText()}
+        upload={upload}
+        stageTop={
+          <StageSwitches
+            hasSides={Boolean(template.hasSides)}
+            side={side}
+            onSideChange={setSide}
+            hasDarkCliparts={hasClipartsWithDark}
             showDark={showDark}
-            onChange={(dark) => {
+            onDarkChange={(dark) => {
               setShowDark(dark);
               canvasRef.current?.swapClipartVariants(dark);
             }}
           />
-        )}
+        }
+        canvas={
+          <ScaledCanvasWrapper canvasHeight={geometry.canvasHeight}>
+            <DesignerCanvas
+              ref={canvasRef}
+              imageUrl={imageUrl}
+              side={side}
+              printArea={geometry.printArea}
+              printAreaCm={geometry.printAreaCm}
+              printFees={printFees}
+              onActiveTextChange={text.handleActiveTextChange}
+              onPrintFeeChange={setPrintFee}
+              onDarkClipartChange={setHasClipartsWithDark}
+              canvasHeight={geometry.canvasHeight}
+              mockupSize={template.mockupSize}
+            />
+          </ScaledCanvasWrapper>
+        }
+        textToolbar={text.toolbar}
+        side={
+          <>
+            <DesignerProductHeader
+              name={malfiniProduct.name}
+              subtitle={subtitle}
+              imageUrl={frontImage}
+            />
 
-        <ScaledCanvasWrapper canvasHeight={geometry.canvasHeight}>
-          <DesignerCanvas
-            ref={canvasRef}
-            imageUrl={imageUrl}
-            side={side}
-            printArea={geometry.printArea}
-            printAreaCm={geometry.printAreaCm}
-            printFees={printFees}
-            onActiveTextChange={text.handleActiveTextChange}
-            onPrintFeeChange={setPrintFee}
-            onDarkClipartChange={setHasClipartsWithDark}
-            canvasHeight={geometry.canvasHeight}
-            mockupSize={template.mockupSize}
-          />
-        </ScaledCanvasWrapper>
+            <div>
+              <OptionLabel label="Méret" />
+              <div className="flex flex-wrap gap-2">
+                {sortedNomenclatures.map((nom) => {
+                  const nomInStock =
+                    (availabilityMap[nom.productSizeCode] ?? 0) > 0;
+                  const isSelected =
+                    nom.productSizeCode === selectedNomenclature?.productSizeCode;
+                  return (
+                    <button
+                      key={nom.productSizeCode}
+                      type="button"
+                      onClick={() => setSelectedNomenclature(nom)}
+                      aria-pressed={isSelected}
+                      disabled={!nomInStock}
+                      title={nomInStock ? undefined : "Nincs készleten"}
+                      className={sizeClass(isSelected)}
+                    >
+                      {malfiniSizeLabel(nom.sizeName)}
+                    </button>
+                  );
+                })}
+              </div>
+              {selectedNomenclature && <StockLine inStock={isInStock} sizeLabel={sizeLabel} />}
+            </div>
 
-        {text.isTextSelected && (
-          <ActiveTextOptions
-            canvasRef={canvasRef}
-            font={text.activeFont}
-            color={text.activeColor}
-            onFontChange={text.setActiveFont}
-            onColorChange={text.setActiveColor}
-          />
-        )}
+            <div>
+              <OptionLabel
+                label="Szín"
+                aside={<span className={OPTION_ASIDE_CLASS}>{selectedVariant.name}</span>}
+              />
+              <div className="flex flex-wrap gap-2">
+                {colorVariants.map((variant) => {
+                  const isSelected = selectedVariant.code === variant.code;
+                  return (
+                    <button
+                      key={variant.code}
+                      type="button"
+                      onClick={() => handleColorChange(variant.code)}
+                      aria-label={variant.name}
+                      aria-pressed={isSelected}
+                      title={variant.name}
+                      className={swatchClass(isSelected)}
+                    >
+                      {/* Malfini colour swatches are icon images, not hex */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={variant.colorIconLink}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-        {upload.uploadError && (
-          <p className="mt-2 text-sm text-error">{upload.uploadError}</p>
-        )}
-
-        {template.hasSides && <SideToggle side={side} onChange={setSide} />}
-      </div>
-
-      <aside className="flex flex-col border-t border-border-light bg-white p-4 lg:w-72 lg:flex-shrink-0 lg:border-l lg:border-t-0 lg:p-6">
-        <h2 className="text-lg font-semibold text-charcoal">
-          {malfiniProduct.name}
-        </h2>
-
-        <div className="mt-4">
-          <p className="mb-2 text-sm font-medium text-charcoal">Méret</p>
-          <div className="flex flex-wrap gap-2">
-            {sortedNomenclatures.map((nom) => {
-              const nomInStock =
-                (availabilityMap[nom.productSizeCode] ?? 0) > 0;
-              const isSelected =
-                nom.productSizeCode === selectedNomenclature?.productSizeCode;
-              return (
-                <button
-                  key={nom.productSizeCode}
-                  onClick={() => setSelectedNomenclature(nom)}
-                  aria-pressed={isSelected}
-                  disabled={!nomInStock}
-                  className={`rounded-sm border px-3 py-1.5 text-sm font-medium transition-colors ${
-                    isSelected
-                      ? "border-brand-blue bg-brand-blue text-white"
-                      : nomInStock
-                        ? "border-border-medium text-charcoal hover:border-brand-blue hover:text-brand-blue"
-                        : "cursor-not-allowed border-border-light text-muted line-through"
-                  }`}
-                >
-                  {malfiniSizeLabel(nom.sizeName)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <p className="mb-2 text-sm font-medium text-charcoal">
-            Szín:{" "}
-            <span className="font-normal text-muted">
-              {selectedVariant.name}
-            </span>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {colorEntries.map(({ name, hex, iconUrl }) => (
-              <button
-                key={hex}
-                onClick={() => handleColorChange(hex)}
-                aria-label={name}
-                aria-pressed={selectedVariant.code === hex}
-                title={name}
-                className={`h-8 w-8 overflow-hidden rounded-full border-2 transition-all ${
-                  selectedVariant.code === hex
-                    ? "border-charcoal ring-2 ring-charcoal ring-offset-1"
-                    : "border-border-light hover:border-charcoal"
-                }`}
-              >
-                {iconUrl && (
-                  <img
-                    src={iconUrl}
-                    alt={name}
-                    className="h-full w-full object-cover"
-                  />
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {price > 0 && <PriceSummary price={price} printFee={printFee} />}
-
-        {selectedNomenclature && !isInStock && (
-          <p className="mt-2 text-sm text-error">
-            Ez a méret jelenleg nem elérhető.
-          </p>
-        )}
-        {addToCartError && (
-          <p className="mt-2 text-sm text-error">{addToCartError}</p>
-        )}
-
-        <div className="hidden flex-1 lg:block" />
-
-        <AddToCartButton
-          onClick={handleAddToCart}
-          disabled={!isInStock || !selectedNomenclature || isAddingToCart}
-          isSaving={isAddingToCart}
-        />
-      </aside>
-
-      {isClipartOpen && (
-        <ClipartPanel
-          onSelect={(svgUrl, darkSvgUrl) =>
-            insertClipart(canvasRef, showDark, svgUrl, darkSvgUrl)
-          }
-          onClose={() => setIsClipartOpen(false)}
-        />
-      )}
-    </div>
+            <DesignerCheckout
+              productLabel={sizeLabel ? `${malfiniProduct.name}, ${sizeLabel}` : malfiniProduct.name}
+              price={price}
+              printFee={printFee}
+              error={addToCartError}
+              disabled={!isInStock || !selectedNomenclature || isAddingToCart}
+              isSaving={isAddingToCart}
+              onAddToCart={handleAddToCart}
+            />
+          </>
+        }
+      />
+    </>
   );
 }

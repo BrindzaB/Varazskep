@@ -18,7 +18,8 @@ export interface DetailDoc {
   href: string;
 }
 
-const CARD_SHADOW =
+// The Stúdió card lift (hairline edge, contact and ambient shadow) — also the designer's.
+export const CARD_SHADOW =
   "shadow-[0_0_0_1px_rgb(16_24_40/0.04),0_2px_4px_rgb(16_24_40/0.05),0_8px_24px_rgb(16_24_40/0.08)]";
 
 interface ProductDetailLayoutProps {
