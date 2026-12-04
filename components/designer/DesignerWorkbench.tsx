@@ -102,12 +102,15 @@ export default function DesignerWorkbench({
 
           {tool && (
             <div
-              // Desktop: the motif library covers the whole canvas card so the motifs are
-              // big enough to judge; the upload box stays a small card in the corner.
-              className={`mt-3 flex flex-col rounded-3xl border border-border-light bg-white p-4 lg:absolute lg:z-30 lg:mt-0 lg:border-0 lg:p-5 ${
+              // The motif library opens over the canvas card at every width: on desktop it
+              // and tablets it covers the whole card, on phones it drops from the top as
+              // tall as its grid.
+              // The upload box is a small corner card on desktop and sits under the
+              // canvas on narrower screens.
+              className={`flex flex-col rounded-3xl bg-white p-4 lg:p-5 ${
                 tool === "clip"
-                  ? "lg:inset-3"
-                  : "lg:left-3 lg:top-3 lg:w-[340px] lg:max-w-[calc(100%-24px)]"
+                  ? "absolute inset-x-3 top-3 z-30 sm:bottom-3"
+                  : "mt-3 border border-border-light lg:absolute lg:left-3 lg:top-3 lg:z-30 lg:mt-0 lg:w-[340px] lg:max-w-[calc(100%-24px)] lg:border-0"
               } ${CARD_SHADOW}`}
             >
               <div className="mb-3 flex items-center justify-between">

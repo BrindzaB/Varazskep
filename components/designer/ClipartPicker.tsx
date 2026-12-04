@@ -60,10 +60,10 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
         />
       )}
       {/* The grid is a square window onto the motifs, so exactly 2×2 (phones) or 3×3
-          tiles show at a time and the rest scroll. On desktop the square takes the
+          tiles show at a time and the rest scroll. From sm up the square takes the
           panel's free height and is centred across its width. */}
-      <div className="mt-3 lg:flex lg:min-h-0 lg:flex-1 lg:justify-center">
-        <ul className="grid aspect-square w-full grid-cols-2 content-start gap-2 overflow-y-auto sm:grid-cols-3 sm:gap-3 lg:h-full lg:w-auto lg:max-w-full">
+      <div className="mt-3 sm:flex sm:min-h-0 sm:flex-1 sm:justify-center">
+        <ul className="grid aspect-square w-full grid-cols-2 content-start gap-2 overflow-y-auto sm:h-full sm:w-auto sm:max-w-full sm:grid-cols-3 sm:gap-3">
         {visibleItems.map((item) => (
           <li key={item.id}>
             <button
