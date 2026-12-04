@@ -106,7 +106,13 @@ export default function DesignerWorkbench({
 
           {tool && (
             <div
-              className={`mt-3 rounded-3xl border border-border-light bg-white p-4 lg:absolute lg:left-3 lg:top-3 lg:z-30 lg:mt-0 lg:w-[340px] lg:max-w-[calc(100%-24px)] lg:border-0 lg:p-[18px] ${CARD_SHADOW}`}
+              // Desktop: the motif library covers the whole canvas card so the motifs are
+              // big enough to judge; the upload box stays a small card in the corner.
+              className={`mt-3 flex flex-col rounded-3xl border border-border-light bg-white p-4 lg:absolute lg:z-30 lg:mt-0 lg:border-0 lg:p-5 ${
+                tool === "clip"
+                  ? "lg:inset-3"
+                  : "lg:left-3 lg:top-3 lg:w-[340px] lg:max-w-[calc(100%-24px)]"
+              } ${CARD_SHADOW}`}
             >
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-[17px] font-extrabold text-charcoal-dark">{TOOL_TITLES[tool]}</h2>

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Clipart } from "@/lib/services/clipart";
 
 // The motif library, inline in the designer's tool panel: category capsules over a grid.
 // The list is fetched once per page load and kept for later openings of the panel.
+// It fills its panel's height: on desktop the panel covers the canvas card and the grid
+// scrolls inside it; on phones the grid has a fixed height.
 
 let cache: Clipart[] | null = null;
 
@@ -50,27 +52,15 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
   }
 
   return (
-    <div>
+    <div className="flex min-h-0 flex-1 flex-col">
       {categories.length > 1 && (
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setActiveCategory(cat)}
-              aria-pressed={cat === category}
-              className={`h-8 flex-none whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
-                cat === category
-                  ? "bg-brand-blue text-white"
-                  : "bg-surface text-muted hover:text-charcoal-dark"
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+        <CategoryScroller
+          categories={categories}
+          active={category}
+          onChange={setActiveCategory}
+        />
       )}
-      <ul className="mt-3 grid max-h-[320px] grid-cols-4 gap-2 overflow-y-auto">
+      <ul className="mt-3 grid max-h-[320px] grid-cols-4 content-start gap-2 overflow-y-auto sm:grid-cols-5 lg:max-h-none lg:min-h-0 lg:flex-1 lg:grid-cols-[repeat(auto-fill,minmax(108px,1fr))] lg:gap-3 lg:pr-1">
         {visibleItems.map((item) => (
           <li key={item.id}>
             <button
@@ -78,7 +68,7 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
               onClick={() => onSelect(item.svgUrl, item.darkSvgUrl ?? null)}
               title={item.name}
               aria-label={item.name}
-              className="flex aspect-square w-full items-center justify-center rounded-2xl bg-surface p-[16%] transition-shadow hover:shadow-[inset_0_0_0_2px_#0fa0e4]"
+              className="flex aspect-square w-full items-center justify-center rounded-2xl bg-surface p-[14%] transition-shadow hover:shadow-[inset_0_0_0_2px_#0fa0e4]"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={item.svgUrl} alt="" className="h-full w-full object-contain" />
@@ -86,6 +76,119 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+// ── Category row ─────────────────────────────────────────────────────────────────
+
+interface CategoryScrollerProps {
+  categories: string[];
+  active: string | null;
+  onChange: (category: string) => void;
+}
+
+// One row of capsules that scrolls sideways: touch swipes it, a mouse wheel scrolls it
+// horizontally, and arrow buttons appear at whichever edge has more categories behind it.
+function CategoryScroller({ categories, active, onChange }: CategoryScrollerProps) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const updateEdges = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 1);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    updateEdges();
+
+    // A vertical wheel turns into horizontal scrolling; React's onWheel is passive and
+    // cannot stop the page from scrolling as well, hence the native listener.
+    const handleWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      if (el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    el.addEventListener("scroll", updateEdges, { passive: true });
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("wheel", handleWheel);
+      el.removeEventListener("scroll", updateEdges);
+      observer.disconnect();
+    };
+  }, [updateEdges]);
+
+  const scrollBy = (direction: 1 | -1) => {
+    const el = scrollerRef.current;
+    if (el) el.scrollBy({ left: direction * el.clientWidth * 0.7, behavior: "smooth" });
+  };
+
+  return (
+    <div className="relative">
+      <div
+        ref={scrollerRef}
+        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={(e) => {
+              onChange(cat);
+              e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+            }}
+            aria-pressed={cat === active}
+            className={`h-8 flex-none whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+              cat === active
+                ? "bg-brand-blue text-white"
+                : "bg-surface text-muted hover:text-charcoal-dark"
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+      {canLeft && <EdgeArrow side="left" onClick={() => scrollBy(-1)} />}
+      {canRight && <EdgeArrow side="right" onClick={() => scrollBy(1)} />}
+    </div>
+  );
+}
+
+function EdgeArrow({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
+  const left = side === "left";
+  return (
+    <div
+      className={`pointer-events-none absolute inset-y-0 flex items-start ${
+        left
+          ? "-left-1 bg-gradient-to-r pr-6"
+          : "-right-1 justify-end bg-gradient-to-l pl-6"
+      } from-white from-60% to-transparent`}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={left ? "Előző kategóriák" : "További kategóriák"}
+        className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full bg-white text-charcoal-dark shadow-[0_0_0_1px_rgb(16_24_40/0.08),0_2px_6px_rgb(16_24_40/0.12)] transition-colors hover:text-brand-blue"
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+          <path
+            d={left ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}
+            stroke="currentColor"
+            strokeWidth="2.4"
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
     </div>
   );
 }
