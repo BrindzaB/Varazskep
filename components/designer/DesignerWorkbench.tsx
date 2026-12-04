@@ -95,14 +95,10 @@ export default function DesignerWorkbench({
           <div className="my-auto w-full py-4">{canvas}</div>
           {stageBelow}
 
-          {/* A fixed slot: selecting text must not move the canvas under the pointer. */}
-          <div className="flex min-h-[94px] items-center justify-center sm:min-h-[52px]">
-            {textToolbar ?? (
-              <p className="text-center text-[13px] text-muted">
-                Jelölj ki egy szöveget a betűtípus és a szín módosításához.
-              </p>
-            )}
-          </div>
+          {/* Desktop keeps a fixed slot: the canvas is centred in the card, so a toolbar
+              appearing below it must not move it under the pointer. Below lg the toolbar
+              only pushes what is under the canvas, so no empty space is reserved. */}
+          <div className="flex items-center justify-center lg:min-h-[52px]">{textToolbar}</div>
 
           {tool && (
             <div

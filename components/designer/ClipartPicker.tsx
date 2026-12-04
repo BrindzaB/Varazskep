@@ -5,8 +5,7 @@ import type { Clipart } from "@/lib/services/clipart";
 
 // The motif library, inline in the designer's tool panel: category capsules over a grid.
 // The list is fetched once per page load and kept for later openings of the panel.
-// It fills its panel's height: on desktop the panel covers the canvas card and the grid
-// scrolls inside it; on phones the grid has a fixed height.
+// On desktop the panel covers the canvas card and the grid takes its free height.
 
 let cache: Clipart[] | null = null;
 
@@ -60,7 +59,11 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
           onChange={setActiveCategory}
         />
       )}
-      <ul className="mt-3 grid max-h-[320px] grid-cols-4 content-start gap-2 overflow-y-auto sm:grid-cols-5 lg:max-h-none lg:min-h-0 lg:flex-1 lg:grid-cols-[repeat(auto-fill,minmax(108px,1fr))] lg:gap-3 lg:pr-1">
+      {/* The grid is a square window onto the motifs, so exactly 2×2 (phones) or 3×3
+          tiles show at a time and the rest scroll. On desktop the square takes the
+          panel's free height and is centred across its width. */}
+      <div className="mt-3 lg:flex lg:min-h-0 lg:flex-1 lg:justify-center">
+        <ul className="grid aspect-square w-full grid-cols-2 content-start gap-2 overflow-y-auto sm:grid-cols-3 sm:gap-3 lg:h-full lg:w-auto lg:max-w-full">
         {visibleItems.map((item) => (
           <li key={item.id}>
             <button
@@ -75,7 +78,8 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
             </button>
           </li>
         ))}
-      </ul>
+        </ul>
+      </div>
     </div>
   );
 }
