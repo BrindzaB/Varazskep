@@ -296,8 +296,10 @@ export function StockLine({ inStock, sizeLabel }: { inStock: boolean; sizeLabel:
   );
 }
 
+// flex-1 only side by side: in the stacked phone column it would set the height basis to
+// 0 and squash the 52px buttons to their text height.
 const ACTION_CLASS =
-  "inline-flex h-[52px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95";
+  "inline-flex h-[52px] flex-none items-center sm:flex-1 justify-center gap-2 whitespace-nowrap rounded-full px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95";
 
 // Kosárba (blue) and the designer (magenta, the shop's second brand colour), side by
 // side; stacked on phones.
@@ -324,7 +326,7 @@ export function DetailActions({
       {designerHref && (
         <Link href={designerHref} className={`${ACTION_CLASS} bg-brand-violet`}>
           <PenIcon />
-          Tervezőfelület
+          Tervező megnyitása
         </Link>
       )}
     </div>
