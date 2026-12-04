@@ -483,7 +483,10 @@ function PopularRow({ items }: { items: ListItem[] }) {
       <div
         ref={rowRef}
         onScroll={updateArrows}
-        className="grid snap-x snap-mandatory grid-flow-col auto-cols-[calc((100%-0.75rem)/2)] gap-3 overflow-x-auto [scrollbar-width:none] sm:auto-cols-[calc((100%-2rem)/3)] sm:gap-4 lg:auto-cols-[calc((100%-4rem)/5)]"
+        // A sideways scroller clips everything outside its box, card shadows too. The
+        // padding gives the shadows room inside it; the negative margin cancels the
+        // padding so the cards still line up with the grid below.
+        className="-mx-3 -mb-10 -mt-3 grid snap-x snap-mandatory scroll-px-3 grid-flow-col auto-cols-[calc((100%-0.75rem)/2)] gap-3 overflow-x-auto px-3 pb-10 pt-3 [scrollbar-width:none] sm:auto-cols-[calc((100%-2rem)/3)] sm:gap-4 lg:auto-cols-[calc((100%-4rem)/5)]"
       >
         {items.map((item) => (
           <div key={itemKey(item)} className="grid snap-start">
