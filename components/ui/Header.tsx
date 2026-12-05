@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCartStore } from "@/lib/cart/cartStore";
 
 const navItems = [
@@ -13,6 +13,14 @@ const navItems = [
   { label: "Kapcsolat", href: "/contact" },
 ];
 
+// A product page counts as Termékek, the order form as nothing.
+function isActive(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+// Stúdió header: frosted white bar, the nav as a segmented pill, round cart and menu
+// buttons. Its height stays 72px + 1px border: the sticky asides (top-[97px]) and the
+// designer's rail (top-[81px]) sit just below it.
 export default function Header() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -20,10 +28,21 @@ export default function Header() {
     state.items.reduce((sum, i) => sum + i.quantity, 0),
   );
 
+  // Close the phone menu on navigation and on Escape.
+  useEffect(() => setMobileOpen(false), [pathname]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
+
   return (
-    <header className="sticky top-0 z-50 border-b border-border-light bg-white">
-      <div className="mx-auto flex max-w-layout items-center justify-between px-4 py-4">
-        <Link href="/" aria-label="Varázskép főoldal">
+    <header className="sticky top-0 z-50 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl backdrop-saturate-150">
+      <div className="mx-auto flex h-[72px] max-w-layout items-center justify-between gap-4 px-4">
+        <Link href="/" aria-label="Varázskép főoldal" className="flex-none">
           <Image
             src="/Fekvo-logo.svg"
             alt="Varázskép"
@@ -31,136 +50,123 @@ export default function Header() {
             height={40}
             priority
             unoptimized
-            className="h-10 w-auto"
+            className="h-9 w-auto sm:h-10"
           />
         </Link>
 
-        {/* Desktop navigation */}
-        <nav className="hidden items-center md:flex">
-          {navItems.map((item, index) => (
-            <div key={item.href} className="flex items-center">
-              {index > 0 && (
-                <span className="mx-12 h-4 w-px bg-brand-violet" aria-hidden="true" />
-              )}
-              <Link
-                href={item.href}
-                className={`text-sm uppercase tracking-wide transition-colors hover:text-brand-violet focus:text-brand-violet ${
-                  pathname === item.href
-                    ? "font-bold text-brand-violet"
-                    : "font-bold text-brand-blue"
-                }`}
-              >
-                {item.label}
-              </Link>
-            </div>
-          ))}
+        <nav aria-label="Fő navigáció" className="hidden md:block">
+          <ul className="flex items-center gap-1 rounded-full bg-surface p-1">
+            {navItems.map((item) => {
+              const active = isActive(pathname, item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex h-10 items-center rounded-full px-5 text-sm font-semibold transition-colors lg:px-8 ${
+                      active
+                        ? "bg-white text-brand-blue shadow-[0_1px_4px_rgb(16_24_40/0.10)]"
+                        : "text-muted hover:text-charcoal-dark"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
 
-        {/* Right side: cart icon (desktop) + hamburger (mobile) */}
-        <div className="flex items-center gap-4">
-          {/* Cart icon with live item count badge */}
+        <div className="flex flex-none items-center gap-2">
           <Link
             href="/cart"
-            aria-label="Kosár"
-            className="relative hidden text-charcoal hover:text-charcoal-dark md:block"
+            aria-label={cartCount > 0 ? `Kosár, ${cartCount} termék` : "Kosár"}
+            aria-current={pathname === "/cart" ? "page" : undefined}
+            className={`relative grid h-11 w-11 place-items-center rounded-full transition-colors ${
+              pathname === "/cart"
+                ? "bg-charcoal-dark text-white"
+                : "bg-surface text-charcoal-dark hover:bg-[#ececef]"
+            }`}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="9" cy="21" r="1" />
-              <circle cx="20" cy="21" r="1" />
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+            <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" aria-hidden="true">
+              <path
+                d="M3 4h2.2l2.1 10.2A2 2 0 0 0 9.3 16h8.4a2 2 0 0 0 2-1.6L21 8H6.6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="10" cy="20" r="1.5" fill="currentColor" />
+              <circle cx="17" cy="20" r="1.5" fill="currentColor" />
             </svg>
             {cartCount > 0 && (
-              <span className="absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-brand-blue text-[10px] font-semibold text-white">
+              <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-violet px-1 text-[11px] font-bold text-white ring-2 ring-white">
                 {cartCount}
               </span>
             )}
           </Link>
 
-          {/* Hamburger button (mobile only) */}
           <button
-            className="flex items-center text-charcoal md:hidden"
-            onClick={() => setMobileOpen(!mobileOpen)}
+            type="button"
+            className="grid h-11 w-11 place-items-center rounded-full bg-surface text-charcoal-dark transition-colors hover:bg-[#ececef] md:hidden"
+            onClick={() => setMobileOpen((open) => !open)}
             aria-label={mobileOpen ? "Menü bezárása" : "Menü megnyitása"}
             aria-expanded={mobileOpen}
+            aria-controls="mobile-menu"
           >
-            {mobileOpen ? (
-              // X icon
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
+            <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" aria-hidden="true">
+              <path
+                d={mobileOpen ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
                 strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            ) : (
-              // Hamburger icon
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="3" y1="12" x2="21" y2="12" />
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <line x1="3" y1="18" x2="21" y2="18" />
-              </svg>
-            )}
+              />
+            </svg>
           </button>
         </div>
       </div>
 
-      {/* Mobile menu */}
+      {/* Phone menu: a card dropping below the bar, over a dimmed page. */}
       {mobileOpen && (
-        <nav className="border-t border-border-light bg-white px-4 pb-4 md:hidden">
-          <ul className="flex flex-col gap-1 pt-2">
-            {navItems.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={`block rounded px-3 py-2 text-sm transition-colors hover:bg-off-white hover:text-brand-violet focus:text-brand-violet ${
-                    pathname === item.href
-                      ? "font-semibold text-brand-blue"
-                      : "font-medium text-brand-blue"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-            <li className="mt-2 border-t border-border-light pt-2">
-              <Link
-                href="/cart"
-                onClick={() => setMobileOpen(false)}
-                className="block rounded px-3 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-off-white"
-              >
-                Kosár
-              </Link>
-            </li>
-          </ul>
-        </nav>
+        <>
+          <button
+            type="button"
+            aria-label="Menü bezárása"
+            tabIndex={-1}
+            className="fixed inset-x-0 bottom-0 top-[73px] cursor-default bg-black/20 md:hidden"
+            onClick={() => setMobileOpen(false)}
+          />
+          <nav
+            id="mobile-menu"
+            aria-label="Fő navigáció"
+            className="absolute inset-x-3 top-full mt-2 rounded-3xl bg-white p-2 shadow-[0_12px_40px_rgb(16_24_40/0.16)] md:hidden"
+          >
+            <ul className="flex flex-col gap-1">
+              {navItems.map((item) => {
+                const active = isActive(pathname, item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex h-12 items-center justify-between rounded-2xl px-4 text-base font-semibold transition-colors ${
+                        active
+                          ? "bg-surface text-brand-blue"
+                          : "text-charcoal-dark hover:bg-surface"
+                      }`}
+                    >
+                      {item.label}
+                      {active && <span className="h-2 w-2 rounded-full bg-brand-blue" aria-hidden="true" />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </>
       )}
     </header>
   );
