@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { isValidHungarianPhone } from "@/lib/utils/phone";
+import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import {
   fileExtension,
   ORDER_FORM_FILE_TYPES,
@@ -61,6 +62,7 @@ export default function OrderForm({ products }: Props) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const groups = Array.from(new Set(products.map((p) => p.group)));
@@ -235,19 +237,32 @@ export default function OrderForm({ products }: Props) {
 
   if (done) {
     return (
-      <div className="rounded border border-border-light bg-white p-8 text-center">
-        <div className="mb-4 text-5xl">✓</div>
-        <h2 className="mb-2 text-2xl font-bold text-charcoal">
+      <div
+        className={`mx-auto flex max-w-2xl flex-col items-center rounded-3xl bg-white px-6 py-12 text-center sm:px-10 ${CARD_SHADOW}`}
+      >
+        <span className="grid h-16 w-16 place-items-center rounded-full bg-[#e7f6ee] text-[#1a8a4a]">
+          <svg viewBox="0 0 24 24" className="h-8 w-8" aria-hidden="true">
+            <path
+              d="M5 12.5l4.5 4.5L19 7.5"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+        <h2 className="mt-5 text-2xl font-extrabold text-charcoal-dark">
           Köszönjük a megrendelésed!
         </h2>
-        <p className="mb-6 text-muted">
+        <p className="mt-2 text-muted">
           A visszaigazolást elküldtük a megadott e-mail címre. Hamarosan
           felvesszük veled a kapcsolatot a részletek, a végösszeg és az átvétel
           egyeztetése miatt.
         </p>
         <Link
           href="/products"
-          className="inline-block rounded-sm bg-charcoal px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-charcoal-dark"
+          className="mt-7 inline-flex h-12 items-center rounded-full bg-brand-blue px-7 text-[15px] font-bold text-white transition-[filter] hover:brightness-95"
         >
           Vissza a termékekhez
         </Link>
@@ -255,354 +270,453 @@ export default function OrderForm({ products }: Props) {
     );
   }
 
-  const inputClass = (error?: string) =>
-    `w-full rounded border px-3 py-2 text-base text-charcoal placeholder:text-muted focus:outline-none focus:ring-1 ${
-      error
-        ? "border-error focus:border-error focus:ring-error"
-        : "border-border-medium focus:border-charcoal focus:ring-charcoal"
-    }`;
+  const uploading = files.some((f) => f.status === "uploading");
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
-      {/* Contact */}
-      <fieldset className="rounded border border-border-light bg-white p-6">
-        <legend className="px-1 text-base font-semibold text-charcoal">
-          Kapcsolattartó
-        </legend>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {(
-            [
-              ["name", "Név", "text", "name"],
-              ["email", "E-mail cím", "email", "email"],
-              ["phone", "Telefonszám", "tel", "tel"],
-            ] as const
-          ).map(([key, label, type, autoComplete]) => (
-            <div key={key}>
-              <label
-                htmlFor={key}
-                className="mb-1 block text-sm font-medium text-charcoal"
-              >
-                {label}
-              </label>
-              <input
-                id={key}
-                type={type}
-                autoComplete={autoComplete}
-                value={fields[key]}
-                onChange={(e) => setField(key, e.target.value)}
-                aria-invalid={!!errors[key]}
-                className={inputClass(errors[key])}
-              />
-              {errors[key] && (
-                <p className="mt-1 text-sm text-error">{errors[key]}</p>
-              )}
-            </div>
-          ))}
-        </div>
-        {/* Honeypot — hidden from people, filled by bots */}
-        <div className="absolute -left-[10000px]" aria-hidden="true">
-          <label htmlFor="website">Weboldal</label>
-          <input
-            id="website"
-            type="text"
-            tabIndex={-1}
-            autoComplete="off"
-            value={fields.website}
-            onChange={(e) => setField("website", e.target.value)}
-          />
-        </div>
-      </fieldset>
-
-      {/* Products */}
-      <fieldset className="rounded border border-border-light bg-white p-6">
-        <legend className="px-1 text-base font-semibold text-charcoal">
-          Termékek
-        </legend>
-        <p className="mt-2 text-sm text-muted">
-          Válaszd ki a termékeket színnel, mérettel és darabszámmal. Több méret
-          vagy szín esetén adj hozzá új sort. Ha a kívánt termék nem szerepel a
-          listában, írd le a megrendelés szövegében.
-        </p>
-
-        <div className="mt-4 space-y-4">
-          {lines.map((line) => {
-            const product = productOf(line.productKey);
-            const color = product?.colors.find(
-              (c) => c.name === line.colorName
-            );
-            const error = errors[`line-${line.id}`];
-            return (
-              <div
-                key={line.id}
-                className="rounded border border-border-light p-3"
-              >
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1.2fr_1fr_0.8fr_auto] sm:items-end">
-                  <div className="col-span-2 sm:col-span-1">
-                    <label className="mb-1 block text-xs font-medium text-muted">
-                      Termék
-                    </label>
-                    <select
-                      value={line.productKey}
-                      onChange={(e) => {
-                        const next = productOf(e.target.value);
-                        updateLine(line.id, {
-                          productKey: e.target.value,
-                          // Preselect when there is only one choice.
-                          colorName:
-                            next?.colors.length === 1 ? next.colors[0].name : "",
-                          ref:
-                            next?.colors.length === 1 &&
-                            next.colors[0].sizes.length === 1
-                              ? next.colors[0].sizes[0].ref
-                              : "",
-                        });
-                      }}
-                      className={inputClass(error)}
-                    >
-                      <option value="">Válassz…</option>
-                      {groups.map((group) => (
-                        <optgroup key={group} label={group}>
-                          {products
-                            .filter((p) => p.group === group)
-                            .map((p) => (
-                              <option key={p.key} value={p.key}>
-                                {p.name}
-                              </option>
-                            ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-muted">
-                      Szín
-                    </label>
-                    <select
-                      value={line.colorName}
-                      disabled={!product}
-                      onChange={(e) => {
-                        const next = product?.colors.find(
-                          (c) => c.name === e.target.value
-                        );
-                        updateLine(line.id, {
-                          colorName: e.target.value,
-                          ref: next?.sizes.length === 1 ? next.sizes[0].ref : "",
-                        });
-                      }}
-                      className={inputClass(error)}
-                    >
-                      <option value="">Válassz…</option>
-                      {product?.colors.map((c) => (
-                        <option key={c.name} value={c.name}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-muted">
-                      Méret
-                    </label>
-                    <select
-                      value={line.ref}
-                      disabled={!color}
-                      onChange={(e) =>
-                        updateLine(line.id, { ref: e.target.value })
-                      }
-                      className={inputClass(error)}
-                    >
-                      <option value="">Válassz…</option>
-                      {color?.sizes.map((s) => (
-                        <option key={s.ref} value={s.ref}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-muted">
-                      Darab
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={ORDER_FORM_LIMITS.maxQuantity}
-                      inputMode="numeric"
-                      value={line.quantity}
-                      onChange={(e) =>
-                        updateLine(line.id, { quantity: e.target.value })
-                      }
-                      className={inputClass(error)}
-                    />
-                  </div>
-                  <div className="flex items-end">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLines((ls) =>
-                          ls.length === 1
-                            ? [emptyLine()]
-                            : ls.filter((l) => l.id !== line.id)
-                        )
-                      }
-                      className="rounded px-3 py-2 text-sm text-muted transition-colors hover:bg-gray-100 hover:text-charcoal"
-                      aria-label="Sor törlése"
-                    >
-                      ✕
-                    </button>
-                  </div>
+    <form onSubmit={handleSubmit} noValidate>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid min-w-0 gap-5">
+          {/* Contact */}
+          <Section step={1} title="Kapcsolattartó">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {(
+                [
+                  ["name", "Név", "text", "name", ""],
+                  ["email", "E-mail cím", "email", "email", ""],
+                  ["phone", "Telefonszám", "tel", "tel", "+36 20 123 4567"],
+                ] as const
+              ).map(([key, label, type, autoComplete, placeholder]) => (
+                <div key={key} className={key === "name" ? "sm:col-span-2" : undefined}>
+                  <FieldLabel htmlFor={key}>{label}</FieldLabel>
+                  <input
+                    id={key}
+                    type={type}
+                    autoComplete={autoComplete}
+                    placeholder={placeholder || undefined}
+                    value={fields[key]}
+                    onChange={(e) => setField(key, e.target.value)}
+                    aria-invalid={!!errors[key]}
+                    className={controlClass(errors[key])}
+                  />
+                  {errors[key] && <FieldError>{errors[key]}</FieldError>}
                 </div>
-                {error && <p className="mt-2 text-sm text-error">{error}</p>}
-              </div>
-            );
-          })}
-        </div>
-
-        {lines.length < ORDER_FORM_LIMITS.maxLines && (
-          <button
-            type="button"
-            onClick={() => setLines((ls) => [...ls, emptyLine()])}
-            className="mt-4 rounded-sm border border-charcoal px-4 py-2 text-sm font-semibold text-charcoal transition-colors hover:bg-charcoal hover:text-white"
-          >
-            + Új sor
-          </button>
-        )}
-      </fieldset>
-
-      {/* Note + files */}
-      <fieldset className="rounded border border-border-light bg-white p-6">
-        <legend className="px-1 text-base font-semibold text-charcoal">
-          Megrendelés részletei
-        </legend>
-        <div className="mt-4">
-          <label
-            htmlFor="note"
-            className="mb-1 block text-sm font-medium text-charcoal"
-          >
-            Megrendelés szövege
-          </label>
-          <textarea
-            id="note"
-            rows={6}
-            maxLength={ORDER_FORM_LIMITS.maxNoteLength}
-            value={fields.note}
-            onChange={(e) => setField("note", e.target.value)}
-            placeholder="Pl. a minta helye és mérete (elöl / hátul), a felirat szövege, határidő, átvétel módja…"
-            aria-invalid={!!errors.note}
-            className={inputClass(errors.note)}
-          />
-          {errors.note && (
-            <p className="mt-1 text-sm text-error">{errors.note}</p>
-          )}
-        </div>
-
-        <div className="mt-6">
-          <p className="mb-1 text-sm font-medium text-charcoal">
-            Minta, logó feltöltése
-          </p>
-          <p className="mb-3 text-sm text-muted">
-            PNG, JPG, WebP, PDF, SVG, AI vagy EPS · fájlonként legfeljebb 20 MB ·
-            legfeljebb {ORDER_FORM_LIMITS.maxAttachments} fájl
-          </p>
-          {files.length > 0 && (
-            <ul className="mb-3 space-y-2">
-              {files.map((f) => (
-                <li
-                  key={f.id}
-                  className="flex items-center justify-between gap-3 rounded border border-border-light px-3 py-2 text-sm"
-                >
-                  <span className="min-w-0 truncate text-charcoal">
-                    {f.fileName}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-3">
-                    {f.status === "uploading" && (
-                      <span className="text-muted">Feltöltés…</span>
-                    )}
-                    {f.status === "done" && (
-                      <span className="text-green-700">Feltöltve</span>
-                    )}
-                    {f.status === "error" && (
-                      <span className="text-error">{f.error}</span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFiles((fs) => fs.filter((x) => x.id !== f.id))
-                      }
-                      className="text-muted hover:text-charcoal"
-                      aria-label={`${f.fileName} eltávolítása`}
-                    >
-                      ✕
-                    </button>
-                  </span>
-                </li>
               ))}
-            </ul>
-          )}
-          {files.length < ORDER_FORM_LIMITS.maxAttachments && (
-            <label className="inline-block cursor-pointer rounded-sm border border-charcoal px-4 py-2 text-sm font-semibold text-charcoal transition-colors hover:bg-charcoal hover:text-white">
-              Fájlok kiválasztása
+            </div>
+            {/* Honeypot — hidden from people, filled by bots */}
+            <div className="absolute -left-[10000px]" aria-hidden="true">
+              <label htmlFor="website">Weboldal</label>
               <input
-                ref={fileInput}
-                type="file"
-                multiple
-                accept={ACCEPT}
-                onChange={(e) => handleFiles(e.target.files)}
-                className="sr-only"
+                id="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={fields.website}
+                onChange={(e) => setField("website", e.target.value)}
               />
-            </label>
-          )}
-          {errors.files && (
-            <p className="mt-2 text-sm text-error">{errors.files}</p>
-          )}
+            </div>
+          </Section>
+
+          {/* Products */}
+          <Section step={2} title="Termékek">
+            <p className="-mt-2 mb-4 text-[13px] text-muted">
+              Válaszd ki a termékeket színnel, mérettel és darabszámmal. Több méret
+              vagy szín esetén adj hozzá új sort. Ha a kívánt termék nem szerepel a
+              listában, írd le a megrendelés szövegében.
+            </p>
+
+            <div className="grid gap-3">
+              {lines.map((line, index) => {
+                const product = productOf(line.productKey);
+                const color = product?.colors.find((c) => c.name === line.colorName);
+                const error = errors[`line-${line.id}`];
+                return (
+                  <div key={line.id} className="rounded-2xl bg-surface p-3 sm:p-4">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <span className="text-[13px] font-bold text-charcoal-dark">
+                        {index + 1}. tétel
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLines((ls) =>
+                            ls.length === 1
+                              ? [emptyLine()]
+                              : ls.filter((l) => l.id !== line.id)
+                          )
+                        }
+                        className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:bg-[#fde8e8] hover:text-error"
+                        aria-label={`${index + 1}. tétel törlése`}
+                        title="Sor törlése"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+                          <path d="M9 3h6l1 2h4v2H4V5h4Zm-3 6h12l-1 12H7Z" fill="currentColor" />
+                        </svg>
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
+                      <div className="col-span-2 sm:col-span-1">
+                        <FieldLabel small>Termék</FieldLabel>
+                        <Select
+                          value={line.productKey}
+                          error={error}
+                          onChange={(value) => {
+                            const next = productOf(value);
+                            updateLine(line.id, {
+                              productKey: value,
+                              // Preselect when there is only one choice.
+                              colorName:
+                                next?.colors.length === 1 ? next.colors[0].name : "",
+                              ref:
+                                next?.colors.length === 1 &&
+                                next.colors[0].sizes.length === 1
+                                  ? next.colors[0].sizes[0].ref
+                                  : "",
+                            });
+                          }}
+                        >
+                          <option value="">Válassz…</option>
+                          {groups.map((group) => (
+                            <optgroup key={group} label={group}>
+                              {products
+                                .filter((p) => p.group === group)
+                                .map((p) => (
+                                  <option key={p.key} value={p.key}>
+                                    {p.name}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          ))}
+                        </Select>
+                      </div>
+                      <div className="col-span-2 sm:col-span-1">
+                        <FieldLabel small>Szín</FieldLabel>
+                        <Select
+                          value={line.colorName}
+                          disabled={!product}
+                          error={error}
+                          onChange={(value) => {
+                            const next = product?.colors.find((c) => c.name === value);
+                            updateLine(line.id, {
+                              colorName: value,
+                              ref: next?.sizes.length === 1 ? next.sizes[0].ref : "",
+                            });
+                          }}
+                        >
+                          <option value="">Válassz…</option>
+                          {product?.colors.map((c) => (
+                            <option key={c.name} value={c.name}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div>
+                        <FieldLabel small>Méret</FieldLabel>
+                        <Select
+                          value={line.ref}
+                          disabled={!color}
+                          error={error}
+                          onChange={(value) => updateLine(line.id, { ref: value })}
+                        >
+                          <option value="">Válassz…</option>
+                          {color?.sizes.map((s) => (
+                            <option key={s.ref} value={s.ref}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div>
+                        <FieldLabel small>Darab</FieldLabel>
+                        <input
+                          type="number"
+                          min={1}
+                          max={ORDER_FORM_LIMITS.maxQuantity}
+                          inputMode="numeric"
+                          value={line.quantity}
+                          onChange={(e) => updateLine(line.id, { quantity: e.target.value })}
+                          aria-label={`${index + 1}. tétel darabszáma`}
+                          className={controlClass(error, true)}
+                        />
+                      </div>
+                    </div>
+                    {error && <FieldError>{error}</FieldError>}
+                  </div>
+                );
+              })}
+            </div>
+
+            {lines.length < ORDER_FORM_LIMITS.maxLines && (
+              <button
+                type="button"
+                onClick={() => setLines((ls) => [...ls, emptyLine()])}
+                className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-sm font-bold text-charcoal-dark transition-colors hover:bg-[#ececef]"
+              >
+                <span aria-hidden="true" className="text-lg leading-none">+</span>
+                Új sor
+              </button>
+            )}
+          </Section>
+
+          {/* Note + files */}
+          <Section step={3} title="Megrendelés részletei">
+            <FieldLabel htmlFor="note">Megrendelés szövege</FieldLabel>
+            <textarea
+              id="note"
+              rows={6}
+              maxLength={ORDER_FORM_LIMITS.maxNoteLength}
+              value={fields.note}
+              onChange={(e) => setField("note", e.target.value)}
+              placeholder="Pl. a minta helye és mérete (elöl / hátul), a felirat szövege, határidő, átvétel módja…"
+              aria-invalid={!!errors.note}
+              className={`${controlClass(errors.note)} h-auto py-3 leading-relaxed`}
+            />
+            {errors.note && <FieldError>{errors.note}</FieldError>}
+
+            <p className="mb-1.5 mt-6 text-[13px] font-semibold text-charcoal-dark">
+              Minta, logó feltöltése
+            </p>
+
+            {files.length > 0 && (
+              <ul className="mb-3 grid gap-2">
+                {files.map((f) => (
+                  <li
+                    key={f.id}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-surface py-2 pl-4 pr-2 text-sm"
+                  >
+                    <span className="min-w-0 truncate font-medium text-charcoal-dark">{f.fileName}</span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {f.status === "uploading" && (
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-muted">
+                          Feltöltés…
+                        </span>
+                      )}
+                      {f.status === "done" && (
+                        <span className="rounded-full bg-[#e7f6ee] px-2.5 py-0.5 text-xs font-semibold text-[#1a8a4a]">
+                          Feltöltve
+                        </span>
+                      )}
+                      {f.status === "error" && (
+                        <span className="rounded-full bg-[#fde8e8] px-2.5 py-0.5 text-xs font-semibold text-error">
+                          {f.error}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setFiles((fs) => fs.filter((x) => x.id !== f.id))}
+                        className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:bg-white hover:text-charcoal-dark"
+                        aria-label={`${f.fileName} eltávolítása`}
+                      >
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" aria-hidden="true">
+                          <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {files.length < ORDER_FORM_LIMITS.maxAttachments && (
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  handleFiles(e.dataTransfer.files);
+                }}
+                className={`flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
+                  dragOver
+                    ? "border-brand-blue bg-brand-blue/5"
+                    : "border-border-light hover:border-brand-blue/60"
+                }`}
+              >
+                <span className="grid h-11 w-11 place-items-center rounded-full bg-surface text-brand-blue">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+                    <path d="M12 3l5 5h-3v6h-4V8H7Zm-7 14h14v4H5Z" fill="currentColor" />
+                  </svg>
+                </span>
+                <span className="mt-3 text-sm font-bold text-charcoal-dark">
+                  Húzd ide a fájlokat, vagy{" "}
+                  <span className="text-brand-blue">válassz a gépedről</span>
+                </span>
+                <span className="mt-1 text-xs text-muted">
+                  PNG, JPG, WebP, PDF, SVG, AI vagy EPS · fájlonként max. 20 MB ·
+                  legfeljebb {ORDER_FORM_LIMITS.maxAttachments} fájl
+                </span>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  multiple
+                  accept={ACCEPT}
+                  onChange={(e) => handleFiles(e.target.files)}
+                  className="sr-only"
+                />
+              </label>
+            )}
+            {errors.files && <FieldError>{errors.files}</FieldError>}
+          </Section>
         </div>
-      </fieldset>
 
-      {/* GDPR consent */}
-      <div className="rounded border border-border-light bg-white p-6">
-        <label className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            checked={fields.gdprConsent}
-            onChange={(e) => setField("gdprConsent", e.target.checked)}
-            className="mt-0.5 h-4 w-4 flex-shrink-0 accent-charcoal"
-          />
-          <span className="text-sm leading-relaxed text-charcoal">
-            Elfogadom az{" "}
-            <a
-              href="/privacy"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2"
-            >
-              adatkezelési tájékoztatót
-            </a>
-            , és hozzájárulok személyes adataim megrendelés teljesítéséhez
-            szükséges kezeléséhez.
-          </span>
-        </label>
-        {errors.gdprConsent && (
-          <p className="mt-2 text-sm text-error">{errors.gdprConsent}</p>
-        )}
+        {/* Right: how it works, consent and the send button */}
+        <aside className={`rounded-3xl bg-white p-5 sm:p-6 lg:sticky lg:top-[97px] ${CARD_SHADOW}`}>
+          <h2 className="text-lg font-extrabold text-charcoal-dark">Hogyan működik?</h2>
+          <ol className="mt-4 grid gap-3.5">
+            {[
+              ["Elküldöd a megrendelést", "A termékekkel, darabszámokkal és a mintával."],
+              ["Felvesszük veled a kapcsolatot", "Egyeztetjük az árat, a határidőt és az átvételt."],
+              ["Gyártjuk és átadjuk", "Fizetni csak az egyeztetés után kell, most nem."],
+            ].map(([title, text], i) => (
+              <li key={title} className="flex gap-3">
+                <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-surface text-[13px] font-bold text-brand-blue">
+                  {i + 1}
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold text-charcoal-dark">{title}</span>
+                  <span className="block text-[13px] text-muted">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+
+          <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl bg-surface px-4 py-3.5">
+            <input
+              type="checkbox"
+              checked={fields.gdprConsent}
+              onChange={(e) => setField("gdprConsent", e.target.checked)}
+              className="mt-0.5 h-[18px] w-[18px] flex-shrink-0 accent-brand-blue"
+            />
+            <span className="text-[13px] leading-relaxed text-charcoal-dark">
+              Elfogadom az{" "}
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-brand-blue underline-offset-2 hover:underline"
+              >
+                adatkezelési tájékoztatót
+              </a>
+              , és hozzájárulok személyes adataim megrendelés teljesítéséhez
+              szükséges kezeléséhez.
+            </span>
+          </label>
+          {errors.gdprConsent && <FieldError>{errors.gdprConsent}</FieldError>}
+
+          {submitError && (
+            <p className="mt-4 rounded-2xl bg-[#fde8e8] px-4 py-3 text-sm text-error">{submitError}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-5 flex h-[52px] w-full items-center justify-center rounded-full bg-brand-blue px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:brightness-100"
+          >
+            {submitting ? "Küldés…" : uploading ? "Feltöltés folyamatban…" : "Megrendelés elküldése"}
+          </button>
+        </aside>
       </div>
-
-      {submitError && (
-        <p className="rounded border border-error bg-red-50 px-4 py-3 text-sm text-error">
-          {submitError}
-        </p>
-      )}
-
-      <button
-        type="submit"
-        disabled={submitting}
-        className="w-full rounded-sm bg-brand-blue px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-violet disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-      >
-        {submitting ? "Küldés…" : "Megrendelés elküldése"}
-      </button>
     </form>
   );
 }
 
 function isBlank(line: LineState): boolean {
   return !line.productKey && !line.quantity;
+}
+
+// ── Building blocks (the checkout's look) ────────────────────────────────────────
+
+// Grey, borderless control that turns white with a soft blue ring on focus. `onGrey`
+// is for controls inside a grey line box: they start white instead.
+function controlClass(error?: string, onGrey = false): string {
+  const idle = onGrey ? "border-transparent bg-white" : "border-transparent bg-surface";
+  return `h-12 w-full rounded-xl border px-4 text-base text-charcoal-dark transition-[background-color,border-color,box-shadow] placeholder:text-muted/70 focus:bg-white focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 ${
+    error
+      ? "border-error bg-white focus:ring-error/15"
+      : `${idle} focus:border-brand-blue focus:ring-brand-blue/15`
+  }`;
+}
+
+function Section({
+  step,
+  title,
+  children,
+}: {
+  step: number;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset className={`relative min-w-0 rounded-3xl bg-white p-5 sm:p-7 ${CARD_SHADOW}`}>
+      <legend className="float-left mb-5 flex w-full items-center gap-3">
+        <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-brand-blue text-[13px] font-bold text-white">
+          {step}
+        </span>
+        <span className="text-lg font-extrabold text-charcoal-dark">{title}</span>
+      </legend>
+      <div className="clear-both">{children}</div>
+    </fieldset>
+  );
+}
+
+function FieldLabel({
+  htmlFor,
+  small = false,
+  children,
+}: {
+  htmlFor?: string;
+  small?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <label
+      htmlFor={htmlFor}
+      className={`mb-1.5 block font-semibold ${small ? "text-xs text-muted" : "text-[13px] text-charcoal-dark"}`}
+    >
+      {children}
+    </label>
+  );
+}
+
+function FieldError({ children }: { children: React.ReactNode }) {
+  return <p className="mt-1.5 text-[13px] text-error">{children}</p>;
+}
+
+// A native select dressed as the white line-box control, with its own chevron.
+function Select({
+  value,
+  disabled,
+  error,
+  onChange,
+  children,
+}: {
+  value: string;
+  disabled?: boolean;
+  error?: string;
+  onChange: (value: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative">
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={!!error}
+        className={`${controlClass(error, true)} appearance-none pr-10`}
+      >
+        {children}
+      </select>
+      <svg
+        viewBox="0 0 24 24"
+        className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+        aria-hidden="true"
+      >
+        <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
 }
