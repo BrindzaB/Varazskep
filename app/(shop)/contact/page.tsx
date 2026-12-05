@@ -70,20 +70,12 @@ export default function ContactPage() {
               Rendeléseit a webshopunkon keresztül adhatja le. Ha kérdése van egy konkrét
               termékkel kapcsolatban, keressen minket személyesen.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Link
-                href="/products"
-                className="inline-flex h-11 items-center rounded-full bg-brand-blue px-5 text-sm font-bold text-white transition-[filter] hover:brightness-95"
-              >
-                Termékek
-              </Link>
-              <Link
-                href="/megrendelo-lap"
-                className="inline-flex h-11 items-center rounded-full bg-surface px-5 text-sm font-bold text-charcoal-dark transition-colors hover:bg-[#ececef]"
-              >
-                Megrendelő lap
-              </Link>
-            </div>
+            <Link
+              href="/products"
+              className="mt-5 inline-flex h-11 items-center rounded-full bg-brand-blue px-5 text-sm font-bold text-white transition-[filter] hover:brightness-95"
+            >
+              Termékek
+            </Link>
           </InfoCard>
         </div>
       </div>
