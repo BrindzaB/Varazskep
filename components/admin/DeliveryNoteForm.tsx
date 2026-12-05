@@ -180,7 +180,7 @@ export default function DeliveryNoteForm({ orders }: Props) {
                       <span className="font-mono text-xs">
                         {o.trackingNumber}
                       </span>{" "}
-                      · {o.customerName} — {o.productName}
+                      · {o.customerName} - {o.productName}
                     </span>
                   </label>
                 </li>

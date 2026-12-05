@@ -156,7 +156,7 @@ export default function ProductListEditor({
             placeholder={
               full
                 ? `Legfeljebb ${maxItems} termék lehet`
-                : "Termék hozzáadása — keresés név vagy kód szerint…"
+                : "Termék hozzáadása - keresés név vagy kód szerint…"
             }
             aria-label="Termék keresése a hozzáadáshoz"
             onFocus={() => setOpen(true)}

@@ -94,7 +94,7 @@ export default function ProductDetailLayout({
               {title}
             </h1>
             <p className="mt-2 whitespace-nowrap text-2xl font-extrabold text-white sm:text-[28px]">
-              {price !== null && price > 0 ? formatHuf(price) : "—"}
+              {price !== null && price > 0 ? formatHuf(price) : "-"}
               {priceNote && (
                 <span className="ml-2 text-sm font-medium text-white/85">{priceNote}</span>
               )}

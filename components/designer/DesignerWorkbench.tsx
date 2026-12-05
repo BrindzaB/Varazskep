@@ -38,7 +38,7 @@ interface DesignerWorkbenchProps {
   side: ReactNode;
 }
 
-const TOOL_TITLES: Record<Tool, string> = { clip: "Motívumok", img: "Saját kép" };
+const TOOL_TITLES: Record<Tool, string> = { clip: "Minták", img: "Saját kép" };
 
 export default function DesignerWorkbench({
   onClipartSelect,
@@ -64,7 +64,7 @@ export default function DesignerWorkbench({
         >
           <RailLink href="/designer" label="Termék" icon={ICONS.bag} />
           <RailButton
-            label="Motívum"
+            label="Minta"
             icon={ICONS.clip}
             active={tool === "clip"}
             onClick={() => toggle("clip")}
@@ -307,7 +307,7 @@ export function DesignerCheckout({
           </div>
           <div className="flex justify-between gap-3">
             <span>Nyomtatás</span>
-            <span className="whitespace-nowrap">{printFee > 0 ? formatHuf(printFee) : "—"}</span>
+            <span className="whitespace-nowrap">{printFee > 0 ? formatHuf(printFee) : "-"}</span>
           </div>
           <div className="mt-0.5 flex items-baseline justify-between gap-3 border-t border-border-light pt-2 text-lg font-extrabold text-charcoal-dark">
             <span>Összesen</span>

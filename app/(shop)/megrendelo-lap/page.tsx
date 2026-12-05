@@ -20,7 +20,7 @@ export default async function OrderFormPage() {
     <>
       <PageBand
         title="Megrendelő lap"
-        subtitle="Nagyobb darabszámú, céges rendelésekhez — fizetni most nem kell."
+        subtitle="Nagyobb darabszámú, céges rendelésekhez - fizetni most nem kell."
       />
       <div className={`${BAND_OVERLAP} px-4 pb-16`}>
         <div className="mx-auto max-w-layout">

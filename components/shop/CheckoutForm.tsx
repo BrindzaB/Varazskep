@@ -699,7 +699,7 @@ export default function CheckoutForm() {
             <div className="flex justify-between gap-3">
               <span className="min-w-0 text-muted">{selectedMethodLabel}</span>
               <span className="whitespace-nowrap text-charcoal-dark">
-                {shippingCost > 0 ? formatHuf(shippingCost) : "—"}
+                {shippingCost > 0 ? formatHuf(shippingCost) : "-"}
               </span>
             </div>
           </div>

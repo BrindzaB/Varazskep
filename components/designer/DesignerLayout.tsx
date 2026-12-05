@@ -228,7 +228,7 @@ function StageSwitches({
       )}
       {hasDarkCliparts && (
         <SegmentedSwitch
-          label="Motívumok változata"
+          label="Minták változata"
           value={showDark ? "dark" : "light"}
           onChange={(v) => onDarkChange(v === "dark")}
           options={[

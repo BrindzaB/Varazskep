@@ -35,7 +35,7 @@ export default function ShopSettingsForm({ initial }: Props) {
       setEmail(body.notificationEmail);
       setDone(true);
     } catch {
-      setError("Hálózati hiba — a mentés nem sikerült.");
+      setError("Hálózati hiba - a mentés nem sikerült.");
     } finally {
       setSaving(false);
     }

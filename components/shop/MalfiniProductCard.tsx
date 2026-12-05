@@ -96,7 +96,7 @@ export default function MalfiniProductCard({
                 <span className="font-normal text-muted">-tól</span>
               </>
             ) : (
-              "—"
+              "-"
             )}
           </p>
         </div>

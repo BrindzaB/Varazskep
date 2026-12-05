@@ -96,7 +96,7 @@ export default function ClipartUploadForm({ existingCategories }: Props) {
       {/* Dark SVG file (optional) */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
-          SVG fájl (sötét alap) — opcionális
+          SVG fájl (sötét alap) - opcionális
         </label>
         <input
           type="file"

@@ -83,5 +83,5 @@ export function summarizeOrderLines(lines: OrderLine[]): string {
   if (!first) return "";
   const qty = first.quantity !== null ? ` × ${first.quantity}` : "";
   const more = rest.length > 0 ? ` (+${rest.length} tétel)` : "";
-  return `${first.productName} — ${first.colorName} / ${first.sizeName}${qty}${more}`;
+  return `${first.productName} - ${first.colorName} / ${first.sizeName}${qty}${more}`;
 }

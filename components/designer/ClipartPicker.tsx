@@ -42,12 +42,12 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
   if (failed) {
     return (
       <p className="py-8 text-center text-sm text-muted">
-        Nem sikerült betölteni a motívumokat.
+        Nem sikerült betölteni a mintákat.
       </p>
     );
   }
   if (items.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted">Nincs elérhető motívum.</p>;
+    return <p className="py-8 text-center text-sm text-muted">Nincs elérhető minta.</p>;
   }
 
   return (
