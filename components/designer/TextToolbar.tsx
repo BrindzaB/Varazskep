@@ -38,7 +38,7 @@ export default function TextToolbar({
   onDelete,
 }: TextToolbarProps) {
   return (
-    <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-[22px] bg-white p-1.5 shadow-[0_0_0_1px_rgb(16_24_40/0.05),0_8px_24px_rgb(16_24_40/0.12)] sm:flex sm:w-auto sm:gap-2.5 sm:rounded-full">
+    <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-[22px] bg-white p-1.5 shadow-[0_4px_18px_rgb(16_24_40/0.10)] sm:flex sm:w-auto sm:gap-2.5 sm:rounded-full">
       <div className="col-span-2 flex h-9 gap-0.5 rounded-full bg-surface p-[3px]">
         {FONT_OPTIONS.map((font) => {
           const on = currentFont === font.family;

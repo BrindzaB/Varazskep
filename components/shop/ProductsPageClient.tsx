@@ -21,6 +21,7 @@ import {
 } from "@/lib/malfini/categoryConfig";
 import {
   matchesSearch,
+  PRODUCTS_CATEGORY_PARAM,
   sortProducts,
   type ProductSort,
 } from "@/lib/shop/productList";
@@ -165,6 +166,24 @@ export default function ProductsPageClient({
 
   const selectedTab = tabs.find((t) => t.key === categoryKey) ?? tabs[0];
 
+  // ?kategoria=<code> (the detail page's breadcrumb) opens the page on that tab. Read on
+  // the client: the page is statically rendered, so the server never sees the query.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get(PRODUCTS_CATEGORY_PARAM);
+    const tab = code ? tabs.find((t) => t.code === code) : undefined;
+    if (tab) setCategoryKey(tab.key);
+  }, [tabs]);
+
+  // Picking a tab rewrites the query in place (no history entry), so Back from a product
+  // returns to the tab it was opened from.
+  const selectCategory = useCallback((tab: CategoryTab) => {
+    setCategoryKey(tab.key);
+    const url = new URL(window.location.href);
+    if (tab.code) url.searchParams.set(PRODUCTS_CATEGORY_PARAM, tab.code);
+    else url.searchParams.delete(PRODUCTS_CATEGORY_PARAM);
+    window.history.replaceState(null, "", url);
+  }, []);
+
   const allItems = useMemo<ListItem[]>(
     () => [
       ...clothingProducts.map((p) => ({ type: "malfini" as const, product: p })),
@@ -249,7 +268,7 @@ export default function ProductsPageClient({
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setCategoryKey(tab.key)}
+                    onClick={() => selectCategory(tab)}
                     aria-pressed={active}
                     className="group flex w-[86px] flex-none snap-start flex-col items-center gap-2 text-center text-[13px] font-semibold leading-tight sm:w-auto sm:text-sm lg:min-w-0 lg:flex-1"
                   >

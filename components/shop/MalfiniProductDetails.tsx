@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { getProductDesignConfig, malfiniCategoryLabel } from "@/lib/malfini/categoryConfig";
+import {
+  getProductDesignConfig,
+  malfiniCategoryKey,
+  malfiniCategoryLabel,
+} from "@/lib/malfini/categoryConfig";
+import { productsCategoryHref } from "@/lib/shop/productList";
 import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import { useCartStore } from "@/lib/cart/cartStore";
 import type { MalfiniProduct, MalfiniVariant, MalfiniNomenclature } from "@/lib/malfini/types";
@@ -10,7 +15,6 @@ import { malfiniSizeLabel, sortNomenclatures } from "@/lib/malfini/sizeOrder";
 import ProductDetailLayout, {
   DetailActions,
   OPTION_ASIDE_CLASS,
-  OPTION_LINK_CLASS,
   OptionLabel,
   ProductDetailPhoto,
   StockLine,
@@ -117,7 +121,7 @@ export default function MalfiniProductDetails({
     <ProductDetailLayout
       crumbs={[
         { label: "Termékek", href: "/products" },
-        { label: categoryLabel },
+        { label: categoryLabel, href: productsCategoryHref(malfiniCategoryKey(product)) },
         { label: `${product.name} ${product.code}` },
       ]}
       chips={[product.code, genderLabel].filter((c): c is string => Boolean(c))}
@@ -171,21 +175,8 @@ export default function MalfiniProductDetails({
         </div>
       )}
 
-      <OptionLabel
-        label="Méret"
-        aside={
-          product.sizeChartPdf ? (
-            <a
-              href={product.sizeChartPdf}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={OPTION_LINK_CLASS}
-            >
-              Mérettáblázat
-            </a>
-          ) : undefined
-        }
-      />
+      {/* The size chart is linked once, under Dokumentumok. */}
+      <OptionLabel label="Méret" />
       <div className="flex flex-wrap gap-2">
         {sortNomenclatures(selectedVariant.nomenclatures).map((nom) => {
           const isSelected = nom.sizeCode === selectedSizeCode;

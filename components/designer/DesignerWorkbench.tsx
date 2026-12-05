@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type DragEvent, type ReactNode, useState } from "react";
 import ClipartPicker from "./ClipartPicker";
-import { CARD_SHADOW } from "@/components/shop/ProductDetailLayout";
+import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { formatHuf } from "@/lib/utils/format";
 
 // The designer's "Műhely" frame in the Stúdió language: a white tool rail, the canvas on

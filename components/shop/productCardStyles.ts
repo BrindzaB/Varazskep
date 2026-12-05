@@ -1,11 +1,16 @@
 // Shared look of the product cards on the Termékek page — Malfini garments and local
 // products (mugs, pillows) must frame, round and hover identically.
 
-// The card itself: a white 24px-rounded surface on the grey page, lifted by a hairline
-// edge, a tight contact shadow and a wide, soft ambient one; hover deepens both and zooms
-// the photo slightly. The popular row's scroller pads for the hover shadow's reach.
+// The Stúdió card lift: no edge line, just one faint, wide shadow — the white card is
+// told apart from the grey ground by its colour. Every white card uses it (products page,
+// detail page, designer).
+export const CARD_SHADOW = "shadow-[0_2px_14px_rgb(16_24_40/0.05)]";
+
+// The product card: a white 24px-rounded surface with the card lift; hover deepens the
+// shadow a little and zooms the photo slightly. The popular row's scroller pads for the
+// hover shadow's reach.
 export const PRODUCT_CARD_CLASS =
-  "group flex w-full flex-col overflow-hidden rounded-3xl bg-white shadow-[0_0_0_1px_rgb(16_24_40/0.04),0_2px_4px_rgb(16_24_40/0.05),0_8px_24px_rgb(16_24_40/0.08)] transition-shadow duration-200 hover:shadow-[0_0_0_1px_rgb(16_24_40/0.05),0_4px_8px_rgb(16_24_40/0.06),0_16px_36px_rgb(16_24_40/0.13)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+  "group flex w-full flex-col overflow-hidden rounded-3xl bg-white shadow-[0_2px_14px_rgb(16_24_40/0.05)] transition-shadow duration-200 hover:shadow-[0_8px_28px_rgb(16_24_40/0.09)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
 
 const PRODUCT_CARD_IMAGE_BASE =
   "h-full w-full transition-transform duration-300 group-hover:scale-[1.04]";

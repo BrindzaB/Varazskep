@@ -51,3 +51,16 @@ export function sortProducts<T>(
     return compareNamesHu(nameOf(a), nameOf(b));
   });
 }
+
+// ── Category links ───────────────────────────────────────────────────────────────
+
+/** Query parameter that opens the Termékek page on one category tab. */
+export const PRODUCTS_CATEGORY_PARAM = "kategoria";
+
+/**
+ * Link to the Termékek page with a category tab selected. `code` is the tab's filter
+ * value: the Malfini category key ("t-shirts") or a local category name ("Bögrék").
+ */
+export function productsCategoryHref(code: string): string {
+  return `/products?${PRODUCTS_CATEGORY_PARAM}=${encodeURIComponent(code)}`;
+}

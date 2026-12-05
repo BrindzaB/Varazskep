@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { COLOR_MAP } from "@/lib/utils/colors";
 import { useCartStore } from "@/lib/cart/cartStore";
 import type { ProductWithVariants } from "@/lib/services/product";
+import { productsCategoryHref } from "@/lib/shop/productList";
 import ProductDetailLayout, {
   DetailActions,
   OPTION_ASIDE_CLASS,
@@ -87,7 +88,9 @@ export default function ProductDetails({
     <ProductDetailLayout
       crumbs={[
         { label: "Termékek", href: "/products" },
-        ...(product.category ? [{ label: product.category }] : []),
+        ...(product.category
+          ? [{ label: product.category, href: productsCategoryHref(product.category) }]
+          : []),
         { label: product.name },
       ]}
       chips={product.category ? [product.category] : []}

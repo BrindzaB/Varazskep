@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatHuf } from "@/lib/utils/format";
-import { PRODUCT_CARD_BADGE_CLASS } from "@/components/shop/productCardStyles";
+import { CARD_SHADOW, PRODUCT_CARD_BADGE_CLASS } from "@/components/shop/productCardStyles";
 
 // The product detail page in the Stúdió language, shared by Malfini garments and local
 // products: the products page's blue band carries the breadcrumb, chips, name and price;
@@ -18,9 +18,6 @@ export interface DetailDoc {
   href: string;
 }
 
-// The Stúdió card lift (hairline edge, contact and ambient shadow) — also the designer's.
-export const CARD_SHADOW =
-  "shadow-[0_0_0_1px_rgb(16_24_40/0.04),0_2px_4px_rgb(16_24_40/0.05),0_8px_24px_rgb(16_24_40/0.08)]";
 
 interface ProductDetailLayoutProps {
   crumbs: DetailCrumb[];
@@ -252,8 +249,7 @@ export function ProductDetailPhoto({
 
 // ── Options column ───────────────────────────────────────────────────────────────
 
-// Row above a group of options: the group's name, and on the right the current value
-// or a link (Mérettáblázat).
+// Row above a group of options: the group's name, and on the right the current value.
 export function OptionLabel({ label, aside }: { label: string; aside?: ReactNode }) {
   return (
     <div className="mb-2.5 flex items-baseline justify-between gap-3 text-sm">
@@ -264,7 +260,6 @@ export function OptionLabel({ label, aside }: { label: string; aside?: ReactNode
 }
 
 export const OPTION_ASIDE_CLASS = "text-muted";
-export const OPTION_LINK_CLASS = "text-[13px] font-semibold text-brand-blue hover:underline";
 
 // A colour swatch: 30px circle; the selected one gets a blue ring off its edge.
 export function swatchClass(selected: boolean): string {
