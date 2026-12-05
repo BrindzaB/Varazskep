@@ -3,20 +3,19 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import PageBand, { BAND_OVERLAP } from "@/components/shop/PageBand";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
+import {
+  STORE_ADDRESS,
+  STORE_ADDRESS_NOTE,
+  STORE_HOURS,
+  STORE_MAPS_URL,
+  STORE_NAME,
+} from "@/lib/shop/storeInfo";
 
 export const metadata: Metadata = {
   title: "Kapcsolat – Varázskép",
   description:
     "Látogasson el hozzánk személyesen, vagy keressen minket telefonon és e-mailben. Cím: 2400 Dunaújváros, Dózsa György út 4/c.",
 };
-
-const ADDRESS = "2400 Dunaújváros, Dózsa György út 4/c";
-const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`;
-
-const HOURS = [
-  { days: "Hétfő – Csütörtök", time: "8:00–12:00, 13:00–18:00" },
-  { days: "Péntek – Vasárnap", time: "Zárva" },
-];
 
 // Kapcsolat in the Stúdió language: the blue band, then white cards with a round icon.
 export default function ContactPage() {
@@ -30,12 +29,12 @@ export default function ContactPage() {
         <div className="mx-auto grid max-w-layout grid-cols-1 gap-5 md:grid-cols-2">
           <InfoCard icon={ICONS.pin} title="Cím">
             <address className="not-italic">
-              <p className="font-semibold text-charcoal-dark">Varázs-kép Kft.</p>
-              <p className="mt-1 text-muted">{ADDRESS}</p>
-              <p className="text-muted">Tojásház Alagsor</p>
+              <p className="font-semibold text-charcoal-dark">{STORE_NAME}</p>
+              <p className="mt-1 text-muted">{STORE_ADDRESS}</p>
+              <p className="text-muted">{STORE_ADDRESS_NOTE}</p>
             </address>
             <a
-              href={MAPS_URL}
+              href={STORE_MAPS_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-sm font-bold text-charcoal-dark transition-colors hover:bg-[#ececef]"
@@ -47,7 +46,7 @@ export default function ContactPage() {
 
           <InfoCard icon={ICONS.clock} title="Nyitvatartás">
             <dl className="grid gap-2">
-              {HOURS.map(({ days, time }) => (
+              {STORE_HOURS.map(({ days, time }) => (
                 <div
                   key={days}
                   className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 rounded-2xl bg-surface px-4 py-3"

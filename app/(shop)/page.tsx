@@ -1,155 +1,285 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
-import ProductSlider from "@/components/shop/ProductSlider";
+import Link from "next/link";
+import MorePrintsScroller from "@/components/home/MorePrintsScroller";
+import RotatingWord from "@/components/home/RotatingWord";
+import { CARD_SHADOW } from "@/components/shop/productCardStyles";
+import { productsCategoryHref } from "@/lib/shop/productList";
+import {
+  STORE_ADDRESS,
+  STORE_ADDRESS_NOTE,
+  STORE_HOURS,
+  STORE_MAPS_URL,
+} from "@/lib/shop/storeInfo";
 
 export const metadata = {
   title: "Varázskép – Egyedi ajándékok",
   description:
-    "Tervezze meg saját egyedi pólóját vagy bögrét! Prémium minőség, gyors szállítás.",
+    "Tervezz egyedi pólót, bögrét, párnát vagy táskát a beépített tervezőben! Prémium minőség, gyors szállítás.",
 };
 
-export default function HomePage() {
+// Only products the designer can make, so the headline never promises what the shop can't.
+const HERO_WORDS = ["pólót", "bögrét", "párnát", "táskát", "pulóvert", "tornazsákot"];
 
+const STEPS = [
+  { title: "Válassz terméket", text: "Pólók, bögrék, párnák, táskák." },
+  { title: "Tervezd meg", text: "Minta, felirat vagy saját kép." },
+  { title: "Rendeld meg", text: "Biztonságos fizetés, gyors szállítás." },
+];
+const STEP_DOT = ["bg-brand-blue text-white", "bg-brand-violet text-white", "bg-white text-charcoal-dark"];
+
+const TILE = "relative overflow-hidden rounded-3xl sm:rounded-[28px]";
+const LIFT = "transition-transform duration-200 hover:-translate-y-[3px] motion-reduce:transition-none";
+
+// Home page: the poster headline with the rotating product word, then a tile grid
+// (media, designer, company order, categories, steps, own photo), the other print
+// products, and the visit-us strip.
+export default function HomePage() {
   return (
     <>
-      {/* Hero — full-screen image with dark overlay */}
-      <section className="relative flex min-h-[45vh] sm:min-h-[65vh] lg:min-h-[85vh] items-center">
-        {/* Background image — place hero-bg.jpg in public/images/ */}
-        <Image
-          src="/images/hero-bg2.jpg"
-          alt=""
-          fill
-          priority
-          className="object-cover"
-        />
-        {/* Dark overlay */}
-        <div className="absolute inset-0" />
+      <section className="px-4 pt-10 text-center sm:pt-16">
+        <h1 className="text-[44px] font-black leading-none tracking-[-0.045em] text-charcoal-dark sm:text-7xl lg:text-[112px]">
+          <span className="sr-only">Tervezz egyedi pólót, bögrét, párnát vagy táskát</span>
+          <span aria-hidden="true">
+            Tervezz egyedi
+            <br />
+            <RotatingWord words={HERO_WORDS} />
+          </span>
+        </h1>
+        <p className="mx-auto mt-6 max-w-[44ch] text-base text-muted sm:text-lg">
+          Saját minta, felirat vagy fotó - te megtervezed, mi legyártjuk és elküldjük.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5 sm:mt-7">
+          <Link
+            href="/designer"
+            className={`inline-flex h-12 items-center rounded-full bg-brand-blue px-6 text-sm font-bold text-white sm:h-[52px] sm:px-7 sm:text-[15px] ${LIFT}`}
+          >
+            Tervezés megkezdése
+          </Link>
+          <Link
+            href="/products"
+            className={`inline-flex h-12 items-center rounded-full bg-white px-6 text-sm font-bold text-charcoal-dark sm:h-[52px] sm:px-7 sm:text-[15px] ${LIFT} ${CARD_SHADOW}`}
+          >
+            Összes termék
+          </Link>
+        </div>
+      </section>
 
-        {/* Content */}
-        <div className="relative z-10 mx-auto w-full max-w-layout py-10 sm:py-16 lg:py-24 px-6 xl:px-0">
-          <div className="inline-block bg-white/60 backdrop-blur-sm rounded-lg p-6 lg:bg-transparent lg:backdrop-blur-0 lg:rounded-none lg:p-0">
-            <h1 className="text-balance text-4xl font-bold leading-tight text-brand-violet sm:text-5xl lg:text-6xl">
-              Egyedi ajándékok,
-              <br />
-              általad tervezve
-            </h1>
-            <p className="mt-5 max-w-lg text-lg text-charcoal">
-              Tervezd meg saját pólódat a beépített tervezőfelületen.
-              Prémium minőség, egyedi minta, gyors szállítás.
-            </p>
+      <section className="mx-auto mt-9 grid max-w-layout grid-cols-2 gap-2.5 px-4 sm:mt-14 sm:gap-4 lg:grid-cols-4">
+        {/* Media tile: today the hero photo, later a campaign banner or a video. */}
+        <div className={`${TILE} col-span-2 aspect-[4/5] bg-[#e7e7e7] sm:aspect-[16/10] lg:col-span-3 lg:row-span-2 lg:aspect-auto lg:min-h-[470px]`}>
+          <Image
+            src="/images/hero-bg2.jpg"
+            alt="Varázskép termékek: bögre, póló, vászontáska"
+            fill
+            priority
+            sizes="(min-width: 1024px) 900px, 100vw"
+            className="object-cover object-[96%_50%] lg:object-right"
+          />
+          <Link
+            href="/products"
+            className="absolute inset-x-3 bottom-3 flex items-center gap-3.5 rounded-[22px] bg-white/95 py-3 pl-4 pr-3 shadow-[0_8px_28px_rgb(16_24_40/0.09)] backdrop-blur sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-[420px] sm:py-3.5 sm:pl-5"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-charcoal-dark">Ajándék ötletek egy helyen</span>
+              <span className="block text-[13px] leading-snug text-muted">
+                Pólók, bögrék, párnák és táskák saját mintával.
+              </span>
+            </span>
+            <GoArrow className="bg-brand-blue text-white" />
+          </Link>
+        </div>
+
+        <ColorTile
+          href="/designer"
+          className="bg-brand-blue"
+          title="Tervező"
+          text="Minta, szöveg, saját kép - interaktív tervezővel."
+          extra={
+            <span className="flex gap-1.5 sm:gap-2" aria-hidden="true">
+              {["★", "T", "♥"].map((m) => (
+                <span
+                  key={m}
+                  className="grid h-8 w-8 place-items-center rounded-[10px] bg-white/20 text-sm font-black sm:h-10 sm:w-10 sm:rounded-xl"
+                >
+                  {m}
+                </span>
+              ))}
+            </span>
+          }
+        />
+        <ColorTile
+          href="/megrendelo-lap"
+          className="bg-brand-violet"
+          title="Céges rendelés?"
+          text="Nagyobb tételhez töltsd ki a megrendelő lapot."
+        />
+
+        <PhotoTile href={productsCategoryHref("t-shirts")} src="/images/Termekek_polo.jpg" label="Pólók" />
+        <PhotoTile href={productsCategoryHref("Bögrék")} src="/images/Termekek_bogre.jpg" label="Bögrék" />
+        <PhotoTile href={productsCategoryHref("Párnák")} src="/images/Termekek_parna.jpg" label="Párnák" />
+        <PhotoTile href={productsCategoryHref("tote-bags")} src="/images/Termekek_vaszontaska.jpg" label="Táskák" />
+
+        <div className={`${TILE} col-span-2 bg-charcoal-dark p-[18px] text-white sm:p-6 lg:col-span-4`}>
+          <h2 className="text-lg font-extrabold leading-tight text-white sm:text-[22px]">Hogyan működik?</h2>
+          <ol className="mt-4 grid gap-2 sm:mt-[18px] sm:grid-cols-3 sm:gap-3">
+            {STEPS.map((step, i) => (
+              <li
+                key={step.title}
+                className="flex items-center gap-3 rounded-[18px] bg-white/[0.07] px-3 py-2.5 sm:block sm:p-3.5 lg:flex lg:gap-3.5 lg:px-4"
+              >
+                <span
+                  className={`grid h-[30px] w-[30px] flex-none place-items-center rounded-full text-[13px] font-bold sm:mb-2.5 lg:mb-0 ${STEP_DOT[i]}`}
+                >
+                  {i + 1}
+                </span>
+                <span className="block">
+                  <span className="block text-[15px] font-bold">{step.title}</span>
+                  <span className="block text-[13px] text-white/70">{step.text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-layout px-4">
+        <div className="pt-11 sm:pt-16">
+          <MorePrintsScroller />
+        </div>
+
+        <section className="grid gap-2.5 pb-10 pt-7 sm:gap-4 sm:pb-16 sm:pt-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-charcoal-dark p-[22px] sm:rounded-[28px] sm:px-[30px] sm:py-7">
+            <div>
+              <h2 className="text-xl font-extrabold text-white">Látogass el hozzánk</h2>
+              <p className="mt-1 text-white/70">
+                {STORE_ADDRESS} · {STORE_ADDRESS_NOTE}
+              </p>
+            </div>
             <a
-              href="/designer"
-              className="mt-8 inline-block rounded-sm bg-brand-blue px-8 py-3.5 text-sm font-semibold text-white transition-transform druation-100 ease-in-out hover:bg-brand-violet hover:scale-105"
+              href={STORE_MAPS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-charcoal-dark transition-colors hover:bg-white/90"
             >
-              Tervezés megkezdése
+              Útvonaltervezés
+              <span aria-hidden="true">↗</span>
             </a>
           </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section className="bg-white px-4 pt-10 pb-20">
-        <div className="mx-auto max-w-layout">
-          <h2 className="mb-12 text-center text-2xl font-semibold uppercase text-brand-blue">
-            Hogyan működik?
-          </h2>
-          <div className="grid grid-cols-1 gap-10 sm:grid-cols-3">
-            {/* Step 1 */}
-            <div className="flex flex-col items-center text-center">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-violet/10">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="28"
-                  height="28"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#e5197f"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+          <div className={`rounded-3xl bg-white p-[22px] sm:rounded-[28px] sm:px-[30px] sm:py-7 ${CARD_SHADOW}`}>
+            <h2 className="mb-2 text-xl font-extrabold text-charcoal-dark">Nyitvatartás</h2>
+            <dl>
+              {STORE_HOURS.map(({ days, time }) => (
+                <div
+                  key={days}
+                  className="flex justify-between gap-3 border-b border-border-light py-1.5 text-sm last:border-0"
                 >
-                  <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.57a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.57a2 2 0 0 0-1.34-2.23z" />
-                </svg>
-              </div>
-              <span className="mb-2 text-xs font-semibold uppercase tracking-widest text-brand-violet">
-                1. lépés
-              </span>
-              <h3 className="mb-2 text-base font-semibold text-brand-blue">
-                Válassz terméket
-              </h3>
-              <p className="text-sm text-muted">
-                Böngéssz pólók, pulcsik és más termékek között, majd válaszd ki
-                a neked tetszőt.
-              </p>
-            </div>
-
-            {/* Step 2 */}
-            <div className="flex flex-col items-center text-center">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-violet/10">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="28"
-                  height="28"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#e5197f"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                </svg>
-              </div>
-              <span className="mb-2 text-xs font-semibold uppercase tracking-widest text-brand-violet">
-                2. lépés
-              </span>
-              <h3 className="mb-2 text-base font-semibold text-brand-blue">Tervezd meg</h3>
-              <p className="text-sm text-muted">
-                Adj hozzá képet, szöveget vagy mintát a beépített
-                tervezőfelületen - pontosan ahogy elképzelted.
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="flex flex-col items-center text-center">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-violet/10">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="28"
-                  height="28"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#e5197f"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="1" y="3" width="15" height="13" rx="1" />
-                  <path d="M16 8h4l3 5v3h-7V8z" />
-                  <circle cx="5.5" cy="18.5" r="2.5" />
-                  <circle cx="18.5" cy="18.5" r="2.5" />
-                </svg>
-              </div>
-              <span className="mb-2 text-xs font-semibold uppercase tracking-widest text-brand-violet">
-                3. lépés
-              </span>
-              <h3 className="mb-2 text-base font-semibold text-brand-blue">Rendeld meg</h3>
-              <p className="text-sm text-muted">
-                Biztonságos online fizetés után gyorsan kiszállítjuk az egyedi
-                terméked.
-              </p>
-            </div>
+                  <dt className="text-muted">{days}</dt>
+                  <dd className="font-bold text-charcoal-dark">{time}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-        </div>
-      </section>
-
-      {/* Product listing */}
-      <section className="bg-white pt-8 pb-16">
-        <div className="mx-auto max-w-layout px-4 flex justify-center">
-          <h2 className="mb-6 text-2xl font-semibold uppercase text-brand-blue">Termékeink</h2>
-        </div>
-        <ProductSlider />
-      </section>
+        </section>
+      </div>
     </>
+  );
+}
+
+function GoArrow({ className = "bg-white text-charcoal-dark" }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid h-10 w-10 flex-none place-items-center rounded-full sm:h-11 sm:w-11 ${className}`}
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5">
+        <path
+          d="M5 12h14m-5-5 5 5-5 5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+function ColorTile({
+  href,
+  className,
+  title,
+  text,
+  extra,
+}: {
+  href: string;
+  className: string;
+  title: string;
+  text: string;
+  extra?: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`${TILE} ${LIFT} flex min-h-[190px] flex-col justify-between p-[18px] text-white sm:min-h-[210px] sm:p-6 ${className}`}
+    >
+      {/* A corner triangle from the logo's shapes. */}
+      <span
+        aria-hidden="true"
+        className="absolute -right-9 -top-9 h-[150px] w-[150px] bg-white/[0.14] [clip-path:polygon(0_0,100%_0,100%_100%)]"
+      />
+      <span className="relative">
+        <span className="block text-lg font-extrabold leading-tight sm:text-[22px]">{title}</span>
+        <span className="mt-1.5 block text-sm text-white/90">{text}</span>
+      </span>
+      <span className="relative mt-4 flex items-end justify-between gap-2.5">
+        {extra ?? <span />}
+        <GoArrow />
+      </span>
+    </Link>
+  );
+}
+
+function PhotoTile({
+  href,
+  src,
+  label,
+}: {
+  href: string;
+  src: string;
+  label: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`${TILE} ${LIFT} group min-h-[170px] bg-white sm:min-h-[240px]`}
+    >
+      <Image
+        src={src}
+        alt=""
+        fill
+        sizes="(min-width: 1024px) 300px, 50vw"
+        className={`object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none`}
+      />
+      <span className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between rounded-full bg-white/95 py-1.5 pl-3 pr-1.5 text-[13px] font-extrabold text-charcoal-dark backdrop-blur sm:inset-x-3.5 sm:bottom-3.5 sm:py-2 sm:pl-4 sm:pr-2 sm:text-[15px]">
+        {label}
+        <span
+          aria-hidden="true"
+          className="grid h-6 w-6 place-items-center rounded-full bg-brand-blue text-white sm:h-[30px] sm:w-[30px]"
+        >
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 sm:h-4 sm:w-4">
+            <path
+              d="M5 12h14m-5-5 5 5-5 5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      </span>
+    </Link>
   );
 }
