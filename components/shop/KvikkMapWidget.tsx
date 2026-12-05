@@ -114,11 +114,21 @@ export default function KvikkMapWidget({
       type="button"
       onClick={openMap}
       disabled={!scriptReady || pointOptions.length === 0}
-      className="mt-3 rounded border border-charcoal px-4 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-charcoal hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+      // Primary until a point is picked; then a quiet grey capsule for changing it.
+      className={`inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-bold transition-[filter,background-color] disabled:cursor-not-allowed disabled:opacity-45 ${
+        hasSelection
+          ? "bg-surface text-charcoal-dark hover:bg-[#ececef]"
+          : "bg-brand-blue text-white hover:brightness-95"
+      }`}
     >
-      {hasSelection
-        ? "Átvételi pont módosítása"
-        : "Átvételi pont kiválasztása →"}
+      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+        <path
+          d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"
+          fill="currentColor"
+          fillRule="evenodd"
+        />
+      </svg>
+      {hasSelection ? "Másik átvételi pont" : "Átvételi pont kiválasztása"}
     </button>
   );
 }
