@@ -7,7 +7,9 @@ export default function ShopLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col">
+    // Light grey ground for the whole webshop (main and footer), so white cards and
+    // product photos stand out. The header stays white.
+    <div className="flex min-h-screen flex-col bg-surface">
       <Header />
       <main className="flex-1">{children}</main>
       <Footer />

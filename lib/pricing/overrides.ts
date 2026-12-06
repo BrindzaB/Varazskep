@@ -86,7 +86,7 @@ export function validatePriceOverrides(
       return { ok: false, error: "Az ár pozitív egész szám legyen (Ft)." };
     }
     if (priceHuf > MAX_PRICE_HUF) {
-      return { ok: false, error: "Az ár túl nagy — elírás lehet." };
+      return { ok: false, error: "Az ár túl nagy - elírás lehet." };
     }
 
     out.push({ productSizeCode, productCode, priceHuf });

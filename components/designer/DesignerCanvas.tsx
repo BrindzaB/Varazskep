@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import type { Canvas, FabricImage, FabricObject, IText } from "fabric";
-import { DEFAULT_TEXT_FONT, DEFAULT_TEXT_COLOR } from "./TextOptionsBar";
+import { DEFAULT_TEXT_FONT, DEFAULT_TEXT_COLOR } from "./TextToolbar";
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
@@ -91,6 +91,8 @@ export interface DesignerCanvasRef {
   addText: () => Promise<void>;
   setTextFont: (font: string) => void;
   setTextColor: (color: string) => void;
+  // Removes the selected object — the text toolbar's delete button.
+  deleteActive: () => void;
   // Returns serialized user objects (no mockup layer) for both sides
   getCanvasJson: () => { front: object[]; back: object[] };
   // PNG data URL of the current canvas (mockup + design) for the order preview.
@@ -422,6 +424,18 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
         const active = canvas.getActiveObject() as IText | null;
         if (!active || active.type !== "i-text") return;
         active.set({ fill: color });
+        canvas.requestRenderAll();
+      },
+
+      deleteActive() {
+        const canvas = fabricRef.current;
+        if (!canvas) return;
+        const active = canvas.getActiveObject();
+        if (!active) return;
+        // Same as the Delete key: object:removed recalculates the fee, and clearing the
+        // selection hides the text toolbar.
+        canvas.remove(active);
+        canvas.discardActiveObject();
         canvas.requestRenderAll();
       },
 

@@ -160,14 +160,14 @@ function OrderLinesTable({
   showPrices,
 }: {
   lines: OrderLine[];
-  showPrices: boolean; // ORDER_FORM lines have no price — the shop prices them later
+  showPrices: boolean; // ORDER_FORM lines have no price - the shop prices them later
 }) {
   if (lines.length === 0) {
     return (
       <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5">
         <h2 className="mb-3 text-sm font-semibold text-gray-700">Tételek</h2>
         <p className="text-sm text-gray-500">
-          Nincs kiválasztott termék — lásd a megrendelés szövegét.
+          Nincs kiválasztott termék - lásd a megrendelés szövegét.
         </p>
       </div>
     );
@@ -212,7 +212,7 @@ function OrderLinesTable({
                 <td className="py-1.5 text-gray-900">{line.colorName}</td>
                 <td className="py-1.5 text-gray-900">{line.sizeName}</td>
                 <td className="py-1.5 text-right text-gray-900">
-                  {line.quantity ?? "—"}
+                  {line.quantity ?? "-"}
                 </td>
                 {showPrices && (
                   <>
@@ -230,7 +230,7 @@ function OrderLinesTable({
                             (line.unitPriceHuf + line.printFeeHuf) *
                               line.quantity,
                           )
-                        : "—"}
+                        : "-"}
                     </td>
                   </>
                 )}
@@ -409,7 +409,7 @@ function formatFileSize(bytes: number): string {
 }
 
 function formatHufOrDash(value: number | null): string {
-  return value === null ? "—" : formatHuf(value);
+  return value === null ? "-" : formatHuf(value);
 }
 
 // Design preview. Served via our own route (Content-Disposition: inline) rather than
@@ -659,7 +659,7 @@ export default async function AdminOrderDetailPage({
                 <dd className="text-gray-900">
                   {lines.every((l) => l.quantity !== null)
                     ? `${lines.reduce((sum, l) => sum + (l.quantity ?? 0), 0)} db`
-                    : "—"}
+                    : "-"}
                 </dd>
               </div>
               <div className="flex gap-2">

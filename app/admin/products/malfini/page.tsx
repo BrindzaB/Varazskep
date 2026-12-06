@@ -183,7 +183,7 @@ export default async function AdminMalfiniCatalogPage({
                     <td className="px-4 py-3 text-gray-600">{malfiniCategoryLabel(product)}</td>
                     <td className="px-4 py-3 text-gray-600">{product.variants.length} szín</td>
                     <td className="px-4 py-3 text-gray-600">
-                      {GENDER_LABELS[product.genderCode ?? ""] ?? product.genderCode ?? "—"}
+                      {GENDER_LABELS[product.genderCode ?? ""] ?? product.genderCode ?? "-"}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <Link

@@ -177,7 +177,7 @@ export default function PricingSettingsForm({
       // Storefront pages are ISR-cached; refresh so the admin preview reflects the save.
       router.refresh();
     } catch {
-      setError("Hálózati hiba — a mentés nem sikerült.");
+      setError("Hálózati hiba - a mentés nem sikerült.");
     } finally {
       setSaving(false);
     }
@@ -224,7 +224,7 @@ export default function PricingSettingsForm({
           />
           <Field
             label="EUR/HUF árfolyam"
-            hint="Csak akkor él, ha a Malfini EUR árat küld — jelenleg HUF-ot küld."
+            hint="Csak akkor él, ha a Malfini EUR árat küld - jelenleg HUF-ot küld."
             suffix="Ft"
             value={form.eurHufRate}
             onChange={(v) => set("eurHufRate", v)}
@@ -252,7 +252,7 @@ export default function PricingSettingsForm({
         <h2 className="text-sm font-semibold text-gray-900">Nyomtatási díj</h2>
         <p className="mt-1 text-xs text-gray-500">
           A tervezőbe helyezett minták díja darabonként. Minden minta a
-          legkisebb olyan sávba kerül, amelynek a lapjára ráfér — állva vagy
+          legkisebb olyan sávba kerül, amelynek a lapjára ráfér - állva vagy
           fekve. A3-nál nagyobb mintát a tervező nem enged.
         </p>
 
@@ -282,7 +282,7 @@ export default function PricingSettingsForm({
 
         <p className="mt-4 text-xs text-gray-500">
           A díjat a rendszer a mentett terv geometriájából számolja újra a
-          fizetéskor, nem a böngészőtől kapja — a tervezőben látott összeg csak
+          fizetéskor, nem a böngészőtől kapja - a tervezőben látott összeg csak
           tájékoztatás. Egy kétoldalas, oldalanként egy mintás terv két díjat
           jelent.
         </p>
@@ -293,7 +293,7 @@ export default function PricingSettingsForm({
         <h2 className="text-sm font-semibold text-gray-900">Szállítási díj</h2>
         <p className="mt-1 text-xs text-gray-500">
           A díj a Kvikk élő árlistájából jön (nettó), erre kerül az ÁFA. A Kvikk
-          havonta frissíti az árlistát — ez automatikusan érvényesül, legkésőbb
+          havonta frissíti az árlistát - ez automatikusan érvényesül, legkésőbb
           egy órán belül, nincs vele teendő.
         </p>
 
@@ -381,7 +381,7 @@ export default function PricingSettingsForm({
           Előnézet valós termékeken
         </h2>
         <p className="mt-1 text-xs text-gray-500">
-          A táblázat azonnal frissül, ahogy a fenti mezőket állítod — mentés
+          A táblázat azonnal frissül, ahogy a fenti mezőket állítod - mentés
           előtt is.
         </p>
 
@@ -473,7 +473,7 @@ export default function PricingSettingsForm({
         <p className="mt-4 text-xs text-gray-500">
           A tényleges árrés a beállítottól kicsit eltér, mert a bolti ár a
           megadott végződésre kerekül. A beszerzési ár a Malfini legkisebb
-          mennyiségi sávja (1 db) — nagyobb tételnél olcsóbb, tehát a valós
+          mennyiségi sávja (1 db) - nagyobb tételnél olcsóbb, tehát a valós
           árrés ennél csak jobb lehet. A nyomtatás díját külön szedjük a
           vásárlótól, a csomagolás és a fizetési díj viszont ebből a nyereségből
           megy.

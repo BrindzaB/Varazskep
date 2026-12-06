@@ -119,7 +119,7 @@ export default async function AdminMalfiniProductPage({
               {malfiniCategoryLabel(product)} ·{" "}
               {GENDER_LABELS[product.genderCode ?? ""] ??
                 product.genderCode ??
-                "—"}{" "}
+                "-"}{" "}
               · {product.variants.length} szín
             </p>
             {categoryConfig ? (

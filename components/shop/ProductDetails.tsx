@@ -1,12 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatHuf } from "@/lib/utils/format";
 import { COLOR_MAP } from "@/lib/utils/colors";
 import { useCartStore } from "@/lib/cart/cartStore";
 import type { ProductWithVariants } from "@/lib/services/product";
+import { productsCategoryHref } from "@/lib/shop/productList";
+import ProductDetailLayout, {
+  DetailActions,
+  OPTION_ASIDE_CLASS,
+  OptionLabel,
+  ProductDetailPhoto,
+  StockLine,
+  sizeClass,
+  swatchClass,
+} from "@/components/shop/ProductDetailLayout";
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
@@ -18,10 +26,17 @@ function sortSizes(sizes: string[]): string[] {
 
 interface ProductDetailsProps {
   product: ProductWithVariants;
-  onColorChange?: (color: string) => void;
+  // Per-colour photos from the variants; a colour without one keeps product.imageUrl.
+  colorImages: Record<string, string>;
+  // On the admin-curated popular list: shows the "Népszerű" badge on the photo.
+  popular?: boolean;
 }
 
-export default function ProductDetails({ product, onColorChange }: ProductDetailsProps) {
+export default function ProductDetails({
+  product,
+  colorImages,
+  popular = false,
+}: ProductDetailsProps) {
   const { variants } = product;
   const addItem = useCartStore((state) => state.addItem);
   const router = useRouter();
@@ -30,6 +45,9 @@ export default function ProductDetails({ product, onColorChange }: ProductDetail
   const colors = Array.from(new Set(variants.map((v) => v.color)));
 
   const [selectedColor, setSelectedColor] = useState(colors[0] ?? "");
+  const [displayImageUrl, setDisplayImageUrl] = useState(
+    colorImages[colors[0] ?? ""] ?? product.imageUrl ?? null,
+  );
 
   // Sizes available for the selected color, always in S→XXL order
   const sizesForColor = sortSizes(
@@ -43,7 +61,8 @@ export default function ProductDetails({ product, onColorChange }: ProductDetail
     setSelectedColor(color);
     const firstSize = variants.find((v) => v.color === color)?.size ?? "";
     setSelectedSize(firstSize);
-    onColorChange?.(color);
+    const img = colorImages[color];
+    if (img) setDisplayImageUrl(img);
   }
 
   // The specific variant matching the current selection
@@ -54,125 +73,102 @@ export default function ProductDetails({ product, onColorChange }: ProductDetail
 
   const isInStock = selectedVariant ? selectedVariant.stock > 0 : false;
 
+  // A single size (a mug) is no choice: no size note next to the price or the stock.
+  const sizeLabel = sizesForColor.length > 1 ? selectedSize : "";
+
   // URL for the designer with product context pre-loaded
   const designerUrl = `/designer?slug=${product.slug}&color=${encodeURIComponent(selectedColor)}&size=${encodeURIComponent(selectedSize)}`;
 
+  const features = (product.description ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
   return (
-    <div className="flex flex-col">
-      <h1 className="text-3xl font-bold text-charcoal">{product.name}</h1>
-
-      {/* Price */}
-      <p className="mt-3 text-2xl font-semibold text-charcoal">
-        {selectedVariant ? formatHuf(selectedVariant.price) : "—"}
-      </p>
-
-      {product.description && (
-        <ul className="mt-4 space-y-1">
-          {product.description.split(",").map((item) => item.trim()).filter(Boolean).map((item, i) => (
-            <li key={i} className="flex items-center gap-2 text-md text-muted">
-              <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-muted" />
-              {item}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-8 space-y-6">
-        {/* Color selector */}
-        {colors.length > 1 && (
-          <div>
-            <p className="mb-3 text-sm font-medium text-charcoal">
-              Szín:{" "}
-              <span className="font-normal text-muted">{selectedColor}</span>
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {colors.map((color) => {
-                const bg = COLOR_MAP[color] ?? "#e9ecef";
-                const isSelected = color === selectedColor;
-                return (
-                  <button
-                    key={color}
-                    onClick={() => handleColorChange(color)}
-                    aria-label={color}
-                    aria-pressed={isSelected}
-                    className={`h-8 w-8 rounded-full border-2 transition-all ${
-                      isSelected
-                        ? "border-charcoal ring-2 ring-charcoal ring-offset-2"
-                        : "border-border-medium hover:border-charcoal"
-                    }`}
-                    style={{ backgroundColor: bg }}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Size selector */}
-        <div>
-          <p className="mb-3 text-sm font-medium text-charcoal">Méret</p>
+    <ProductDetailLayout
+      crumbs={[
+        { label: "Termékek", href: "/products" },
+        ...(product.category
+          ? [{ label: product.category, href: productsCategoryHref(product.category) }]
+          : []),
+        { label: product.name },
+      ]}
+      chips={product.category ? [product.category] : []}
+      title={product.name}
+      price={selectedVariant ? selectedVariant.price : null}
+      priceNote={sizeLabel ? `${sizeLabel} méret` : undefined}
+      photo={
+        <ProductDetailPhoto
+          imageUrl={displayImageUrl}
+          alt={product.name}
+          fit="cover"
+          popular={popular}
+        />
+      }
+      features={features}
+      docs={[]}
+    >
+      {colors.length > 1 && (
+        <div className="mb-6">
+          <OptionLabel
+            label="Szín"
+            aside={<span className={OPTION_ASIDE_CLASS}>{selectedColor}</span>}
+          />
           <div className="flex flex-wrap gap-2">
-            {sizesForColor.map((size) => {
-              const isSelected = size === selectedSize;
+            {colors.map((color) => {
+              const isSelected = color === selectedColor;
               return (
                 <button
-                  key={size}
-                  onClick={() => setSelectedSize(size)}
+                  key={color}
+                  type="button"
+                  onClick={() => handleColorChange(color)}
+                  aria-label={color}
                   aria-pressed={isSelected}
-                  className={`rounded-sm border px-4 py-2 text-sm font-medium transition-colors ${
-                    isSelected
-                      ? "border-brand-blue bg-brand-blue text-white"
-                      : "border-border-medium text-charcoal hover:border-brand-blue hover:text-brand-blue disabled:cursor-not-allowed"
-                  }`}
-                >
-                  {size}
-                </button>
+                  title={color}
+                  className={swatchClass(isSelected)}
+                  style={{ backgroundColor: COLOR_MAP[color] ?? "#e9ecef" }}
+                />
               );
             })}
           </div>
         </div>
-      </div>
-
-      {/* Stock warning */}
-      {selectedVariant && !isInStock && (
-        <p className="mt-4 text-sm text-error">
-          Ez a méret jelenleg nem elérhető.
-        </p>
       )}
 
-      {/* CTAs */}
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <button
-          disabled={!isInStock || !selectedVariant}
-          onClick={() => {
-            if (!selectedVariant) return;
-            addItem({
-              source: "local",
-              variantId: selectedVariant.id,
-              productName: product.name,
-              productSlug: product.slug,
-              colorName: selectedColor,
-              sizeName: selectedSize,
-              price: selectedVariant.price,
-              imageUrl: selectedVariant.imageUrl ?? product.imageUrl ?? null,
-            });
-            router.push("/cart");
-          }}
-          className="flex-1 rounded-sm bg-brand-blue px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-violet disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Kosárba
-        </button>
-
-        {/* Only shown for products that have a designer mockup */}
-        {product.mockupType && (
-          <Link
-            href={designerUrl}
-            className="flex-1 rounded-sm border border-brand-violet px-6 py-3 text-center text-sm font-semibold text-brand-violet transition-colors hover:bg-brand-violet hover:text-white"
+      <OptionLabel label="Méret" />
+      <div className="flex flex-wrap gap-2">
+        {sizesForColor.map((size) => (
+          <button
+            key={size}
+            type="button"
+            onClick={() => setSelectedSize(size)}
+            aria-pressed={size === selectedSize}
+            className={sizeClass(size === selectedSize)}
           >
-            Tervezőfelület megnyitása
-          </Link>
-        )}
+            {size}
+          </button>
+        ))}
       </div>
-    </div>
+      {selectedVariant && <StockLine inStock={isInStock} sizeLabel={sizeLabel} />}
+
+      <DetailActions
+        addDisabled={!isInStock || !selectedVariant}
+        onAddToCart={() => {
+          if (!selectedVariant) return;
+          addItem({
+            source: "local",
+            variantId: selectedVariant.id,
+            productName: product.name,
+            productSlug: product.slug,
+            colorName: selectedColor,
+            sizeName: selectedSize,
+            price: selectedVariant.price,
+            imageUrl: selectedVariant.imageUrl ?? product.imageUrl ?? null,
+          });
+          router.push("/cart");
+        }}
+        // Only for products that have a designer mockup
+        designerHref={product.mockupType ? designerUrl : null}
+      />
+    </ProductDetailLayout>
   );
 }

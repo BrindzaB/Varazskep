@@ -492,7 +492,7 @@ export default function VariantManager({
         <div className="mt-6 border-t border-gray-100 pt-5">
           <h3 className="mb-1 text-sm font-medium text-gray-700">Színképek</h3>
           <p className="mb-3 text-xs text-gray-500">
-            Színenként egy kép a webshophoz — az adott szín összes méret-variánsára
+            Színenként egy kép a webshophoz - az adott szín összes méret-variánsára
             vonatkozik. (PNG, JPG, WEBP vagy SVG, max. 5 MB.)
           </p>
           <div className="flex flex-wrap gap-4">

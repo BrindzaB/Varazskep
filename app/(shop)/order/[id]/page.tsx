@@ -30,7 +30,7 @@ export default async function OrderConfirmationPage({ params }: Props) {
             Rendelésed feldolgozás alatt...
           </h1>
           <p className="mb-8 text-muted">
-            A fizetés sikeres volt. A rendelés rögzítése folyamatban van —
+            A fizetés sikeres volt. A rendelés rögzítése folyamatban van -
             hamarosan megérkezik a visszaigazoló e-mail.
           </p>
           <Link
@@ -136,7 +136,7 @@ export default async function OrderConfirmationPage({ params }: Props) {
                 Szállítási mód
               </p>
               <p className="text-sm text-muted">
-                {shipping.methodLabel} — {formatHuf(order.shippingCost)}
+                {shipping.methodLabel} - {formatHuf(order.shippingCost)}
               </p>
               {shipping.isDeliveryPoint && shipping.pointName ? (
                 <p className="mt-0.5 text-sm text-muted">

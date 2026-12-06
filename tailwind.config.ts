@@ -26,6 +26,9 @@ const config: Config = {
           light: "#464c52",
         },
         "off-white": "#f8f9fa",
+        // Webshop page ground (shop layout) and the fields on the white filter bar.
+        // Neutral light grey, the same as apple.com's section ground.
+        surface: "#f5f5f7",
         // Border colors
         border: {
           light: "#e9ecef",

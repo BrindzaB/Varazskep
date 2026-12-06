@@ -1,17 +1,25 @@
 import type { Metadata } from "next";
 import CheckoutForm from "@/components/shop/CheckoutForm";
+import PageBand, { BAND_OVERLAP, ORDER_STEPS } from "@/components/shop/PageBand";
 
 export const metadata: Metadata = {
-  title: "Fizetés – Varázskép",
+  title: "Pénztár – Varázskép",
 };
 
 export default function CheckoutPage() {
   return (
-    <section className="px-4 py-16">
-      <div className="mx-auto max-w-layout">
-        <h1 className="mb-10 text-3xl font-bold text-charcoal">Fizetés</h1>
-        <CheckoutForm />
+    <>
+      <PageBand
+        title="Pénztár"
+        subtitle="Szállítási és számlázási adatok"
+        steps={ORDER_STEPS}
+        current={1}
+      />
+      <div className={`${BAND_OVERLAP} px-4 pb-16`}>
+        <div className="mx-auto max-w-layout">
+          <CheckoutForm />
+        </div>
       </div>
-    </section>
+    </>
   );
 }

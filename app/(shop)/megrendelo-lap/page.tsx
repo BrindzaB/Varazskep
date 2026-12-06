@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import OrderForm from "@/components/shop/OrderForm";
+import PageBand, { BAND_OVERLAP } from "@/components/shop/PageBand";
 import { getOrderFormCatalog } from "@/lib/services/orderForm";
 
 export const metadata: Metadata = {
@@ -16,19 +17,16 @@ export default async function OrderFormPage() {
   const products = await getOrderFormCatalog();
 
   return (
-    <section className="px-4 py-10">
-      <div className="mx-auto max-w-4xl">
-        <h1 className="mb-2 text-2xl font-bold uppercase text-brand-blue">
-          Megrendelő lap
-        </h1>
-        <p className="mb-8 text-muted">
-          Nagyobb darabszámú, céges rendelésekhez. Add meg a termékeket és a
-          darabszámokat, töltsd fel a mintát vagy logót, és mi felvesszük veled a
-          kapcsolatot az ár, a határidő és az átvétel egyeztetése miatt. Fizetni
-          most nem kell.
-        </p>
-        <OrderForm products={products} />
+    <>
+      <PageBand
+        title="Megrendelő lap"
+        subtitle="Nagyobb darabszámú, céges rendelésekhez - fizetni most nem kell."
+      />
+      <div className={`${BAND_OVERLAP} px-4 pb-16`}>
+        <div className="mx-auto max-w-layout">
+          <OrderForm products={products} />
+        </div>
       </div>
-    </section>
+    </>
   );
 }

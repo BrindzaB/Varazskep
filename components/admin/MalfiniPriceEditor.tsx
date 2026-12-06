@@ -182,7 +182,7 @@ export default function MalfiniPriceEditor({
       // Server component re-renders with the new baseline, which resets the inputs.
       router.refresh();
     } catch {
-      setError("Hálózati hiba — a mentés nem sikerült.");
+      setError("Hálózati hiba - a mentés nem sikerült.");
     } finally {
       setSaving(false);
     }
@@ -322,19 +322,19 @@ export default function MalfiniPriceEditor({
                       </td>
                       <td className="px-4 py-2 text-right text-gray-600">
                         {row.costNetHuf === null
-                          ? "—"
+                          ? "-"
                           : formatHuf(row.costNetHuf)}
                       </td>
                       <td className="px-4 py-2 text-right text-xs text-gray-400">
                         {row.computedHuf === null
-                          ? "—"
+                          ? "-"
                           : formatHuf(row.computedHuf)}
                       </td>
                       <td className="px-4 py-2 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {isOverridden && (
                             <span
-                              title="Kézi ár — az árrés-szabály nem érvényes rá"
+                              title="Kézi ár - az árrés-szabály nem érvényes rá"
                               className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
                             >
                               kézi
@@ -360,12 +360,12 @@ export default function MalfiniPriceEditor({
                         }`}
                       >
                         {liveMarkup === null
-                          ? "—"
+                          ? "-"
                           : `${liveMarkup.toFixed(1)}%`}
                       </td>
                       <td className="px-4 py-2 text-right text-xs text-gray-400">
                         {row.recommendedHuf === null
-                          ? "—"
+                          ? "-"
                           : formatHuf(row.recommendedHuf)}
                       </td>
                       <td

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCartStore, itemKey } from "@/lib/cart/cartStore";
 import { formatHuf } from "@/lib/utils/format";
+import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { isValidHungarianPhone } from "@/lib/utils/phone";
 import KvikkMapWidget, {
   type KvikkPointOption,
@@ -401,25 +402,22 @@ export default function CheckoutForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate>
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-        {/* Left: form fields */}
-        <div className="space-y-6 lg:col-span-2">
-          {/* Personal info */}
-          <fieldset className="rounded border border-border-light bg-white p-6">
-            <legend className="px-1 text-base font-semibold text-charcoal">
-              Személyes adatok
-            </legend>
-
-            <div className="mt-4 space-y-4">
-              <Field
-                label="Teljes név"
-                name="name"
-                type="text"
-                value={fields.name}
-                error={errors.name}
-                autoComplete="name"
-                onChange={handleChange}
-              />
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+        {/* Left: the form, one card per step */}
+        <div className="grid min-w-0 gap-5">
+          <Section step={1} title="Személyes adatok">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Field
+                  label="Teljes név"
+                  name="name"
+                  type="text"
+                  value={fields.name}
+                  error={errors.name}
+                  autoComplete="name"
+                  onChange={handleChange}
+                />
+              </div>
               <Field
                 label="E-mail cím"
                 name="email"
@@ -436,120 +434,105 @@ export default function CheckoutForm() {
                 value={fields.phone}
                 error={errors.phone}
                 autoComplete="tel"
+                placeholder="+36 20 123 4567"
                 onChange={handleChange}
               />
             </div>
-          </fieldset>
+          </Section>
 
-          {/* Shipping method */}
-          <fieldset className="rounded border border-border-light bg-white p-6">
-            <legend className="px-1 text-base font-semibold text-charcoal">
-              Szállítási mód
-            </legend>
-
+          <Section step={2} title="Szállítási mód">
             {quotesLoading ? (
-              <p className="mt-4 text-sm text-muted">
-                Szállítási díjak betöltése...
-              </p>
+              <p className="text-sm text-muted">Szállítási díjak betöltése…</p>
             ) : quoteError ? (
-              <p className="mt-4 text-sm text-error">{quoteError}</p>
+              <p className="text-sm text-error">{quoteError}</p>
             ) : (
               <>
-                {/* Mode toggle */}
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  {(["home", "point"] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => handleModeChange(m)}
-                      className={`rounded border p-3 text-sm font-medium transition-colors ${
-                        mode === m
-                          ? "border-charcoal bg-gray-50 text-charcoal"
-                          : "border-border-medium text-muted hover:border-charcoal"
-                      }`}
-                    >
-                      {m === "home" ? "Házhozszállítás" : "Átvételi pont"}
-                    </button>
-                  ))}
-                </div>
+                <Segmented
+                  label="Szállítási mód"
+                  options={[
+                    { value: "home", label: "Házhozszállítás" },
+                    { value: "point", label: "Átvételi pont" },
+                  ]}
+                  value={mode}
+                  onChange={handleModeChange}
+                />
 
-                {/* Home: courier radios */}
+                {/* Home: courier choices */}
                 {mode === "home" && (
-                  <div className="mt-4 space-y-3">
+                  <div className="mt-4 grid gap-2.5">
                     {quotes?.home.length === 0 && (
                       <p className="text-sm text-error">
                         Ehhez a csomaghoz nincs elérhető házhozszállítás.
                       </p>
                     )}
-                    {quotes?.home.map((h) => (
-                      <label
-                        key={h.courier}
-                        className={`flex cursor-pointer items-center justify-between rounded border p-4 transition-colors ${
-                          selectedHomeCourier === h.courier
-                            ? "border-charcoal bg-gray-50"
-                            : "border-border-medium hover:border-charcoal"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <input
-                            type="radio"
-                            name="homeCourier"
-                            value={h.courier}
-                            checked={selectedHomeCourier === h.courier}
-                            onChange={() => setSelectedHomeCourier(h.courier)}
-                            className="accent-charcoal"
-                          />
-                          <span className="text-sm font-medium text-charcoal">
-                            {h.label}
+                    {quotes?.home.map((h) => {
+                      const on = selectedHomeCourier === h.courier;
+                      return (
+                        <label
+                          key={h.courier}
+                          className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-3.5 transition-[background-color,box-shadow] ${
+                            on
+                              ? "bg-white shadow-[inset_0_0_0_2px_#0fa0e4]"
+                              : "bg-surface hover:bg-[#ececef]"
+                          }`}
+                        >
+                          <span className="flex items-center gap-3">
+                            <input
+                              type="radio"
+                              name="homeCourier"
+                              value={h.courier}
+                              checked={on}
+                              onChange={() => setSelectedHomeCourier(h.courier)}
+                              className="h-[18px] w-[18px] accent-brand-blue"
+                            />
+                            <span className="text-sm font-semibold text-charcoal-dark">{h.label}</span>
                           </span>
-                        </div>
-                        <span className="text-sm font-semibold text-charcoal">
-                          {formatHuf(h.grossHuf)}
-                        </span>
-                      </label>
-                    ))}
+                          <span className="whitespace-nowrap text-sm font-bold text-charcoal-dark">
+                            {formatHuf(h.grossHuf)}
+                          </span>
+                        </label>
+                      );
+                    })}
                   </div>
                 )}
 
                 {/* Point: map widget */}
                 {mode === "point" && (
                   <div className="mt-4">
+                    {selectedPoint && (
+                      <div className="mb-3 flex items-start justify-between gap-3 rounded-2xl bg-white px-4 py-3.5 text-sm shadow-[inset_0_0_0_2px_#0fa0e4]">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-charcoal-dark">{selectedPoint.point.name}</p>
+                          <p className="mt-0.5 text-muted">
+                            {selectedPoint.point.zip} {selectedPoint.point.city},{" "}
+                            {selectedPoint.point.addr}
+                          </p>
+                        </div>
+                        <span className="whitespace-nowrap font-bold text-charcoal-dark">
+                          {formatHuf(selectedPoint.grossHuf)}
+                        </span>
+                      </div>
+                    )}
                     <KvikkMapWidget
                       pointOptions={pointOptions}
                       onSelect={handlePointSelect}
                       onFallback={handlePointFallback}
                       hasSelection={selectedPoint !== null}
                     />
-                    {selectedPoint && (
-                      <div className="mt-3 rounded bg-gray-50 px-3 py-2 text-sm">
-                        <p className="font-medium text-charcoal">
-                          {selectedPoint.point.name} —{" "}
-                          {formatHuf(selectedPoint.grossHuf)}
-                        </p>
-                        <p className="text-muted">
-                          {selectedPoint.point.zip} {selectedPoint.point.city},{" "}
-                          {selectedPoint.point.addr}
-                        </p>
-                      </div>
-                    )}
                   </div>
                 )}
 
                 {errors.shipping && (
-                  <p className="mt-2 text-sm text-error">{errors.shipping}</p>
+                  <p className="mt-3 text-sm text-error">{errors.shipping}</p>
                 )}
               </>
             )}
-          </fieldset>
+          </Section>
 
           {/* Shipping address — only for home delivery */}
           {mode === "home" && (
-            <fieldset className="rounded border border-border-light bg-white p-6">
-              <legend className="px-1 text-base font-semibold text-charcoal">
-                Szállítási cím
-              </legend>
-
-              <div className="mt-4 space-y-4">
+            <Section step={3} title="Szállítási cím">
+              <div className="grid gap-4">
                 <Field
                   label="Utca, házszám"
                   name="address"
@@ -559,7 +542,7 @@ export default function CheckoutForm() {
                   autoComplete="street-address"
                   onChange={handleChange}
                 />
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4">
                   <Field
                     label="Irányítószám"
                     name="postalCode"
@@ -579,42 +562,28 @@ export default function CheckoutForm() {
                     onChange={handleChange}
                   />
                 </div>
-                <p className="text-sm text-muted">Ország: Magyarország</p>
+                <p className="text-[13px] text-muted">Ország: Magyarország</p>
               </div>
-            </fieldset>
+            </Section>
           )}
 
           {/* Billing (invoice) data */}
-          <fieldset className="rounded border border-border-light bg-white p-6">
-            <legend className="px-1 text-base font-semibold text-charcoal">
-              Számlázási adatok
-            </legend>
+          <Section step={mode === "home" ? 4 : 3} title="Számlázási adatok">
+            <Segmented
+              label="Számlázás"
+              options={[
+                { value: "PRIVATE", label: "Magánszemély" },
+                { value: "COMPANY", label: "Cég" },
+              ]}
+              value={fields.billingType}
+              onChange={handleBillingTypeChange}
+            />
 
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {(["PRIVATE", "COMPANY"] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => handleBillingTypeChange(t)}
-                  aria-pressed={fields.billingType === t}
-                  className={`rounded border p-3 text-sm font-medium transition-colors ${
-                    fields.billingType === t
-                      ? "border-charcoal bg-gray-50 text-charcoal"
-                      : "border-border-medium text-muted hover:border-charcoal"
-                  }`}
-                >
-                  {t === "PRIVATE" ? "Magánszemély" : "Cég"}
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-4 space-y-4">
+            <div className="mt-4 grid gap-4">
               {fields.billingType === "PRIVATE" ? (
-                <p className="text-sm text-muted">
-                  A számla a fent megadott névre szól.
-                </p>
+                <p className="text-[13px] text-muted">A számla a fent megadott névre szól.</p>
               ) : (
-                <>
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Field
                     label="Cégnév"
                     name="companyName"
@@ -633,19 +602,19 @@ export default function CheckoutForm() {
                     placeholder="12345678-1-12"
                     onChange={handleChange}
                   />
-                </>
+                </div>
               )}
 
               {mode === "home" && (
-                <label className="flex items-center gap-3">
+                <label className="flex cursor-pointer items-center gap-3">
                   <input
                     type="checkbox"
                     name="billingSameAsShipping"
                     checked={fields.billingSameAsShipping}
                     onChange={handleChange}
-                    className="h-4 w-4 flex-shrink-0 accent-charcoal"
+                    className="h-[18px] w-[18px] flex-shrink-0 accent-brand-blue"
                   />
-                  <span className="text-sm text-charcoal">
+                  <span className="text-sm text-charcoal-dark">
                     A számlázási cím megegyezik a szállítási címmel
                   </span>
                 </label>
@@ -662,7 +631,7 @@ export default function CheckoutForm() {
                     autoComplete="billing street-address"
                     onChange={handleChange}
                   />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4">
                     <Field
                       label="Irányítószám"
                       name="billingPostalCode"
@@ -682,94 +651,177 @@ export default function CheckoutForm() {
                       onChange={handleChange}
                     />
                   </div>
-                  <p className="text-sm text-muted">Ország: Magyarország</p>
+                  <p className="text-[13px] text-muted">Ország: Magyarország</p>
                 </>
               )}
             </div>
-          </fieldset>
-
-          {/* GDPR consent */}
-          <div className="rounded border border-border-light bg-white p-6">
-            <label className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                name="gdprConsent"
-                checked={fields.gdprConsent}
-                onChange={handleChange}
-                className="mt-0.5 h-4 w-4 flex-shrink-0 accent-charcoal"
-              />
-              <span className="text-sm leading-relaxed text-charcoal">
-                Elfogadom az{" "}
-                <a
-                  href="/privacy"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline underline-offset-2"
-                >
-                  adatkezelési tájékoztatót
-                </a>
-                , és hozzájárulok személyes adataim rendelés teljesítéséhez
-                szükséges kezeléséhez.
-              </span>
-            </label>
-            {errors.gdprConsent && (
-              <p className="mt-2 text-sm text-error">{errors.gdprConsent}</p>
-            )}
-          </div>
+          </Section>
         </div>
 
-        {/* Right: order summary */}
-        <div className="h-fit rounded border border-border-light bg-white p-6">
-          <h2 className="text-base font-semibold text-charcoal">
-            Rendelés összesítő
-          </h2>
+        {/* Right: order summary, consent and the pay button */}
+        <aside className={`rounded-3xl bg-white p-5 sm:p-6 lg:sticky lg:top-[97px] ${CARD_SHADOW}`}>
+          <h2 className="text-lg font-extrabold text-charcoal-dark">Összesítő</h2>
 
-          <div className="mt-4 space-y-2">
+          <ul className="mt-4 grid gap-3">
             {items.map((item) => (
-              <div key={itemKey(item)} className="flex justify-between text-sm">
-                <span className="text-muted">
-                  {item.productName} × {item.quantity}
-                </span>
-                <span className="text-charcoal">
-                  {formatHuf(
-                    (item.price + (item.printFee ?? 0)) * item.quantity
+              <li key={itemKey(item)} className="flex items-center gap-3">
+                <span className="relative h-12 w-12 flex-none overflow-hidden rounded-xl bg-white">
+                  {item.imageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.imageUrl} alt="" className="h-full w-full object-contain" />
+                  )}
+                  {item.quantity > 1 && (
+                    <span className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-charcoal-dark px-1 text-[10px] font-bold text-white">
+                      {item.quantity}
+                    </span>
                   )}
                 </span>
-              </div>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-charcoal-dark">
+                    {item.productName}
+                  </span>
+                  <span className="block truncate text-xs text-muted">
+                    {[item.colorName, item.sizeName].filter(Boolean).join(" · ")} × {item.quantity}
+                  </span>
+                </span>
+                <span className="whitespace-nowrap text-sm font-semibold text-charcoal-dark">
+                  {formatHuf((item.price + (item.printFee ?? 0)) * item.quantity)}
+                </span>
+              </li>
             ))}
+          </ul>
 
-            <div className="flex justify-between text-sm">
-              <span className="text-muted">{selectedMethodLabel}</span>
-              <span className="text-charcoal">
-                {shippingCost > 0 ? formatHuf(shippingCost) : "—"}
+          <div className="mt-4 grid gap-2 border-t border-border-light pt-4 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="text-muted">Termékek</span>
+              <span className="whitespace-nowrap text-charcoal-dark">{formatHuf(itemsTotal)}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="min-w-0 text-muted">{selectedMethodLabel}</span>
+              <span className="whitespace-nowrap text-charcoal-dark">
+                {shippingCost > 0 ? formatHuf(shippingCost) : "-"}
               </span>
             </div>
           </div>
 
-          <div className="mt-4 border-t border-border-light pt-4">
-            <div className="flex justify-between text-base font-semibold text-charcoal">
-              <span>Összesen</span>
-              <span>{formatHuf(grandTotal)}</span>
-            </div>
-            <p className="mt-1 text-xs text-muted">
-              Az ár tartalmazza az ÁFÁ-t
-            </p>
+          <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-border-light pt-4">
+            <span className="text-base font-bold text-charcoal-dark">Összesen</span>
+            <span className="whitespace-nowrap text-2xl font-extrabold text-charcoal-dark">
+              {formatHuf(grandTotal)}
+            </span>
           </div>
+          <p className="mt-1 text-right text-xs text-muted">Az ár tartalmazza az ÁFÁ-t</p>
 
-          {serverError && (
-            <p className="mt-4 text-sm text-error">{serverError}</p>
+          {/* GDPR consent — right above the button it unlocks */}
+          <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl bg-surface px-4 py-3.5">
+            <input
+              type="checkbox"
+              name="gdprConsent"
+              checked={fields.gdprConsent}
+              onChange={handleChange}
+              className="mt-0.5 h-[18px] w-[18px] flex-shrink-0 accent-brand-blue"
+            />
+            <span className="text-[13px] leading-relaxed text-charcoal-dark">
+              Elfogadom az{" "}
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-brand-blue underline-offset-2 hover:underline"
+              >
+                adatkezelési tájékoztatót
+              </a>
+              , és hozzájárulok személyes adataim rendelés teljesítéséhez szükséges kezeléséhez.
+            </span>
+          </label>
+          {errors.gdprConsent && (
+            <p className="mt-2 text-sm text-error">{errors.gdprConsent}</p>
           )}
+
+          {serverError && <p className="mt-4 text-sm text-error">{serverError}</p>}
 
           <button
             type="submit"
             disabled={submitting || items.length === 0 || quotesLoading}
-            className="mt-6 w-full rounded-sm bg-brand-blue px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-violet disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-5 flex h-[52px] w-full items-center justify-center rounded-full bg-brand-blue px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:brightness-100"
           >
-            {submitting ? "Átirányítás..." : "Fizetés Stripe-on keresztül"}
+            {submitting ? "Átirányítás…" : "Tovább a fizetéshez"}
           </button>
-        </div>
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted">
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" aria-hidden="true">
+              <path
+                d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm2 0h6V7a3 3 0 0 0-6 0Z"
+                fill="currentColor"
+                fillRule="evenodd"
+              />
+            </svg>
+            Biztonságos fizetés a Stripe oldalán
+          </p>
+        </aside>
       </div>
     </form>
+  );
+}
+
+// ── Building blocks ──────────────────────────────────────────────────────────────
+
+// A white step card with a numbered heading. The legend floats so it lays out as an
+// ordinary block inside the padded card instead of sitting on the fieldset's border.
+function Section({
+  step,
+  title,
+  children,
+}: {
+  step: number;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset className={`min-w-0 rounded-3xl bg-white p-5 sm:p-7 ${CARD_SHADOW}`}>
+      <legend className="float-left mb-5 flex w-full items-center gap-3">
+        <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-brand-blue text-[13px] font-bold text-white">
+          {step}
+        </span>
+        <span className="text-lg font-extrabold text-charcoal-dark">{title}</span>
+      </legend>
+      <div className="clear-both">{children}</div>
+    </fieldset>
+  );
+}
+
+// Two-way choice as a grey capsule with a white thumb, as in the designer.
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="grid grid-cols-2 gap-1 rounded-full bg-surface p-1">
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            aria-pressed={on}
+            className={`h-10 rounded-full px-3 text-sm font-semibold transition-colors ${
+              on
+                ? "bg-white text-charcoal-dark shadow-[0_1px_3px_rgb(16_24_40/0.12)]"
+                : "text-muted hover:text-charcoal-dark"
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -784,6 +836,7 @@ interface FieldProps {
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
+// A grey, borderless input that turns white with a soft blue ring on focus.
 function Field({
   label,
   name,
@@ -796,10 +849,7 @@ function Field({
 }: FieldProps) {
   return (
     <div>
-      <label
-        htmlFor={name}
-        className="mb-1 block text-sm font-medium text-charcoal"
-      >
+      <label htmlFor={name} className="mb-1.5 block text-[13px] font-semibold text-charcoal-dark">
         {label}
       </label>
       <input
@@ -812,14 +862,14 @@ function Field({
         onChange={onChange}
         aria-describedby={error ? `${name}-error` : undefined}
         aria-invalid={!!error}
-        className={`w-full rounded border px-3 py-2 text-base text-charcoal placeholder:text-muted focus:outline-none focus:ring-1 ${
+        className={`h-12 w-full rounded-xl border px-4 text-base text-charcoal-dark transition-[background-color,border-color,box-shadow] placeholder:text-muted/70 focus:bg-white focus:outline-none focus:ring-4 ${
           error
-            ? "border-error focus:border-error focus:ring-error"
-            : "border-border-medium focus:border-charcoal focus:ring-charcoal"
+            ? "border-error bg-white focus:ring-error/15"
+            : "border-transparent bg-surface focus:border-brand-blue focus:ring-brand-blue/15"
         }`}
       />
       {error && (
-        <p id={`${name}-error`} className="mt-1 text-sm text-error">
+        <p id={`${name}-error`} className="mt-1.5 text-[13px] text-error">
           {error}
         </p>
       )}
