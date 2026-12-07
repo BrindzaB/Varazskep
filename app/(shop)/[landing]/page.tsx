@@ -239,14 +239,36 @@ function Tag({
   const t = TAG_TONES[tone];
   return (
     <div
-      className={`absolute flex items-center gap-2.5 whitespace-nowrap rounded-[18px] py-3 pl-3 pr-[18px] text-left shadow-[0_24px_40px_-20px_rgb(16_24_40/0.4)] ${t.box} ${className}`}
+      className={`absolute z-10 flex items-center gap-1.5 whitespace-nowrap rounded-xl py-1.5 pl-1.5 pr-2.5 text-left sm:gap-2.5 sm:rounded-[18px] sm:py-3 sm:pl-3 sm:pr-[18px] shadow-[0_24px_40px_-20px_rgb(16_24_40/0.4)] ${t.box} ${className}`}
     >
-      <span className={`grid h-9 w-9 place-items-center rounded-xl ${t.badge}`}>{icon}</span>
+      <span className={`grid h-6 w-6 place-items-center rounded-md sm:h-9 sm:w-9 sm:rounded-xl ${t.badge}`}>{icon}</span>
       <span>
-        <span className={`block text-[15px] font-extrabold ${t.title}`}>{title}</span>
-        <span className={`block text-xs ${t.text}`}>{text}</span>
+        <span className={`block text-xs font-extrabold sm:text-[15px] ${t.title}`}>{title}</span>
+        <span className={`hidden text-xs sm:block ${t.text}`}>{text}</span>
       </span>
     </div>
+  );
+}
+
+function PatternsTag({ className }: { className: string }) {
+  return (
+    <Tag
+      className={`lp-tag-3 ${className}`}
+      tone="dark"
+      title="Minták"
+      text="a Tervező mintái közül"
+      icon={
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px]">
+          <path
+            d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7L12 3Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      }
+    />
   );
 }
 
@@ -266,14 +288,16 @@ function FloatingPictures({ images, alt }: { images: LandingHeroImage[]; alt: st
               captionClassName="bottom-3.5 left-3.5 px-3.5 py-1.5 text-[13px]"
             />
           </div>
-          <div aria-hidden="true" className="hidden xl:block">
+          {/* Up to laptops the tags sit on the edges of the large picture; on wide screens they
+              float in the free space beside it. */}
+          <div aria-hidden="true">
             <Tag
-              className="lp-tag-1 right-full top-[90px] mr-10"
+              className="lp-tag-1 -left-3 top-[6%] sm:-left-11 sm:top-[7%] lg:-left-4 xl:left-auto xl:right-full xl:top-[90px] xl:mr-10"
               tone="light"
               title="Saját fotó"
               text="tölts fel egy képet"
               icon={
-                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]">
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px]">
                   <rect
                     x="3"
                     y="5"
@@ -296,28 +320,16 @@ function FloatingPictures({ images, alt }: { images: LandingHeroImage[]; alt: st
               }
             />
             <Tag
-              className="lp-tag-2 left-full top-[40px] ml-8"
+              className="lp-tag-2 -right-3 top-[36%] sm:-right-12 sm:top-[40%] xl:right-auto xl:left-full xl:top-[40px] xl:ml-8"
               tone="pink"
               title="Felirat"
               text="név, idézet, dátum"
-              icon={<span className="text-lg font-black">Aa</span>}
+              icon={<span className="text-[11px] font-black sm:text-lg">Aa</span>}
             />
-            <Tag
-              className="lp-tag-3 left-full top-[290px] ml-14"
-              tone="dark"
-              title="Minták"
-              text="a Tervező mintái közül"
-              icon={
-                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]">
-                  <path
-                    d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7L12 3Z"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              }
+            <PatternsTag
+              className={`-left-2 bottom-[38%] sm:-left-8 sm:bottom-[16%] xl:bottom-auto xl:left-full xl:top-[290px] xl:ml-14 ${
+                sides.length > 0 ? "hidden lg:flex" : ""
+              }`}
             />
           </div>
         </div>
@@ -326,7 +338,7 @@ function FloatingPictures({ images, alt }: { images: LandingHeroImage[]; alt: st
 
       {sides.length > 0 && (
         <div
-          className={`mx-auto mt-6 grid gap-2.5 lg:hidden ${
+          className={`relative mx-auto mt-6 grid gap-2.5 lg:hidden ${
             sides.length > 1
               ? "max-w-[360px] grid-cols-2 sm:max-w-[400px]"
               : "max-w-[220px] grid-cols-1 sm:max-w-[240px]"
@@ -341,6 +353,9 @@ function FloatingPictures({ images, alt }: { images: LandingHeroImage[]; alt: st
               captionClassName={SIDE_CAPTION}
             />
           ))}
+          <div aria-hidden="true">
+            <PatternsTag className="-left-3 top-[12%] sm:-left-8" />
+          </div>
         </div>
       )}
     </div>
