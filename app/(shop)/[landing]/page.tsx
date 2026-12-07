@@ -484,16 +484,17 @@ export default async function LandingPage({ params }: Props) {
             {lead}
           </p>
         )}
-        <div className="mt-6 flex flex-wrap justify-center gap-2.5 sm:mt-7">
+        {/* Two equal-width buttons: stacked on phones, side by side from sm (each as wide as the longer one). */}
+        <div className="mx-auto mt-6 grid w-full max-w-[20rem] gap-2.5 sm:mt-7 sm:inline-grid sm:w-auto sm:max-w-none sm:grid-cols-2">
           <Link
             href={categoryHref}
-            className="inline-flex h-12 items-center rounded-full bg-brand-blue px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95"
+            className="inline-flex h-12 items-center justify-center rounded-full bg-brand-blue px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95"
           >
             {label} megtekintése
           </Link>
           <Link
             href="/designer"
-            className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-bold text-charcoal-dark shadow-[0_1px_4px_rgb(16_24_40/0.1)] transition-colors hover:bg-[#fafafa]"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[15px] font-bold text-charcoal-dark shadow-[0_1px_4px_rgb(16_24_40/0.1)] transition-colors hover:bg-[#fafafa]"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
               <path
