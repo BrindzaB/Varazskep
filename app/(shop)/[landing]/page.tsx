@@ -6,6 +6,7 @@ import MalfiniProductCard from "@/components/shop/MalfiniProductCard";
 import ProductCard from "@/components/shop/ProductCard";
 import JsonLd from "@/components/seo/JsonLd";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
+import ClosedFaqHeight from "@/components/shop/ClosedFaqHeight";
 import { getProducts } from "@/lib/malfini/client";
 import { MALFINI_CATEGORY_LABELS, malfiniCategoryKey } from "@/lib/malfini/categoryConfig";
 import { isStorefrontClothing } from "@/lib/malfini/storefront";
@@ -139,45 +140,210 @@ function ArrowCircle({ className }: { className: string }) {
   );
 }
 
-// 1 photo: one square in the middle; 2: two larger squares; 3-4: a full row. On phones
-// the photos scroll sideways.
-const GALLERY_GRID: Record<number, string> = {
-  1: "sm:mx-auto sm:max-w-[420px] sm:grid-cols-1",
-  2: "sm:mx-auto sm:max-w-[820px] sm:grid-cols-2",
-  3: "sm:grid-cols-3",
-  4: "sm:grid-cols-4",
+// The pictures float above the page. The first one is large, under the heading; the next
+// two (if any) sit beside the heading on wide screens, beside the large one on laptops and
+// in a row under it on phones. Three tags name what the Tervező can put on a product.
+const PHOTO_SHADOW =
+  "shadow-[0_30px_54px_-24px_rgb(16_24_40/0.42),0_10px_22px_-10px_rgb(16_24_40/0.2)]";
+const SIDE_CAPTION = "bottom-2.5 left-2.5 px-3 py-1.5 text-xs";
+
+function Photo({
+  image,
+  alt,
+  eager,
+  className,
+  captionClassName,
+}: {
+  image: LandingHeroImage;
+  alt: string;
+  eager?: boolean;
+  className: string;
+  captionClassName: string;
+}) {
+  return (
+    <figure className={`relative m-0 aspect-square overflow-hidden bg-[#e7e7ea] ${className}`}>
+      {/* Admin uploads live on Supabase, which next/image is not set up for. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={image.url}
+        alt={image.caption ?? alt}
+        loading={eager ? "eager" : "lazy"}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      {image.caption && (
+        <figcaption
+          className={`absolute max-w-[calc(100%-24px)] rounded-full bg-white font-extrabold text-charcoal-dark ${captionClassName}`}
+        >
+          {image.caption}
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
+function SidePhoto({ image, alt, side }: { image: LandingHeroImage; alt: string; side: 0 | 1 }) {
+  // Laptops: beside the large picture, one higher, one lower. Wide screens: beside the
+  // heading, against the page edges (positioned on the hero wrapper).
+  const place =
+    side === 0
+      ? "lg:-translate-y-10 xl:left-12 xl:top-[170px] xl:translate-y-0"
+      : "lg:translate-y-12 xl:right-12 xl:top-[250px] xl:translate-y-0";
+  return (
+    <div className={`hidden w-[200px] flex-none lg:block xl:absolute xl:w-[230px] ${place}`}>
+      <div className={side === 0 ? "lp-float-left" : "lp-float-right"}>
+        <Photo
+          image={image}
+          alt={alt}
+          className={`rounded-3xl ${PHOTO_SHADOW}`}
+          captionClassName={SIDE_CAPTION}
+        />
+      </div>
+    </div>
+  );
+}
+
+const TAG_TONES = {
+  light: {
+    box: "bg-white",
+    badge: "bg-brand-blue text-white",
+    title: "text-charcoal-dark",
+    text: "text-muted",
+  },
+  pink: {
+    box: "bg-brand-violet",
+    badge: "bg-white text-brand-violet",
+    title: "text-white",
+    text: "text-white/85",
+  },
+  dark: {
+    box: "bg-charcoal-dark",
+    badge: "bg-white text-charcoal-dark",
+    title: "text-white",
+    text: "text-white/75",
+  },
 };
 
-function Gallery({ images, fallbackAlt }: { images: LandingHeroImage[]; fallbackAlt: string }) {
+function Tag({
+  className,
+  icon,
+  title,
+  text,
+  tone,
+}: {
+  className: string;
+  icon: ReactNode;
+  title: string;
+  text: string;
+  tone: keyof typeof TAG_TONES;
+}) {
+  const t = TAG_TONES[tone];
   return (
-    <section aria-label="Képek" className="mx-auto max-w-layout px-4">
-      <div
-        className={`-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 ${
-          GALLERY_GRID[images.length] ?? GALLERY_GRID[4]
-        }`}
-      >
-        {images.map((image, i) => (
-          <figure
-            key={`${image.url}-${i}`}
-            className={`${TILE} m-0 aspect-square w-[78%] flex-none snap-start bg-[#e7e7ea] sm:w-auto`}
-          >
-            {/* Admin uploads live on Supabase, which next/image is not set up for. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={image.url}
-              alt={image.caption ?? fallbackAlt}
-              loading={i === 0 ? "eager" : "lazy"}
-              className="absolute inset-0 h-full w-full object-cover"
+    <div
+      className={`absolute flex items-center gap-2.5 whitespace-nowrap rounded-[18px] py-3 pl-3 pr-[18px] text-left shadow-[0_24px_40px_-20px_rgb(16_24_40/0.4)] ${t.box} ${className}`}
+    >
+      <span className={`grid h-9 w-9 place-items-center rounded-xl ${t.badge}`}>{icon}</span>
+      <span>
+        <span className={`block text-[15px] font-extrabold ${t.title}`}>{title}</span>
+        <span className={`block text-xs ${t.text}`}>{text}</span>
+      </span>
+    </div>
+  );
+}
+
+function FloatingPictures({ images, alt }: { images: LandingHeroImage[]; alt: string }) {
+  const [main, ...sides] = images;
+  return (
+    <div aria-label="Képek" className="px-4 pb-8 sm:pb-12">
+      <div className="flex items-center justify-center gap-8">
+        {sides[0] && <SidePhoto image={sides[0]} alt={alt} side={0} />}
+        <div className="relative w-[78%] max-w-[360px] flex-none sm:w-[400px] sm:max-w-none lg:w-[440px]">
+          <div className="lp-float-hero">
+            <Photo
+              image={main}
+              alt={alt}
+              eager
+              className="rounded-[28px] shadow-[0_56px_90px_-34px_rgb(16_24_40/0.5),0_18px_34px_-16px_rgb(16_24_40/0.22)] sm:rounded-[32px]"
+              captionClassName="bottom-3.5 left-3.5 px-3.5 py-1.5 text-[13px]"
             />
-            {image.caption && (
-              <figcaption className="absolute bottom-3 left-3 max-w-[calc(100%-24px)] rounded-full bg-white px-3.5 py-1.5 text-[13px] font-extrabold text-charcoal-dark">
-                {image.caption}
-              </figcaption>
-            )}
-          </figure>
-        ))}
+          </div>
+          <div aria-hidden="true" className="hidden xl:block">
+            <Tag
+              className="lp-tag-1 right-full top-[90px] mr-10"
+              tone="light"
+              title="Saját fotó"
+              text="tölts fel egy képet"
+              icon={
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]">
+                  <rect
+                    x="3"
+                    y="5"
+                    width="18"
+                    height="14"
+                    rx="3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  />
+                  <circle cx="9" cy="10" r="1.8" fill="currentColor" />
+                  <path
+                    d="m4 17 5-4 4 3 3-2 4 3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              }
+            />
+            <Tag
+              className="lp-tag-2 left-full top-[40px] ml-8"
+              tone="pink"
+              title="Felirat"
+              text="név, idézet, dátum"
+              icon={<span className="text-lg font-black">Aa</span>}
+            />
+            <Tag
+              className="lp-tag-3 left-full top-[290px] ml-14"
+              tone="dark"
+              title="Minták"
+              text="a Tervező mintái közül"
+              icon={
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]">
+                  <path
+                    d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7L12 3Z"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              }
+            />
+          </div>
+        </div>
+        {sides[1] && <SidePhoto image={sides[1]} alt={alt} side={1} />}
       </div>
-    </section>
+
+      {sides.length > 0 && (
+        <div
+          className={`mx-auto mt-6 grid gap-2.5 lg:hidden ${
+            sides.length > 1
+              ? "max-w-[360px] grid-cols-2 sm:max-w-[400px]"
+              : "max-w-[220px] grid-cols-1 sm:max-w-[240px]"
+          }`}
+        >
+          {sides.map((image, i) => (
+            <Photo
+              key={`${image.url}-${i}`}
+              image={image}
+              alt={alt}
+              className={`rounded-3xl ${PHOTO_SHADOW}`}
+              captionClassName={SIDE_CAPTION}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -291,6 +457,7 @@ export default async function LandingPage({ params }: Props) {
     <div className="pb-16 sm:pb-20">
       <JsonLd data={structuredData} />
 
+      <div className="relative mx-auto max-w-[1280px]">
       <section className="px-4 pb-9 pt-8 text-center sm:pb-11 sm:pt-12">
         <nav aria-label="Morzsamenü" className="text-[13px] text-muted">
           <Link href="/" className="transition-colors hover:text-charcoal-dark">
@@ -342,7 +509,8 @@ export default async function LandingPage({ params }: Props) {
         </div>
       </section>
 
-      {page.heroImages.length > 0 && <Gallery images={page.heroImages} fallbackAlt={title} />}
+      {page.heroImages.length > 0 && <FloatingPictures images={page.heroImages} alt={title} />}
+      </div>
 
       {sections.length > 0 && (
         <Section className={SECTION_GAP}>
@@ -413,10 +581,13 @@ export default async function LandingPage({ params }: Props) {
       )}
 
       <Section className={SECTION_GAP}>
-        <div className={`grid gap-4 ${page.faq.length > 0 ? "lg:grid-cols-3" : ""}`}>
+        <ClosedFaqHeight
+          className={`grid gap-2.5 sm:gap-4 ${page.faq.length > 0 ? "lg:grid-cols-3" : ""}`}
+        >
           <Link
             href="/megrendelo-lap"
-            className={`${TILE} ${LIFT} flex min-h-[200px] flex-col justify-between gap-6 self-start bg-brand-violet p-6 text-white sm:p-8`}
+            data-match-tile
+            className={`${TILE} ${LIFT} flex min-h-[200px] flex-col justify-between gap-6 bg-brand-violet p-6 text-white sm:p-8`}
           >
             <span>
               <span className="block text-[26px] font-black leading-tight tracking-[-0.02em] sm:text-[30px]">
@@ -431,7 +602,10 @@ export default async function LandingPage({ params }: Props) {
             </span>
           </Link>
           {page.faq.length > 0 && (
-            <div className={`${TILE} bg-white p-6 sm:p-8 lg:col-span-2 ${CARD_SHADOW}`}>
+            <div
+              data-faq-card
+              className={`${TILE} self-start bg-white p-6 sm:p-8 lg:col-span-2 ${CARD_SHADOW}`}
+            >
               <h2 className="text-[26px] font-black tracking-[-0.02em] text-charcoal-dark">
                 Gyakori kérdések
               </h2>
@@ -455,7 +629,7 @@ export default async function LandingPage({ params }: Props) {
               </div>
             </div>
           )}
-        </div>
+        </ClosedFaqHeight>
       </Section>
     </div>
   );

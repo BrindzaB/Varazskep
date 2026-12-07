@@ -42,7 +42,7 @@ describe("validateLandingPageInput", () => {
     }
   });
 
-  it("accepts up to 4 https or site-path pictures with optional captions", () => {
+  it("accepts up to 3 https or site-path pictures with optional captions", () => {
     const img = (url: unknown, caption: unknown = null) => ({ url, caption });
     const run = (heroImages: unknown) => validateLandingPageInput({ ...valid, heroImages }, LOCAL);
     expect(run(undefined).value?.heroImages).toEqual([]);
@@ -56,8 +56,8 @@ describe("validateLandingPageInput", () => {
       expect(run([img(bad)]).ok).toBe(false);
     }
     expect(run([img("/a.jpg", "x".repeat(61))]).ok).toBe(false);
-    expect(run(Array.from({ length: 5 }, () => img("/a.jpg"))).ok).toBe(false);
-    expect(run(Array.from({ length: 4 }, () => img("/a.jpg"))).ok).toBe(true);
+    expect(run(Array.from({ length: 4 }, () => img("/a.jpg"))).ok).toBe(false);
+    expect(run(Array.from({ length: 3 }, () => img("/a.jpg"))).ok).toBe(true);
   });
 
   it("allows one *highlighted* part in the heading", () => {
@@ -177,11 +177,11 @@ describe("parseIntro", () => {
 });
 
 describe("parseHeroImages", () => {
-  it("drops unusable entries and caps at 4", () => {
+  it("drops unusable entries and caps at 3", () => {
     expect(
       parseHeroImages([{ url: "/a.jpg", caption: "" }, { url: "//x" }, null, { caption: "c" }]),
     ).toEqual([{ url: "/a.jpg", caption: null }]);
-    expect(parseHeroImages(Array.from({ length: 6 }, () => ({ url: "/a.jpg" })))).toHaveLength(4);
+    expect(parseHeroImages(Array.from({ length: 6 }, () => ({ url: "/a.jpg" })))).toHaveLength(3);
     expect(parseHeroImages("x")).toEqual([]);
   });
 });

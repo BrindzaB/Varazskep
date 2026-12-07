@@ -26,3 +26,43 @@
     text-wrap: balance;
   }
 }
+
+/* Landing page pictures and tags drift slowly (app/(shop)/[landing]). Each keeps its tilt. */
+@keyframes lp-float-hero {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+  50% { transform: translate3d(0, -9px, 0) rotate(-1deg); }
+}
+@keyframes lp-float-left {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-6deg); }
+  50% { transform: translate3d(4px, -8px, 0) rotate(-5deg); }
+}
+@keyframes lp-float-right {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(5deg); }
+  50% { transform: translate3d(-5px, -7px, 0) rotate(4deg); }
+}
+@keyframes lp-tag-1 {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-6deg); }
+  50% { transform: translate3d(5px, -7px, 0) rotate(-4deg); }
+}
+@keyframes lp-tag-2 {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(5deg); }
+  50% { transform: translate3d(-4px, -8px, 0) rotate(6deg); }
+}
+@keyframes lp-tag-3 {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
+  50% { transform: translate3d(3px, -6px, 0) rotate(-4deg); }
+}
+.lp-float-hero { animation: lp-float-hero 9.5s ease-in-out infinite; }
+.lp-float-left { animation: lp-float-left 9.5s ease-in-out infinite; }
+.lp-float-right { animation: lp-float-right 11s ease-in-out infinite -2s; }
+.lp-tag-1 { animation: lp-tag-1 8s ease-in-out infinite; }
+.lp-tag-2 { animation: lp-tag-2 10s ease-in-out infinite -3s; }
+.lp-tag-3 { animation: lp-tag-3 7.5s ease-in-out infinite -1.5s; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-float-hero { animation: none; transform: rotate(-2deg); }
+  .lp-float-left { animation: none; transform: rotate(-6deg); }
+  .lp-float-right { animation: none; transform: rotate(5deg); }
+  .lp-tag-1 { animation: none; transform: rotate(-6deg); }
+  .lp-tag-2 { animation: none; transform: rotate(5deg); }
+  .lp-tag-3 { animation: none; transform: rotate(-3deg); }
+}

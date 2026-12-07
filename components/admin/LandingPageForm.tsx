@@ -330,8 +330,8 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
           <div>
             <span className={LABEL}>Mockup képek</span>
             <p className={HINT}>
-              A cím alatt jelennek meg, egymás mellett, négyzetesre vágva; az első kép látszik
-              a megosztott linkeknél is. Legfeljebb {LANDING_LIMITS.heroImages} kép. PNG, JPG,
+              A cím alatt lebegnek, négyzetesre vágva: az első nagyban középen, a többi
+              kisebben oldalt. Az első kép látszik a megosztott linkeknél is. Legfeljebb {LANDING_LIMITS.heroImages} kép. PNG, JPG,
               WEBP vagy SVG, max. 5 MB, ajánlott legalább 1000×1000 px. A felirat a képen
               megjelenő fehér címke (nem kötelező).
             </p>

@@ -141,7 +141,7 @@ model LandingPage {
   metaTitle       String
   metaDescription String
   intro           String
-  // Mockup photos under the heading, 0-4, in display order:
+  // Mockup photos under the heading, 0-3, in display order (the first one large):
   // [{ "url": string, "caption": string | null }] (uploaded in the admin, or /images/...).
   heroImages      Json     @default("[]")
   // [{ "question": string, "answer": string }]

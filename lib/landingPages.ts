@@ -45,7 +45,7 @@ export const LANDING_LIMITS = {
   metaTitle: 120,
   metaDescription: 300,
   intro: 10000,
-  heroImages: 4,
+  heroImages: 3,
   imageUrl: 1000,
   caption: 60,
   faqItems: 20,
