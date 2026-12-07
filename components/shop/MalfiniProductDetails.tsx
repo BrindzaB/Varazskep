@@ -29,6 +29,9 @@ interface MalfiniProductDetailsProps {
   availabilityMap: Record<string, number>; // productSizeCode → quantity
   // On the admin-curated popular list: shows the "Népszerű" badge on the photo.
   popular?: boolean;
+  // The category breadcrumb's target: the category's landing page when one is active,
+  // else (omitted) the filtered Termékek page.
+  categoryHref?: string;
 }
 
 // Malfini photo views the page offers; "b" only where the colour has a back photo.
@@ -46,6 +49,7 @@ export default function MalfiniProductDetails({
   priceMap,
   availabilityMap,
   popular = false,
+  categoryHref,
 }: MalfiniProductDetailsProps) {
   const addItem = useCartStore((state) => state.addItem);
   const router = useRouter();
@@ -121,7 +125,7 @@ export default function MalfiniProductDetails({
     <ProductDetailLayout
       crumbs={[
         { label: "Termékek", href: "/products" },
-        { label: categoryLabel, href: productsCategoryHref(malfiniCategoryKey(product)) },
+        { label: categoryLabel, href: categoryHref ?? productsCategoryHref(malfiniCategoryKey(product)) },
         { label: `${product.name} ${product.code}` },
       ]}
       chips={[product.code, genderLabel].filter((c): c is string => Boolean(c))}

@@ -30,12 +30,16 @@ interface ProductDetailsProps {
   colorImages: Record<string, string>;
   // On the admin-curated popular list: shows the "Népszerű" badge on the photo.
   popular?: boolean;
+  // The category breadcrumb's target: the category's landing page when one is active,
+  // else (omitted) the filtered Termékek page.
+  categoryHref?: string;
 }
 
 export default function ProductDetails({
   product,
   colorImages,
   popular = false,
+  categoryHref,
 }: ProductDetailsProps) {
   const { variants } = product;
   const addItem = useCartStore((state) => state.addItem);
@@ -89,7 +93,7 @@ export default function ProductDetails({
       crumbs={[
         { label: "Termékek", href: "/products" },
         ...(product.category
-          ? [{ label: product.category, href: productsCategoryHref(product.category) }]
+          ? [{ label: product.category, href: categoryHref ?? productsCategoryHref(product.category) }]
           : []),
         { label: product.name },
       ]}

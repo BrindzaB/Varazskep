@@ -14,7 +14,8 @@ import MalfiniProductDetails from "@/components/shop/MalfiniProductDetails";
 import MalfiniProductCard from "@/components/shop/MalfiniProductCard";
 import { SimilarProducts } from "@/components/shop/ProductDetailLayout";
 import JsonLd from "@/components/seo/JsonLd";
-import { malfiniCategoryLabel } from "@/lib/malfini/categoryConfig";
+import { malfiniCategoryKey, malfiniCategoryLabel } from "@/lib/malfini/categoryConfig";
+import { getCategoryLandingHref } from "@/lib/services/landingPages";
 import type { MalfiniProduct } from "@/lib/malfini/types";
 import { breadcrumbJsonLd, metaDescription, productJsonLd } from "@/lib/seo";
 
@@ -90,9 +91,10 @@ export default async function MalfiniProductPage({ params }: Props) {
   );
 
   // Availabilities take the 3-char product code; pricing takes the SKUs it covers.
-  const [priceMap, availabilities] = await Promise.all([
+  const [priceMap, availabilities, categoryHref] = await Promise.all([
     getMalfiniPriceMap([...malfiniProductSkus(product), ...similarSkus.filter(Boolean)]),
     getAvailabilities([product.code]),
+    getCategoryLandingHref("malfini", malfiniCategoryKey(product)),
   ]);
 
   const availabilityMap = buildAvailabilityMap(availabilities);
@@ -114,6 +116,7 @@ export default async function MalfiniProductPage({ params }: Props) {
     breadcrumbJsonLd([
       { name: "Főoldal", path: "/" },
       { name: "Termékek", path: "/products" },
+      ...(categoryHref ? [{ name: malfiniCategoryLabel(product), path: categoryHref }] : []),
       { name: product.name, path },
     ]),
   ];
@@ -126,6 +129,7 @@ export default async function MalfiniProductPage({ params }: Props) {
         priceMap={priceMap}
         availabilityMap={availabilityMap}
         popular={popularKeys.includes(`malfini:${product.code}`)}
+        categoryHref={categoryHref ?? undefined}
       />
       {similar.length > 0 && (
         <SimilarProducts>

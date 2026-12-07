@@ -166,3 +166,43 @@ export function websiteJsonLd(): JsonLdObject {
     publisher: { "@id": `${SITE_URL}/#store` },
   };
 }
+
+// A category landing page: the page itself, with its product list as an ItemList.
+export function collectionPageJsonLd(input: {
+  name: string;
+  path: string;
+  description: string;
+  items: { name: string; path: string }[];
+}): JsonLdObject {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: input.name,
+    url: absoluteUrl(input.path),
+    description: input.description,
+    inLanguage: "hu-HU",
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: input.items.length,
+      itemListElement: input.items.map((item, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: item.name,
+        url: absoluteUrl(item.path),
+      })),
+    },
+  };
+}
+
+export function faqJsonLd(items: { question: string; answer: string }[]): JsonLdObject {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
+  };
+}

@@ -3,13 +3,15 @@ import { getActiveProducts } from "@/lib/services/product";
 import { getProducts } from "@/lib/malfini/client";
 import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
 import { SITE_URL } from "@/lib/seo";
+import { getActiveLandingPages } from "@/lib/services/landingPages";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_URL;
 
-  const [localProducts, malfiniProducts] = await Promise.all([
+  const [localProducts, malfiniProducts, landingPages] = await Promise.all([
     getActiveProducts(),
     getProducts("hu"),
+    getActiveLandingPages(),
   ]);
 
   // lastModified is given only where we know it (local products' updatedAt). A made-up
@@ -54,5 +56,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     }));
 
-  return [...staticRoutes, ...localProductRoutes, ...malfiniProductRoutes];
+  // Category landing pages (Admin → Céloldalak): the main entry points from search.
+  const landingRoutes: MetadataRoute.Sitemap = landingPages.map((page) => ({
+    url: `${baseUrl}/${page.slug}`,
+    lastModified: page.updatedAt,
+    changeFrequency: "weekly" as const,
+    priority: 0.95,
+  }));
+
+  return [...staticRoutes, ...landingRoutes, ...localProductRoutes, ...malfiniProductRoutes];
 }

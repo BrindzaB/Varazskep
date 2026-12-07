@@ -11,6 +11,7 @@ import {
 import { getPopularProductKeys } from "@/lib/services/popular";
 import { pickSimilarLocal } from "@/lib/shop/similar";
 import JsonLd from "@/components/seo/JsonLd";
+import { getCategoryLandingHref } from "@/lib/services/landingPages";
 import { breadcrumbJsonLd, metaDescription, productJsonLd } from "@/lib/seo";
 
 interface Props {
@@ -74,6 +75,9 @@ export default async function ProductDetailPage({ params }: Props) {
   }
 
   const similar = pickSimilarLocal(product, activeProducts, popularKeys);
+  const categoryHref = product.category
+    ? await getCategoryLandingHref("local", product.category)
+    : null;
 
   const path = `/products/${product.slug}`;
   const structuredData = [
@@ -89,6 +93,9 @@ export default async function ProductDetailPage({ params }: Props) {
     breadcrumbJsonLd([
       { name: "Főoldal", path: "/" },
       { name: "Termékek", path: "/products" },
+      ...(categoryHref && product.category
+        ? [{ name: product.category, path: categoryHref }]
+        : []),
       { name: product.name, path },
     ]),
   ];
@@ -100,6 +107,7 @@ export default async function ProductDetailPage({ params }: Props) {
         product={product}
         colorImages={colorImages}
         popular={popularKeys.includes(`local:${product.id}`)}
+        categoryHref={categoryHref ?? undefined}
       />
       {similar.length > 0 && (
         <SimilarProducts>
