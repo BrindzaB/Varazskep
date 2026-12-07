@@ -3,6 +3,7 @@ import { getProductCategories } from "@/lib/services/product";
 import { MALFINI_CATEGORY_LABELS, MALFINI_CATEGORY_ORDER } from "@/lib/malfini/categoryConfig";
 import {
   parseFaq,
+  parseHeroImages,
   type LandingCategoryKind,
   type LandingFaqItem,
   type LandingGender,
@@ -30,9 +31,8 @@ function toRecord(row: Row): LandingPageRecord {
     metaTitle: row.metaTitle,
     metaDescription: row.metaDescription,
     intro: row.intro,
-    heroImageUrl: row.heroImageUrl ?? null,
+    heroImages: parseHeroImages(row.heroImages),
     faq: parseFaq(row.faq),
-    orderFormCta: row.orderFormCta,
     updatedAt: row.updatedAt,
   };
 }
@@ -59,8 +59,13 @@ export async function getActiveLandingPageBySlug(slug: string): Promise<LandingP
   return row ? toRecord(row) : null;
 }
 
+// Prisma takes the JSON columns as plain objects.
+function toData(input: LandingPageInput) {
+  return { ...input, faq: input.faq as object[], heroImages: input.heroImages as object[] };
+}
+
 export async function createLandingPage(input: LandingPageInput): Promise<LandingPageRecord> {
-  return toRecord(await prisma.landingPage.create({ data: { ...input, faq: input.faq as object[] } }));
+  return toRecord(await prisma.landingPage.create({ data: toData(input) }));
 }
 
 export async function updateLandingPage(
@@ -68,7 +73,7 @@ export async function updateLandingPage(
   input: LandingPageInput,
 ): Promise<LandingPageRecord> {
   return toRecord(
-    await prisma.landingPage.update({ where: { id }, data: { ...input, faq: input.faq as object[] } }),
+    await prisma.landingPage.update({ where: { id }, data: toData(input) }),
   );
 }
 

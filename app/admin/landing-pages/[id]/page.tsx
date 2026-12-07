@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdminNav from "@/components/admin/AdminNav";
+import { plainHeading } from "@/lib/landingPages";
 import LandingPageForm from "@/components/admin/LandingPageForm";
 import {
   getLandingCategoryOptions,
@@ -31,9 +32,9 @@ export default async function EditLandingPagePage({ params }: { params: { id: st
             ← Céloldalak
           </Link>
           <span className="text-gray-300">/</span>
-          <span className="text-sm text-gray-600">{page.heading}</span>
+          <span className="text-sm text-gray-600">{plainHeading(page.heading)}</span>
         </div>
-        <h1 className="mb-6 text-2xl font-semibold text-gray-900">{page.heading}</h1>
+        <h1 className="mb-6 text-2xl font-semibold text-gray-900">{plainHeading(page.heading)}</h1>
         <LandingPageForm
           id={id}
           initial={initial}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AdminNav from "@/components/admin/AdminNav";
+import { plainHeading } from "@/lib/landingPages";
 import { PencilIcon } from "@/components/admin/icons";
 import {
   getAllLandingPagesAdmin,
@@ -55,7 +56,7 @@ export default async function AdminLandingPagesPage() {
               <tbody className="divide-y divide-gray-100">
                 {pages.map((p) => (
                   <tr key={p.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 font-medium text-gray-900">{p.heading}</td>
+                    <td className="px-4 py-3 font-medium text-gray-900">{plainHeading(p.heading)}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-600">/{p.slug}</td>
                     <td className="px-4 py-3 text-gray-600">
                       {categoryLabel(p.categoryKind, p.category)}
@@ -74,7 +75,7 @@ export default async function AdminLandingPagesPage() {
                       <Link
                         href={`/admin/landing-pages/${p.id}`}
                         className="inline-flex rounded p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
-                        aria-label={`${p.heading} szerkesztése`}
+                        aria-label={`${plainHeading(p.heading)} szerkesztése`}
                       >
                         <PencilIcon className="h-4 w-4" />
                       </Link>

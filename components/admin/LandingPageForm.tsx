@@ -9,6 +9,7 @@ import {
   type LandingCategoryKind,
   type LandingFaqItem,
   type LandingGender,
+  type LandingHeroImage,
   type LandingPageInput,
 } from "@/lib/landingPages";
 
@@ -105,12 +106,28 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
         return;
       }
       const { url } = (await res.json()) as { url: string };
-      set("heroImageUrl", url);
+      setForm((f) => ({ ...f, heroImages: [...f.heroImages, { url, caption: null }] }));
+      setDone(false);
     } catch {
       setImageError("Hálózati hiba. Kérjük próbálja újra.");
     } finally {
       setUploadingImage(false);
     }
+  }
+
+  function setImages(update: (images: LandingHeroImage[]) => LandingHeroImage[]) {
+    setForm((f) => ({ ...f, heroImages: update(f.heroImages) }));
+    setDone(false);
+  }
+
+  function moveImage(i: number, dir: -1 | 1) {
+    setImages((images) => {
+      const j = i + dir;
+      if (j < 0 || j >= images.length) return images;
+      const next = [...images];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -238,28 +255,21 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex items-center gap-2 text-sm text-gray-700">
-            <input
-              type="checkbox"
-              checked={form.orderFormCta}
-              onChange={(e) => set("orderFormCta", e.target.checked)}
-              className="h-4 w-4"
-            />
-            „Rendelés megrendelő lapon” gomb (céges oldalakhoz)
+        <div>
+          <label className={LABEL} htmlFor="lp-position">
+            Sorrend
           </label>
-          <div>
-            <label className={LABEL} htmlFor="lp-position">
-              Sorrend
-            </label>
-            <input
-              id="lp-position"
-              type="number"
-              value={form.position}
-              onChange={(e) => set("position", Number.parseInt(e.target.value || "0", 10))}
-              className={`${INPUT} max-w-[8rem]`}
-            />
-          </div>
+          <input
+            id="lp-position"
+            type="number"
+            value={form.position}
+            onChange={(e) => set("position", Number.parseInt(e.target.value || "0", 10))}
+            className={`${INPUT} max-w-[8rem]`}
+          />
+          <p className={HINT}>
+            Ha egy kategóriának több céloldala is van, a főoldali csempe a kisebb sorszámúra
+            mutat.
+          </p>
         </div>
       </section>
 
@@ -311,51 +321,89 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
             maxLength={LANDING_LIMITS.heading}
             className={INPUT}
           />
+          <p className={HINT}>
+            Egy szó vagy kifejezés kék kiemelést kap, ha két csillag közé írod, pl.
+            „Egyedi *póló* saját mintával”.
+          </p>
         </div>
-        <div>
-          <span className={LABEL}>Nagy kép</span>
-          <div className="flex items-center gap-4">
-            <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
-              {form.heroImageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={form.heroImageUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="text-xs text-gray-400">nincs kép</span>
-              )}
-            </div>
-            <div className="flex flex-col items-start gap-2">
-              <div className="flex items-center gap-2">
-                <label
-                  className={`cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 ${
-                    uploadingImage ? "pointer-events-none opacity-50" : ""
-                  }`}
-                >
-                  {form.heroImageUrl ? "Csere" : "Kép feltöltése"}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                    className="hidden"
-                    onChange={handleImageUpload}
-                  />
-                </label>
-                {form.heroImageUrl && (
-                  <button
-                    type="button"
-                    onClick={() => set("heroImageUrl", null)}
-                    className="rounded-lg px-3 py-1.5 text-sm text-red-600 hover:bg-red-50"
-                  >
-                    Eltávolítás
-                  </button>
-                )}
-                {uploadingImage && <span className="text-xs text-gray-400">Feltöltés…</span>}
-              </div>
-              <p className="text-xs text-gray-400">
-                A szöveg mellett jelenik meg, és ez a kép látszik a megosztott linkeknél is.
-                PNG, JPG, WEBP vagy SVG, max. 5 MB. Ajánlott: legalább 1200 px széles.
-              </p>
-            </div>
+        <div className="space-y-3">
+          <div>
+            <span className={LABEL}>Mockup képek</span>
+            <p className={HINT}>
+              A cím alatt jelennek meg, egymás mellett, négyzetesre vágva; az első kép látszik
+              a megosztott linkeknél is. Legfeljebb {LANDING_LIMITS.heroImages} kép. PNG, JPG,
+              WEBP vagy SVG, max. 5 MB, ajánlott legalább 1000×1000 px. A felirat a képen
+              megjelenő fehér címke (nem kötelező).
+            </p>
           </div>
-          {imageError && <p className="mt-2 text-sm text-red-600">{imageError}</p>}
+          {form.heroImages.map((image, i) => (
+            <div key={`${image.url}-${i}`} className="flex items-center gap-3 rounded-lg border border-gray-200 p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={image.url}
+                alt=""
+                className="h-20 w-20 shrink-0 rounded-md bg-gray-50 object-cover"
+              />
+              <input
+                value={image.caption ?? ""}
+                onChange={(e) =>
+                  setImages((images) =>
+                    images.map((img, j) => (j === i ? { ...img, caption: e.target.value } : img)),
+                  )
+                }
+                placeholder="Felirat, pl. Csapatnak, névvel, számmal"
+                maxLength={LANDING_LIMITS.caption}
+                aria-label={`${i + 1}. kép felirata`}
+                className={INPUT}
+              />
+              <div className="flex shrink-0 items-center gap-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => moveImage(i, -1)}
+                  disabled={i === 0}
+                  className="rounded px-2 py-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"
+                  aria-label="Előrébb"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveImage(i, 1)}
+                  disabled={i === form.heroImages.length - 1}
+                  className="rounded px-2 py-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"
+                  aria-label="Hátrébb"
+                >
+                  →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImages((images) => images.filter((_, j) => j !== i))}
+                  className="rounded px-2 py-1 text-red-600 hover:bg-red-50"
+                >
+                  Törlés
+                </button>
+              </div>
+            </div>
+          ))}
+          {form.heroImages.length < LANDING_LIMITS.heroImages && (
+            <div className="flex items-center gap-2">
+              <label
+                className={`cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 ${
+                  uploadingImage ? "pointer-events-none opacity-50" : ""
+                }`}
+              >
+                + Kép feltöltése
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  className="hidden"
+                  onChange={handleImageUpload}
+                />
+              </label>
+              {uploadingImage && <span className="text-xs text-gray-400">Feltöltés…</span>}
+            </div>
+          )}
+          {imageError && <p className="text-sm text-red-600">{imageError}</p>}
         </div>
         <div>
           <label className={LABEL} htmlFor="lp-intro">
@@ -369,19 +417,31 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
             maxLength={LANDING_LIMITS.intro}
             className={`${INPUT} leading-relaxed`}
           />
-          <p className={HINT}>
-            A bekezdéseket üres sor válassza el. Alcím: a sor elejére írj „## ”-t, pl.
-            „## Milyen pólóra nyomtatunk?”. Ajánlott hossz: 150-300 szó (most:{" "}
-            {form.intro.trim() ? form.intro.trim().split(/\s+/).length : 0} szó).
-          </p>
+          <div className="mt-1 space-y-1 text-xs text-gray-500">
+            <p>
+              Az <strong>első bekezdés</strong> a cím alá kerül. Ami utána jön, az a sötét
+              dobozba, alcímenként egy oszlopba:
+            </p>
+            <ul className="list-disc space-y-0.5 pl-5">
+              <li>„## Milyen pólókra nyomtatunk?” - alcím, új oszlopot kezd</li>
+              <li>„- Malfini pólók: férfi, női és gyerek fazonban” - pipás pont</li>
+              <li>„1. Válaszd ki: a pólót, a színt és a méretet” - számozott lépés</li>
+              <li>A kettőspont előtti rész félkövér lesz. Bekezdéseket üres sor választ el.</li>
+            </ul>
+            <p>
+              Rövid pontok olvashatóbbak, mint hosszú bekezdések (most:{" "}
+              {form.intro.trim() ? form.intro.trim().split(/\s+/).length : 0} szó).
+            </p>
+          </div>
         </div>
         <p className="rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
-          A szöveg alatt egy „Népszerű” termék-sor jelenik meg: azok a termékek, amelyeket a{" "}
+          A sötét doboz alatt egy „Népszerű” termék-sor jelenik meg: azok a termékek, amelyeket a{" "}
           <Link href="/admin/products" className="underline hover:text-gray-900">
             Termékek
           </Link>{" "}
           oldalon népszerűnek jelöltél, és ebbe a kategóriába tartoznak. Ha egy sincs, a
-          sor nem jelenik meg.
+          sor nem jelenik meg. Az oldal alján minden céloldalon ott van a „Céges vagy
+          csapatrendelés?” csempe a megrendelő laphoz.
         </p>
       </section>
 

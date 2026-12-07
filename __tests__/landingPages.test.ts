@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseFaq, parseIntro, validateLandingPageInput } from "@/lib/landingPages";
+import {
+  headingParts,
+  parseFaq,
+  parseHeroImages,
+  parseIntro,
+  plainHeading,
+  validateLandingPageInput,
+} from "@/lib/landingPages";
 
 const valid = {
   slug: "egyedi-polo",
@@ -13,7 +20,7 @@ const valid = {
   metaDescription: "Tervezz egyedi pólót.",
   intro: "Első bekezdés.",
   faq: [{ question: "Kérdés?", answer: "Válasz." }],
-  orderFormCta: false,
+  heroImages: [],
 };
 
 const LOCAL = ["Bögrék", "Párnák"];
@@ -35,16 +42,29 @@ describe("validateLandingPageInput", () => {
     }
   });
 
-  it("accepts an https or site-path picture and refuses anything else", () => {
-    const ok = (heroImageUrl: unknown) =>
-      validateLandingPageInput({ ...valid, heroImageUrl }, LOCAL);
-    expect(ok(undefined).value?.heroImageUrl).toBeNull();
-    expect(ok("  ").value?.heroImageUrl).toBeNull();
-    expect(ok("/images/Termekek_polo.jpg").value?.heroImageUrl).toBe("/images/Termekek_polo.jpg");
-    expect(ok("https://x.supabase.co/a.jpg").ok).toBe(true);
-    for (const bad of ["http://x.hu/a.jpg", "//evil.hu/a.jpg", "javascript:alert(1)", "kep.jpg", "/a b.jpg"]) {
-      expect(ok(bad).ok).toBe(false);
+  it("accepts up to 4 https or site-path pictures with optional captions", () => {
+    const img = (url: unknown, caption: unknown = null) => ({ url, caption });
+    const run = (heroImages: unknown) => validateLandingPageInput({ ...valid, heroImages }, LOCAL);
+    expect(run(undefined).value?.heroImages).toEqual([]);
+    expect(run([img(" /images/Termekek_polo.jpg ", "  Saját grafikával ")]).value?.heroImages).toEqual([
+      { url: "/images/Termekek_polo.jpg", caption: "Saját grafikával" },
+    ]);
+    expect(run([img("https://x.supabase.co/a.jpg", "")]).value?.heroImages).toEqual([
+      { url: "https://x.supabase.co/a.jpg", caption: null },
+    ]);
+    for (const bad of ["http://x.hu/a.jpg", "//evil.hu/a.jpg", "javascript:alert(1)", "kep.jpg", "/a b.jpg", ""]) {
+      expect(run([img(bad)]).ok).toBe(false);
     }
+    expect(run([img("/a.jpg", "x".repeat(61))]).ok).toBe(false);
+    expect(run(Array.from({ length: 5 }, () => img("/a.jpg"))).ok).toBe(false);
+    expect(run(Array.from({ length: 4 }, () => img("/a.jpg"))).ok).toBe(true);
+  });
+
+  it("allows one *highlighted* part in the heading", () => {
+    const run = (heading: string) => validateLandingPageInput({ ...valid, heading }, LOCAL).ok;
+    expect(run("Egyedi *póló* saját mintával")).toBe(true);
+    expect(run("Egyedi póló")).toBe(true);
+    for (const bad of ["Egyedi *póló", "**", "*a* és *b*", "a ** b"]) expect(run(bad)).toBe(false);
   });
 
   it("checks the category against its kind", () => {
@@ -87,13 +107,82 @@ describe("validateLandingPageInput", () => {
   });
 });
 
+describe("heading helpers", () => {
+  it("splits and strips the highlight", () => {
+    expect(headingParts("Egyedi *póló* saját mintával")).toEqual({
+      before: "Egyedi ",
+      highlight: "póló",
+      after: " saját mintával",
+    });
+    expect(headingParts("Egyedi póló")).toEqual({ before: "Egyedi póló", highlight: "", after: "" });
+    expect(plainHeading("*Céges* póló")).toBe("Céges póló");
+    expect(plainHeading("Egyedi póló")).toBe("Egyedi póló");
+  });
+});
+
 describe("parseIntro", () => {
-  it("splits paragraphs on blank lines and reads ## subheadings", () => {
-    expect(parseIntro("Első\nsor.\r\n\r\n## Alcím\n\nMásodik.")).toEqual([
-      { type: "paragraph", text: "Első sor." },
-      { type: "heading", text: "Alcím" },
-      { type: "paragraph", text: "Második." },
-    ]);
+  it("reads a lead, ## sections, bullets, numbered steps and Kulcsszó: prefixes", () => {
+    const intro = [
+      "Első",
+      "sor.",
+      "",
+      "## Mit kapsz",
+      "- Felirat: név vagy idézet",
+      "- Sima pont",
+      "",
+      "## Így működik",
+      "1. Tervezd meg: a Tervezőben",
+      "2) Rendeld meg",
+      "Zárszó.",
+    ].join("\r\n");
+    expect(parseIntro(intro)).toEqual({
+      lead: "Első sor.",
+      sections: [
+        {
+          title: "Mit kapsz",
+          blocks: [
+            {
+              type: "bullets",
+              items: [
+                { strong: "Felirat", text: "név vagy idézet" },
+                { strong: null, text: "Sima pont" },
+              ],
+            },
+          ],
+        },
+        {
+          title: "Így működik",
+          blocks: [
+            {
+              type: "steps",
+              items: [
+                { strong: "Tervezd meg", text: "a Tervezőben" },
+                { strong: null, text: "Rendeld meg" },
+              ],
+            },
+            { type: "paragraph", text: "Zárszó." },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("has no lead when the text starts with a list or a section", () => {
+    expect(parseIntro("- Pont").lead).toBeNull();
+    expect(parseIntro("## Cím\n\nSzöveg.")).toEqual({
+      lead: null,
+      sections: [{ title: "Cím", blocks: [{ type: "paragraph", text: "Szöveg." }] }],
+    });
+  });
+});
+
+describe("parseHeroImages", () => {
+  it("drops unusable entries and caps at 4", () => {
+    expect(
+      parseHeroImages([{ url: "/a.jpg", caption: "" }, { url: "//x" }, null, { caption: "c" }]),
+    ).toEqual([{ url: "/a.jpg", caption: null }]);
+    expect(parseHeroImages(Array.from({ length: 6 }, () => ({ url: "/a.jpg" })))).toHaveLength(4);
+    expect(parseHeroImages("x")).toEqual([]);
   });
 });
 
