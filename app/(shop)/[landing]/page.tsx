@@ -181,19 +181,26 @@ function Gallery({ images, fallbackAlt }: { images: LandingHeroImage[]; fallback
   );
 }
 
-function ItemText({ item }: { item: IntroListItem }) {
+// Text colours of an intro tile: the first one is charcoal, the rest white.
+const TONE = {
+  dark: { title: "text-white", strong: "text-white", text: "text-white/75" },
+  light: { title: "text-charcoal-dark", strong: "text-charcoal-dark", text: "text-charcoal" },
+};
+type Tone = (typeof TONE)[keyof typeof TONE];
+
+function ItemText({ item, tone }: { item: IntroListItem; tone: Tone }) {
   return (
-    <span className="text-[17px] leading-snug text-white">
-      {item.strong && <strong className="font-extrabold">{item.strong}</strong>}
+    <span className="text-[17px] leading-snug">
+      {item.strong && <strong className={`font-extrabold ${tone.strong}`}>{item.strong}</strong>}
       {item.strong && " "}
-      <span className="text-white/75">{item.text}</span>
+      <span className={tone.text}>{item.text}</span>
     </span>
   );
 }
 
-function Block({ block }: { block: IntroBlock }) {
+function Block({ block, tone }: { block: IntroBlock; tone: Tone }) {
   if (block.type === "paragraph") {
-    return <p className="text-[15px] leading-relaxed text-white/75">{block.text}</p>;
+    return <p className={`text-[15px] leading-relaxed ${tone.text}`}>{block.text}</p>;
   }
   if (block.type === "bullets") {
     return (
@@ -215,7 +222,7 @@ function Block({ block }: { block: IntroBlock }) {
                 />
               </svg>
             </span>
-            <ItemText item={item} />
+            <ItemText item={item} tone={tone} />
           </li>
         ))}
       </ul>
@@ -231,7 +238,7 @@ function Block({ block }: { block: IntroBlock }) {
           >
             {i + 1}
           </span>
-          <ItemText item={item} />
+          <ItemText item={item} tone={tone} />
         </li>
       ))}
     </ol>
@@ -340,22 +347,30 @@ export default async function LandingPage({ params }: Props) {
       {sections.length > 0 && (
         <Section className={SECTION_GAP}>
           <div
-            className={`${TILE} grid gap-9 bg-charcoal-dark p-6 sm:p-10 ${
-              sections.length > 1 ? "md:grid-cols-2" : ""
-            } ${sections.length > 2 ? "lg:grid-cols-3" : ""}`}
+            className={`grid gap-2.5 sm:gap-4 ${sections.length > 1 ? "md:grid-cols-2" : ""} ${
+              sections.length > 2 ? "lg:grid-cols-3" : ""
+            }`}
           >
-            {sections.map((section, i) => (
-              <div key={i} className="space-y-4">
-                {section.title && (
-                  <h2 className="text-[22px] font-extrabold leading-tight text-white">
-                    {section.title}
-                  </h2>
-                )}
-                {section.blocks.map((block, j) => (
-                  <Block key={j} block={block} />
-                ))}
-              </div>
-            ))}
+            {sections.map((section, i) => {
+              const tone = i === 0 ? TONE.dark : TONE.light;
+              return (
+                <div
+                  key={i}
+                  className={`${TILE} space-y-4 p-6 sm:p-10 ${
+                    i === 0 ? "bg-charcoal-dark" : `bg-white ${CARD_SHADOW}`
+                  }`}
+                >
+                  {section.title && (
+                    <h2 className={`text-[22px] font-extrabold leading-tight ${tone.title}`}>
+                      {section.title}
+                    </h2>
+                  )}
+                  {section.blocks.map((block, j) => (
+                    <Block key={j} block={block} tone={tone} />
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </Section>
       )}
