@@ -238,6 +238,9 @@ function Block({ block }: { block: IntroBlock }) {
   );
 }
 
+// The same gap above every block below the heading area.
+const SECTION_GAP = "mt-10 sm:mt-14";
+
 function Section({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`mx-auto max-w-layout px-4 ${className}`}>{children}</section>;
 }
@@ -333,7 +336,7 @@ export default async function LandingPage({ params }: Props) {
       {page.heroImages.length > 0 && <Gallery images={page.heroImages} fallbackAlt={title} />}
 
       {sections.length > 0 && (
-        <Section className="mt-4">
+        <Section className={SECTION_GAP}>
           <div
             className={`${TILE} grid gap-9 bg-charcoal-dark p-6 sm:p-10 ${
               sections.length > 1 ? "md:grid-cols-2" : ""
@@ -356,7 +359,7 @@ export default async function LandingPage({ params }: Props) {
       )}
 
       {popularCount > 0 && (
-        <Section className="mt-14">
+        <Section className={SECTION_GAP}>
           <h2 className="mb-3.5 text-[28px] font-black tracking-[-0.03em] text-charcoal-dark sm:text-[32px]">
             Népszerű {label.toLowerCase()}
           </h2>
@@ -392,18 +395,18 @@ export default async function LandingPage({ params }: Props) {
         </Section>
       )}
 
-      <Section className="mt-14">
+      <Section className={SECTION_GAP}>
         <div className={`grid gap-4 ${page.faq.length > 0 ? "lg:grid-cols-3" : ""}`}>
           <Link
             href="/megrendelo-lap"
-            className={`${TILE} ${LIFT} flex min-h-[200px] flex-col justify-between gap-6 bg-brand-violet p-6 text-white sm:p-8`}
+            className={`${TILE} ${LIFT} flex min-h-[200px] flex-col justify-between gap-6 self-start bg-brand-violet p-6 text-white sm:p-8`}
           >
             <span>
               <span className="block text-[26px] font-black leading-tight tracking-[-0.02em] sm:text-[30px]">
                 Céges vagy csapatrendelés?
               </span>
               <span className="mt-2.5 block text-base font-semibold leading-normal">
-                Nagyobb tételhez töltsd ki a megrendelő lapot - fizetni ott még nem kell.
+                Nagyobb tételhez töltsd ki a megrendelő lapot.
               </span>
             </span>
             <span className="flex justify-end">
