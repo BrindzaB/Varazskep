@@ -71,16 +71,16 @@ export default async function HomePage() {
         <p className="mx-auto mt-6 max-w-[44ch] text-base text-muted sm:text-lg">
           Saját minta, felirat vagy fotó - te megtervezed, mi legyártjuk és elküldjük.
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2.5 sm:mt-7">
+        <div className="mx-auto mt-6 grid w-full max-w-[20rem] gap-2.5 sm:mt-7 sm:inline-grid sm:w-auto sm:max-w-none sm:grid-cols-2">
           <Link
             href="/designer"
-            className={`inline-flex h-12 items-center rounded-full bg-brand-blue px-6 text-sm font-bold text-white sm:h-[52px] sm:px-7 sm:text-[15px] ${LIFT}`}
+            className={`inline-flex h-12 items-center justify-center rounded-full bg-brand-blue px-6 text-sm font-bold text-white sm:h-[52px] sm:px-7 sm:text-[15px] ${LIFT}`}
           >
             Tervezés megkezdése
           </Link>
           <Link
             href="/products"
-            className={`inline-flex h-12 items-center rounded-full bg-white px-6 text-sm font-bold text-charcoal-dark sm:h-[52px] sm:px-7 sm:text-[15px] ${LIFT} ${CARD_SHADOW}`}
+            className={`inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-bold text-charcoal-dark sm:h-[52px] sm:px-7 sm:text-[15px] ${LIFT} ${CARD_SHADOW}`}
           >
             Összes termék
           </Link>
