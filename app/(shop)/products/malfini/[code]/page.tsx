@@ -13,21 +13,63 @@ import { pickSimilarMalfini } from "@/lib/shop/similar";
 import MalfiniProductDetails from "@/components/shop/MalfiniProductDetails";
 import MalfiniProductCard from "@/components/shop/MalfiniProductCard";
 import { SimilarProducts } from "@/components/shop/ProductDetailLayout";
+import JsonLd from "@/components/seo/JsonLd";
+import { malfiniCategoryLabel } from "@/lib/malfini/categoryConfig";
+import type { MalfiniProduct } from "@/lib/malfini/types";
+import { breadcrumbJsonLd, metaDescription, productJsonLd } from "@/lib/seo";
 
 interface Props {
   params: { code: string };
 }
 
-// Rendered at request time — module-level catalog cache (~10MB) exceeds
-// Next.js's 2MB static generation limit, so ISR / generateStaticParams are not viable.
-export const dynamic = "force-dynamic";
+// ISR: each page is rendered on its first visit and then served from cache, refreshed
+// every 5 minutes like the Termékek page (prices and stock are cached for 5 minutes too).
+// The catalogue is too big for Next's data cache (~10MB vs 2MB), so lib/malfini/client.ts
+// reads it with no-store fetches (module-level/Redis cache). A no-store fetch would turn
+// the page dynamic; force-static keeps it cacheable. The page reads no cookies, headers
+// or search params, so force-static changes nothing else.
+export const dynamic = "force-static";
+export const revalidate = 300;
+
+// The front photo of each colour, for the link preview and the structured data. Malfini
+// serves any width via the ~wNNN suffix; 1200px suits link previews and Google Images.
+function frontImages(product: MalfiniProduct): string[] {
+  const links = product.variants
+    .map((v) => v.images.find((i) => i.viewCode === "a")?.link)
+    .filter((l): l is string => Boolean(l))
+    .map((l) => l.replace(/~w\d+(\.\w+)$/, "~w1200$1"));
+  return Array.from(new Set(links)).slice(0, 8);
+}
+
+// Malfini's description is a comma-separated feature list ("oldalvarrással, 1:1 bordás
+// ..."), shown as bullets on the page. As running text it needs a lead-in sentence.
+function malfiniDescriptionText(product: MalfiniProduct): string {
+  const features = (product.description ?? "").trim().replace(/[\s.,;]+$/, "");
+  const lead = `${product.name} ${product.code} egyedi nyomtatással, saját tervvel a Varázsképtől.`;
+  if (!features) return lead;
+  return `${lead} ${features.charAt(0).toUpperCase()}${features.slice(1)}.`;
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProduct(params.code, "hu");
   if (!product) return {};
+  const title = `${product.name} – Varázskép`;
+  const description = metaDescription(malfiniDescriptionText(product));
+  const image = frontImages(product)[0];
+  const path = `/products/malfini/${product.code}`;
   return {
-    title: `${product.name} – Varázskép`,
-    description: product.description,
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      type: "website",
+      siteName: "Varázskép",
+      locale: "hu_HU",
+      url: path,
+      title,
+      description,
+      ...(image && { images: [{ url: image, alt: product.name }] }),
+    },
   };
 }
 
@@ -55,8 +97,30 @@ export default async function MalfiniProductPage({ params }: Props) {
 
   const availabilityMap = buildAvailabilityMap(availabilities);
 
+  const path = `/products/malfini/${product.code}`;
+  const skus = malfiniProductSkus(product);
+  const structuredData = [
+    productJsonLd({
+      name: product.name,
+      path,
+      description: metaDescription(malfiniDescriptionText(product), 5000),
+      images: frontImages(product),
+      sku: product.code,
+      brand: product.trademark,
+      category: malfiniCategoryLabel(product),
+      prices: skus.map((sku) => priceMap[sku] ?? 0),
+      inStock: skus.some((sku) => (availabilityMap[sku] ?? 0) > 0),
+    }),
+    breadcrumbJsonLd([
+      { name: "Főoldal", path: "/" },
+      { name: "Termékek", path: "/products" },
+      { name: product.name, path },
+    ]),
+  ];
+
   return (
     <div className="overflow-x-clip pb-16">
+      <JsonLd data={structuredData} />
       <MalfiniProductDetails
         product={product}
         priceMap={priceMap}

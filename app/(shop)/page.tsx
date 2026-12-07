@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import MorePrintsScroller from "@/components/home/MorePrintsScroller";
 import RotatingWord from "@/components/home/RotatingWord";
+import JsonLd from "@/components/seo/JsonLd";
+import { storeJsonLd, websiteJsonLd } from "@/lib/seo";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { productsCategoryHref } from "@/lib/shop/productList";
 import {
@@ -37,6 +39,7 @@ const LIFT = "transition-transform duration-200 hover:-translate-y-[3px] motion-
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={[storeJsonLd(), websiteJsonLd()]} />
       <section className="px-4 pt-10 text-center sm:pt-16">
         <h1 className="text-[44px] font-black leading-none tracking-[-0.045em] text-charcoal-dark sm:text-7xl lg:text-[112px]">
           <span className="sr-only">Tervezz egyedi pólót, bögrét, párnát vagy táskát</span>

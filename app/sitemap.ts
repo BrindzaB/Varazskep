@@ -2,31 +2,32 @@ import type { MetadataRoute } from "next";
 import { getActiveProducts } from "@/lib/services/product";
 import { getProducts } from "@/lib/malfini/client";
 import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
+import { SITE_URL } from "@/lib/seo";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const baseUrl = SITE_URL;
 
   const [localProducts, malfiniProducts] = await Promise.all([
     getActiveProducts(),
     getProducts("hu"),
   ]);
 
+  // lastModified is given only where we know it (local products' updatedAt). A made-up
+  // "now" on every request teaches Google to ignore the field, so the rest leave it out.
+  // The designer and the order form are noindex, so they are not listed.
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
-      lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 1,
     },
     {
-      url: `${baseUrl}/designer`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.8,
+      url: `${baseUrl}/products`,
+      changeFrequency: "daily",
+      priority: 0.9,
     },
     {
       url: `${baseUrl}/contact`,
-      lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.5,
     },
@@ -49,7 +50,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     )
     .map((p) => ({
       url: `${baseUrl}/products/malfini/${p.code}`,
-      lastModified: new Date(),
       changeFrequency: "weekly" as const,
       priority: 0.9,
     }));

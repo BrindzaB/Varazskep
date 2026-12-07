@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Megrendelő lap – Varázskép",
   description:
     "Gyors megrendelés nagyobb, céges tételekhez: válaszd ki a termékeket, töltsd fel a mintát, és mi felvesszük veled a kapcsolatot.",
+  // A form, not a landing page; links out of it are still followed.
+  robots: { index: false, follow: true },
 };
 
 // Rendered per request so admin changes to the featured list show up immediately; the

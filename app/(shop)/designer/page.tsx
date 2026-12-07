@@ -25,6 +25,9 @@ import {
 export const metadata: Metadata = {
   title: "Tervező – Varázskép",
   description: "Tervezd meg egyedi termékedet a Varázskép online tervezőjével.",
+  // A tool, not a landing page: its ?product= URLs would only be thin duplicates in
+  // search results. Links out of it are still followed.
+  robots: { index: false, follow: true },
 };
 
 interface Props {
