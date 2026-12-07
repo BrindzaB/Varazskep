@@ -123,6 +123,33 @@ model CategoryIcon {
   icon     String
 }
 
+// SEO landing page for one product category (e.g. /egyedi-polo), admin-editable. Served
+// at /<slug>: heading, lead, buttons (one to the filtered Termékek page), mockup photos,
+// the intro's sections, the category's admin-picked popular products, and an FAQ.
+// categoryKind "malfini": category is a Malfini storefront key (lib/malfini/categoryConfig);
+// "local": category is a Product.category. gender narrows Malfini products ("Férfi" |
+// "Női" | "Gyerek"); null = all. Only active pages are public.
+model LandingPage {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  active          Boolean  @default(false)
+  position        Int      @default(0)
+  categoryKind    String
+  category        String
+  gender          String?
+  heading         String
+  metaTitle       String
+  metaDescription String
+  intro           String
+  // Mockup photos under the heading, 0-4, in display order:
+  // [{ "url": string, "caption": string | null }] (uploaded in the admin, or /images/...).
+  heroImages      Json     @default("[]")
+  // [{ "question": string, "answer": string }]
+  faq             Json     @default("[]")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
 model Order {
   id                    String         @id @default(cuid())
   // Where the order came from. WEBSHOP orders are paid by Stripe; ORDER_FORM orders are

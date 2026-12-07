@@ -1,0 +1,442 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import MalfiniProductCard from "@/components/shop/MalfiniProductCard";
+import ProductCard from "@/components/shop/ProductCard";
+import JsonLd from "@/components/seo/JsonLd";
+import { CARD_SHADOW } from "@/components/shop/productCardStyles";
+import { getProducts } from "@/lib/malfini/client";
+import { MALFINI_CATEGORY_LABELS, malfiniCategoryKey } from "@/lib/malfini/categoryConfig";
+import { isStorefrontClothing } from "@/lib/malfini/storefront";
+import { getMalfiniPriceMap } from "@/lib/pricing/resolve";
+import { getActiveProducts } from "@/lib/services/product";
+import { getPopularProductKeys } from "@/lib/services/popular";
+import {
+  getActiveLandingPageBySlug,
+  getActiveLandingPages,
+  type LandingPageRecord,
+} from "@/lib/services/landingPages";
+import {
+  headingParts,
+  parseIntro,
+  plainHeading,
+  type IntroBlock,
+  type IntroListItem,
+  type LandingHeroImage,
+} from "@/lib/landingPages";
+import { matchesGender } from "@/lib/shop/gender";
+import { productsCategoryHref } from "@/lib/shop/productList";
+import { breadcrumbJsonLd, collectionPageJsonLd, faqJsonLd } from "@/lib/seo";
+
+interface Props {
+  params: { landing: string };
+}
+
+// SEO landing pages (/egyedi-polo, ...), edited under Admin → Céloldalak. The layout
+// follows the home page: a big heading with one highlighted word, the lead and buttons,
+// the mockup photos, the intro's sections in a dark tile, the category's popular
+// products, the company-order tile and the FAQ.
+// ISR like the product pages; force-static because the Malfini catalogue is read with
+// no-store fetches (see app/(shop)/products/(list)/page.tsx). Unknown slugs are a real
+// 404: nothing above this page streams a loading state.
+export const dynamic = "force-static";
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  const pages = await getActiveLandingPages();
+  return pages.map((p) => ({ landing: p.slug }));
+}
+
+function categoryLabel(page: LandingPageRecord): string {
+  return page.categoryKind === "malfini"
+    ? (MALFINI_CATEGORY_LABELS[page.category] ?? page.category)
+    : page.category;
+}
+
+// The products marked popular in the admin (Termékek → Népszerű termékek) that belong to
+// this page's category, in the admin's order. Gone or inactive products are skipped.
+async function loadPopular(page: LandingPageRecord) {
+  const popularKeys = await getPopularProductKeys();
+
+  if (page.categoryKind === "malfini") {
+    const codes = popularKeys
+      .filter((k) => k.startsWith("malfini:"))
+      .map((k) => k.slice("malfini:".length));
+    if (codes.length === 0) return { malfini: [], local: [] };
+    const catalog = await getProducts("hu");
+    const products = codes
+      .map((code) => catalog.find((p) => p.code === code))
+      .filter(
+        (p): p is NonNullable<typeof p> =>
+          p !== undefined &&
+          isStorefrontClothing(p) &&
+          malfiniCategoryKey(p) === page.category &&
+          matchesGender(p.genderCode, page.gender ?? "Összes"),
+      );
+    // The card shows "X Ft-tól" from the first variant's first size, as on Termékek.
+    const reprSkus = products.map((p) => p.variants[0]?.nomenclatures[0]?.productSizeCode ?? "");
+    const priceMap = await getMalfiniPriceMap(reprSkus.filter(Boolean));
+    return {
+      malfini: products.map((p, i) => ({ product: p, minPrice: priceMap[reprSkus[i]] ?? 0 })),
+      local: [],
+    };
+  }
+
+  const ids = popularKeys
+    .filter((k) => k.startsWith("local:"))
+    .map((k) => k.slice("local:".length));
+  if (ids.length === 0) return { malfini: [], local: [] };
+  const active = await getActiveProducts();
+  const local = ids
+    .map((id) => active.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => p !== undefined && p.category === page.category);
+  return { malfini: [], local };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const page = await getActiveLandingPageBySlug(params.landing);
+  if (!page) notFound();
+  const path = `/${page.slug}`;
+  const image = page.heroImages[0];
+  return {
+    title: page.metaTitle,
+    description: page.metaDescription,
+    alternates: { canonical: path },
+    openGraph: {
+      type: "website",
+      siteName: "Varázskép",
+      locale: "hu_HU",
+      url: path,
+      title: page.metaTitle,
+      description: page.metaDescription,
+      ...(image && { images: [{ url: image.url, alt: image.caption ?? plainHeading(page.heading) }] }),
+    },
+  };
+}
+
+const TILE = "relative overflow-hidden rounded-3xl sm:rounded-[28px]";
+const LIFT =
+  "transition-transform duration-200 hover:-translate-y-[3px] motion-reduce:transition-none";
+
+function ArrowCircle({ className }: { className: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid h-11 w-11 flex-none place-items-center rounded-full ${className}`}
+    >
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]">
+        <path
+          d="M5 12h14m-5-5 5 5-5 5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+// 1 photo: one square in the middle; 2: two larger squares; 3-4: a full row. On phones
+// the photos scroll sideways.
+const GALLERY_GRID: Record<number, string> = {
+  1: "sm:mx-auto sm:max-w-[420px] sm:grid-cols-1",
+  2: "sm:mx-auto sm:max-w-[820px] sm:grid-cols-2",
+  3: "sm:grid-cols-3",
+  4: "sm:grid-cols-4",
+};
+
+function Gallery({ images, fallbackAlt }: { images: LandingHeroImage[]; fallbackAlt: string }) {
+  return (
+    <section aria-label="Képek" className="mx-auto max-w-layout px-4">
+      <div
+        className={`-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 ${
+          GALLERY_GRID[images.length] ?? GALLERY_GRID[4]
+        }`}
+      >
+        {images.map((image, i) => (
+          <figure
+            key={`${image.url}-${i}`}
+            className={`${TILE} m-0 aspect-square w-[78%] flex-none snap-start bg-[#e7e7ea] sm:w-auto`}
+          >
+            {/* Admin uploads live on Supabase, which next/image is not set up for. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={image.url}
+              alt={image.caption ?? fallbackAlt}
+              loading={i === 0 ? "eager" : "lazy"}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            {image.caption && (
+              <figcaption className="absolute bottom-3 left-3 max-w-[calc(100%-24px)] rounded-full bg-white px-3.5 py-1.5 text-[13px] font-extrabold text-charcoal-dark">
+                {image.caption}
+              </figcaption>
+            )}
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ItemText({ item }: { item: IntroListItem }) {
+  return (
+    <span className="text-[17px] leading-snug text-white">
+      {item.strong && <strong className="font-extrabold">{item.strong}</strong>}
+      {item.strong && " "}
+      <span className="text-white/75">{item.text}</span>
+    </span>
+  );
+}
+
+function Block({ block }: { block: IntroBlock }) {
+  if (block.type === "paragraph") {
+    return <p className="text-[15px] leading-relaxed text-white/75">{block.text}</p>;
+  }
+  if (block.type === "bullets") {
+    return (
+      <ul className="space-y-3.5">
+        {block.items.map((item, i) => (
+          <li key={i} className="flex items-start gap-3.5">
+            <span
+              aria-hidden="true"
+              className="mt-px grid h-[26px] w-[26px] flex-none place-items-center rounded-full bg-brand-violet text-white"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5">
+                <path
+                  d="m5 12.5 4.5 4.5L19 7.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+            <ItemText item={item} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <ol className="space-y-3.5">
+      {block.items.map((item, i) => (
+        <li key={i} className="flex items-start gap-3.5">
+          <span
+            aria-hidden="true"
+            className="mt-px grid h-[26px] w-[26px] flex-none place-items-center rounded-full bg-brand-blue text-[13px] font-extrabold text-white"
+          >
+            {i + 1}
+          </span>
+          <ItemText item={item} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Section({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <section className={`mx-auto max-w-layout px-4 ${className}`}>{children}</section>;
+}
+
+export default async function LandingPage({ params }: Props) {
+  const page = await getActiveLandingPageBySlug(params.landing);
+  if (!page) notFound();
+
+  const { malfini, local } = await loadPopular(page);
+  const popularCount = malfini.length + local.length;
+  const path = `/${page.slug}`;
+  const title = plainHeading(page.heading);
+  const heading = headingParts(page.heading);
+  const { lead, sections } = parseIntro(page.intro);
+  const label = categoryLabel(page);
+  const categoryHref = productsCategoryHref(page.category);
+
+  const structuredData = [
+    collectionPageJsonLd({
+      name: title,
+      path,
+      description: page.metaDescription,
+      items: [
+        ...malfini.map(({ product }) => ({
+          name: product.name,
+          path: `/products/malfini/${product.code}`,
+        })),
+        ...local.map((p) => ({ name: p.name, path: `/products/${p.slug}` })),
+      ],
+    }),
+    breadcrumbJsonLd([
+      { name: "Főoldal", path: "/" },
+      { name: title, path },
+    ]),
+    ...(page.faq.length > 0 ? [faqJsonLd(page.faq)] : []),
+  ];
+
+  return (
+    <div className="pb-16 sm:pb-20">
+      <JsonLd data={structuredData} />
+
+      <section className="px-4 pb-9 pt-8 text-center sm:pb-11 sm:pt-12">
+        <nav aria-label="Morzsamenü" className="text-[13px] text-muted">
+          <Link href="/" className="transition-colors hover:text-charcoal-dark">
+            Főoldal
+          </Link>
+          <span aria-hidden="true"> › </span>
+          <span className="font-semibold text-charcoal-dark">{title}</span>
+        </nav>
+        <h1 className="mx-auto mt-4 max-w-[14ch] text-[44px] font-black leading-[1.02] tracking-[-0.045em] text-charcoal-dark [text-wrap:balance] sm:text-6xl lg:text-[80px]">
+          {heading.highlight ? (
+            <>
+              {heading.before}
+              <span className="inline-block rounded-[0.22em] bg-brand-blue px-[0.2em] pb-[0.06em] text-white">
+                {heading.highlight}
+              </span>
+              {heading.after}
+            </>
+          ) : (
+            heading.before
+          )}
+        </h1>
+        {lead && (
+          <p className="mx-auto mt-5 max-w-[40rem] text-base leading-relaxed text-charcoal sm:text-lg">
+            {lead}
+          </p>
+        )}
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5 sm:mt-7">
+          <Link
+            href={categoryHref}
+            className="inline-flex h-12 items-center rounded-full bg-brand-blue px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95"
+          >
+            {label} megtekintése
+          </Link>
+          <Link
+            href="/designer"
+            className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-bold text-charcoal-dark shadow-[0_1px_4px_rgb(16_24_40/0.1)] transition-colors hover:bg-[#fafafa]"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
+              <path
+                d="M4 20h4L19 9l-4-4L4 16v4Z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Tervezés megkezdése
+          </Link>
+        </div>
+      </section>
+
+      {page.heroImages.length > 0 && <Gallery images={page.heroImages} fallbackAlt={title} />}
+
+      {sections.length > 0 && (
+        <Section className="mt-4">
+          <div
+            className={`${TILE} grid gap-9 bg-charcoal-dark p-6 sm:p-10 ${
+              sections.length > 1 ? "md:grid-cols-2" : ""
+            } ${sections.length > 2 ? "lg:grid-cols-3" : ""}`}
+          >
+            {sections.map((section, i) => (
+              <div key={i} className="space-y-4">
+                {section.title && (
+                  <h2 className="text-[22px] font-extrabold leading-tight text-white">
+                    {section.title}
+                  </h2>
+                )}
+                {section.blocks.map((block, j) => (
+                  <Block key={j} block={block} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {popularCount > 0 && (
+        <Section className="mt-14">
+          <h2 className="mb-3.5 text-[28px] font-black tracking-[-0.03em] text-charcoal-dark sm:text-[32px]">
+            Népszerű {label.toLowerCase()}
+          </h2>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {malfini.map(({ product, minPrice }) => (
+              <MalfiniProductCard
+                key={product.code}
+                product={product}
+                minPrice={minPrice}
+                popular
+              />
+            ))}
+            {local.map((p) => (
+              <ProductCard key={p.id} product={p} popular />
+            ))}
+            <Link
+              href={categoryHref}
+              className={`${TILE} ${LIFT} flex min-h-[200px] flex-col justify-between gap-4 bg-brand-blue p-5 text-white sm:p-6`}
+            >
+              <span>
+                <span className="block text-[22px] font-black leading-tight tracking-[-0.02em] sm:text-[26px]">
+                  Teljes kínálat
+                </span>
+                <span className="mt-1.5 block text-sm font-semibold text-white/90">
+                  {label} szűréssel és kereséssel.
+                </span>
+              </span>
+              <span className="flex justify-end">
+                <ArrowCircle className="bg-white text-brand-blue" />
+              </span>
+            </Link>
+          </div>
+        </Section>
+      )}
+
+      <Section className="mt-14">
+        <div className={`grid gap-4 ${page.faq.length > 0 ? "lg:grid-cols-3" : ""}`}>
+          <Link
+            href="/megrendelo-lap"
+            className={`${TILE} ${LIFT} flex min-h-[200px] flex-col justify-between gap-6 bg-brand-violet p-6 text-white sm:p-8`}
+          >
+            <span>
+              <span className="block text-[26px] font-black leading-tight tracking-[-0.02em] sm:text-[30px]">
+                Céges vagy csapatrendelés?
+              </span>
+              <span className="mt-2.5 block text-base font-semibold leading-normal">
+                Nagyobb tételhez töltsd ki a megrendelő lapot - fizetni ott még nem kell.
+              </span>
+            </span>
+            <span className="flex justify-end">
+              <ArrowCircle className="bg-white text-brand-violet" />
+            </span>
+          </Link>
+          {page.faq.length > 0 && (
+            <div className={`${TILE} bg-white p-6 sm:p-8 lg:col-span-2 ${CARD_SHADOW}`}>
+              <h2 className="text-[26px] font-black tracking-[-0.02em] text-charcoal-dark">
+                Gyakori kérdések
+              </h2>
+              <div className="mt-2">
+                {page.faq.map((item, i) => (
+                  <details key={i} className="group border-t border-[#f0f1f3] first:border-t-0">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-charcoal-dark [&::-webkit-details-marker]:hidden">
+                      {item.question}
+                      <span
+                        aria-hidden="true"
+                        className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-charcoal-dark text-lg leading-none text-white transition-transform group-open:rotate-45"
+                      >
+                        +
+                      </span>
+                    </summary>
+                    <p className="-mt-1 whitespace-pre-line pb-4 leading-relaxed text-muted">
+                      {item.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </Section>
+    </div>
+  );
+}

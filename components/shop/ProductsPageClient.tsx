@@ -25,22 +25,9 @@ import {
   sortProducts,
   type ProductSort,
 } from "@/lib/shop/productList";
+import { GENDER_FILTERS, matchesGender, type GenderFilter } from "@/lib/shop/gender";
 
 export type ClothingProduct = MalfiniProduct & { minPrice: number };
-
-type GenderFilter = "Összes" | "Férfi" | "Női" | "Gyerek";
-
-const GENDER_FILTERS: GenderFilter[] = ["Összes", "Férfi", "Női", "Gyerek"];
-
-// Which UI gender labels each Malfini genderCode matches.
-const GENDER_MATCH: Record<string, GenderFilter[]> = {
-  GENTS: ["Férfi"],
-  LADIES: ["Női"],
-  KIDS: ["Gyerek"],
-  UNISEX: ["Férfi", "Női"],
-  "GENTS/KIDS": ["Férfi", "Gyerek"],
-  "UNISEX/KIDS": ["Férfi", "Női", "Gyerek"],
-};
 
 const ALL_KEY = "__all__";
 
@@ -100,10 +87,7 @@ function matchesFilters(
     if (tab.kind === "local") return false;
     if (tab.kind === "malfini" && malfiniCategoryKey(item.product) !== tab.code)
       return false;
-    if (gender !== "Összes") {
-      const matches = GENDER_MATCH[item.product.genderCode ?? ""] ?? [];
-      if (!matches.includes(gender)) return false;
-    }
+    if (!matchesGender(item.product.genderCode, gender)) return false;
   } else {
     // Local — shown under "Összes" and local category tabs.
     if (tab.kind === "malfini") return false;
