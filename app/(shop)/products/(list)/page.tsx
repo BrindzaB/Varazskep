@@ -8,6 +8,11 @@ import { getCategoryIcons } from "@/lib/services/categoryIcons";
 import ProductsPageClient from "@/components/shop/ProductsPageClient";
 
 export const revalidate = 300; // Re-validate every 5 minutes (matches Malfini price cache)
+// The Malfini catalogue and Redis reads are no-store fetches (too big for Next's data
+// cache), and a no-store fetch would turn the page dynamic despite `revalidate`.
+// force-static keeps it ISR. Safe: the page reads no cookies or headers, and the
+// ?kategoria= query is read on the client (ProductsPageClient).
+export const dynamic = "force-static";
 
 export const metadata: Metadata = {
   title: "Termékek – Varázskép",
