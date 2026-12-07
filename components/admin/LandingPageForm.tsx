@@ -49,6 +49,8 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
 
   function set<K extends keyof LandingPageInput>(key: K, value: LandingPageInput[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -85,6 +87,30 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
       return next;
     });
     setDone(false);
+  }
+
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file
+    if (!file) return;
+    setImageError(null);
+    setUploadingImage(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/products/upload", { method: "POST", body: fd });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setImageError(d.error ?? "A feltöltés nem sikerült.");
+        return;
+      }
+      const { url } = (await res.json()) as { url: string };
+      set("heroImageUrl", url);
+    } catch {
+      setImageError("Hálózati hiba. Kérjük próbálja újra.");
+    } finally {
+      setUploadingImage(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -145,8 +171,8 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
             className="h-4 w-4"
           />
           <span>
-            <span className="font-medium">Aktív</span> - megjelenik a webshopban, a
-            sitemapban, és a termékoldalak morzsamenüje ide mutat
+            <span className="font-medium">Aktív</span> - megjelenik a webshopban és a
+            sitemapban, és a főoldal kategória-csempéje ide mutat
           </span>
         </label>
 
@@ -287,6 +313,51 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
           />
         </div>
         <div>
+          <span className={LABEL}>Nagy kép</span>
+          <div className="flex items-center gap-4">
+            <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+              {form.heroImageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={form.heroImageUrl} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <span className="text-xs text-gray-400">nincs kép</span>
+              )}
+            </div>
+            <div className="flex flex-col items-start gap-2">
+              <div className="flex items-center gap-2">
+                <label
+                  className={`cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 ${
+                    uploadingImage ? "pointer-events-none opacity-50" : ""
+                  }`}
+                >
+                  {form.heroImageUrl ? "Csere" : "Kép feltöltése"}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    className="hidden"
+                    onChange={handleImageUpload}
+                  />
+                </label>
+                {form.heroImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => set("heroImageUrl", null)}
+                    className="rounded-lg px-3 py-1.5 text-sm text-red-600 hover:bg-red-50"
+                  >
+                    Eltávolítás
+                  </button>
+                )}
+                {uploadingImage && <span className="text-xs text-gray-400">Feltöltés…</span>}
+              </div>
+              <p className="text-xs text-gray-400">
+                A szöveg mellett jelenik meg, és ez a kép látszik a megosztott linkeknél is.
+                PNG, JPG, WEBP vagy SVG, max. 5 MB. Ajánlott: legalább 1200 px széles.
+              </p>
+            </div>
+          </div>
+          {imageError && <p className="mt-2 text-sm text-red-600">{imageError}</p>}
+        </div>
+        <div>
           <label className={LABEL} htmlFor="lp-intro">
             Bevezető szöveg <span className="text-red-500">*</span>
           </label>
@@ -304,6 +375,14 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
             {form.intro.trim() ? form.intro.trim().split(/\s+/).length : 0} szó).
           </p>
         </div>
+        <p className="rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
+          A szöveg alatt egy „Népszerű” termék-sor jelenik meg: azok a termékek, amelyeket a{" "}
+          <Link href="/admin/products" className="underline hover:text-gray-900">
+            Termékek
+          </Link>{" "}
+          oldalon népszerűnek jelöltél, és ebbe a kategóriába tartoznak. Ha egy sincs, a
+          sor nem jelenik meg.
+        </p>
       </section>
 
       <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6">

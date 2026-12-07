@@ -7,6 +7,7 @@ import JsonLd from "@/components/seo/JsonLd";
 import { storeJsonLd, websiteJsonLd } from "@/lib/seo";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { productsCategoryHref } from "@/lib/shop/productList";
+import { getCategoryLandingHref } from "@/lib/services/landingPages";
 import {
   STORE_ADDRESS,
   STORE_ADDRESS_NOTE,
@@ -33,10 +34,28 @@ const STEP_DOT = ["bg-brand-blue text-white", "bg-brand-violet text-white", "bg-
 const TILE = "relative overflow-hidden rounded-3xl sm:rounded-[28px]";
 const LIFT = "transition-transform duration-200 hover:-translate-y-[3px] motion-reduce:transition-none";
 
+// The category tiles open the category's landing page (Admin → Céloldalak) once one is
+// active; until then, the filtered Termékek page. Refreshed like the landing pages.
+export const revalidate = 300;
+
+async function categoryHref(
+  kind: "malfini" | "local",
+  category: string,
+): Promise<string> {
+  return (await getCategoryLandingHref(kind, category)) ?? productsCategoryHref(category);
+}
+
 // Home page: the poster headline with the rotating product word, then a tile grid
 // (media, designer, company order, categories, steps, own photo), the other print
 // products, and the visit-us strip.
-export default function HomePage() {
+export default async function HomePage() {
+  const [shirtsHref, mugsHref, pillowsHref, bagsHref] = await Promise.all([
+    categoryHref("malfini", "t-shirts"),
+    categoryHref("local", "Bögrék"),
+    categoryHref("local", "Párnák"),
+    categoryHref("malfini", "tote-bags"),
+  ]);
+
   return (
     <>
       <JsonLd data={[storeJsonLd(), websiteJsonLd()]} />
@@ -118,10 +137,10 @@ export default function HomePage() {
           text="Nagyobb tételhez töltsd ki a megrendelő lapot."
         />
 
-        <PhotoTile href={productsCategoryHref("t-shirts")} src="/images/Termekek_polo.jpg" label="Pólók" />
-        <PhotoTile href={productsCategoryHref("Bögrék")} src="/images/Termekek_bogre.jpg" label="Bögrék" />
-        <PhotoTile href={productsCategoryHref("Párnák")} src="/images/Termekek_parna.jpg" label="Párnák" />
-        <PhotoTile href={productsCategoryHref("tote-bags")} src="/images/Termekek_vaszontaska.jpg" label="Táskák" />
+        <PhotoTile href={shirtsHref} src="/images/Termekek_polo.jpg" label="Pólók" />
+        <PhotoTile href={mugsHref} src="/images/Termekek_bogre.jpg" label="Bögrék" />
+        <PhotoTile href={pillowsHref} src="/images/Termekek_parna.jpg" label="Párnák" />
+        <PhotoTile href={bagsHref} src="/images/Termekek_vaszontaska.jpg" label="Táskák" />
 
         <div className={`${TILE} col-span-2 bg-charcoal-dark p-[18px] text-white sm:p-6 lg:col-span-4`}>
           <h2 className="text-lg font-extrabold leading-tight text-white sm:text-[22px]">Hogyan működik?</h2>

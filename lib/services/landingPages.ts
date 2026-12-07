@@ -30,6 +30,7 @@ function toRecord(row: Row): LandingPageRecord {
     metaTitle: row.metaTitle,
     metaDescription: row.metaDescription,
     intro: row.intro,
+    heroImageUrl: row.heroImageUrl ?? null,
     faq: parseFaq(row.faq),
     orderFormCta: row.orderFormCta,
     updatedAt: row.updatedAt,
@@ -81,7 +82,7 @@ export async function isLandingSlugTaken(slug: string, exceptId?: string): Promi
 }
 
 /**
- * Where a product's category breadcrumb should point: the active landing page for that
+ * Where a home page category tile should point: the active landing page for that
  * category (one without a gender filter), else null (→ the filtered Termékek page).
  */
 export async function getCategoryLandingHref(

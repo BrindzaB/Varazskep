@@ -7,7 +7,7 @@ import ProductCard from "@/components/shop/ProductCard";
 import JsonLd from "@/components/seo/JsonLd";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { getProducts } from "@/lib/malfini/client";
-import { malfiniCategoryKey } from "@/lib/malfini/categoryConfig";
+import { MALFINI_CATEGORY_LABELS, malfiniCategoryKey } from "@/lib/malfini/categoryConfig";
 import { isStorefrontClothing } from "@/lib/malfini/storefront";
 import { getMalfiniPriceMap } from "@/lib/pricing/resolve";
 import { getActiveProducts } from "@/lib/services/product";
@@ -19,21 +19,18 @@ import {
 } from "@/lib/services/landingPages";
 import { parseIntro } from "@/lib/landingPages";
 import { matchesGender } from "@/lib/shop/gender";
-import { compareNamesHu, productsCategoryHref } from "@/lib/shop/productList";
-import {
-  breadcrumbJsonLd,
-  collectionPageJsonLd,
-  faqJsonLd,
-} from "@/lib/seo";
+import { productsCategoryHref } from "@/lib/shop/productList";
+import { breadcrumbJsonLd, collectionPageJsonLd, faqJsonLd } from "@/lib/seo";
 
 interface Props {
   params: { landing: string };
 }
 
-// SEO landing pages (/egyedi-polo, ...), edited under Admin → Céloldalak. ISR like the
-// product pages; force-static because the Malfini catalogue is read with no-store
-// fetches (see app/(shop)/products/(list)/page.tsx). Unknown slugs are a real 404:
-// nothing above this page streams a loading state.
+// SEO landing pages (/egyedi-polo, ...), edited under Admin → Céloldalak: a picture and
+// the text, a button to the filtered Termékek page, the category's popular products and
+// an FAQ. ISR like the product pages; force-static because the Malfini catalogue is read
+// with no-store fetches (see app/(shop)/products/(list)/page.tsx). Unknown slugs are a
+// real 404: nothing above this page streams a loading state.
 export const dynamic = "force-static";
 export const revalidate = 300;
 
@@ -42,41 +39,50 @@ export async function generateStaticParams() {
   return pages.map((p) => ({ landing: p.slug }));
 }
 
-async function loadProducts(page: LandingPageRecord) {
+function categoryLabel(page: LandingPageRecord): string {
+  return page.categoryKind === "malfini"
+    ? (MALFINI_CATEGORY_LABELS[page.category] ?? page.category)
+    : page.category;
+}
+
+// The products marked popular in the admin (Termékek → Népszerű termékek) that belong to
+// this page's category, in the admin's order. Gone or inactive products are skipped.
+async function loadPopular(page: LandingPageRecord) {
   const popularKeys = await getPopularProductKeys();
-  const rank = (key: string) => {
-    const i = popularKeys.indexOf(key);
-    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
-  };
 
   if (page.categoryKind === "malfini") {
+    const codes = popularKeys
+      .filter((k) => k.startsWith("malfini:"))
+      .map((k) => k.slice("malfini:".length));
+    if (codes.length === 0) return { malfini: [], local: [] };
     const catalog = await getProducts("hu");
-    const products = catalog
+    const products = codes
+      .map((code) => catalog.find((p) => p.code === code))
       .filter(
-        (p) =>
+        (p): p is NonNullable<typeof p> =>
+          p !== undefined &&
           isStorefrontClothing(p) &&
           malfiniCategoryKey(p) === page.category &&
           matchesGender(p.genderCode, page.gender ?? "Összes"),
-      )
-      // Popular first (in the admin's order), then by name, as on the Termékek page.
-      .sort(
-        (a, b) =>
-          rank(`malfini:${a.code}`) - rank(`malfini:${b.code}`) || compareNamesHu(a.name, b.name),
       );
     // The card shows "X Ft-tól" from the first variant's first size, as on Termékek.
     const reprSkus = products.map((p) => p.variants[0]?.nomenclatures[0]?.productSizeCode ?? "");
     const priceMap = await getMalfiniPriceMap(reprSkus.filter(Boolean));
     return {
-      popularKeys,
       malfini: products.map((p, i) => ({ product: p, minPrice: priceMap[reprSkus[i]] ?? 0 })),
       local: [],
     };
   }
 
-  const local = (await getActiveProducts())
-    .filter((p) => p.category === page.category)
-    .sort((a, b) => rank(`local:${a.id}`) - rank(`local:${b.id}`) || compareNamesHu(a.name, b.name));
-  return { popularKeys, malfini: [], local };
+  const ids = popularKeys
+    .filter((k) => k.startsWith("local:"))
+    .map((k) => k.slice("local:".length));
+  if (ids.length === 0) return { malfini: [], local: [] };
+  const active = await getActiveProducts();
+  const local = ids
+    .map((id) => active.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => p !== undefined && p.category === page.category);
+  return { malfini: [], local };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -94,20 +100,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: path,
       title: page.metaTitle,
       description: page.metaDescription,
+      ...(page.heroImageUrl && { images: [{ url: page.heroImageUrl, alt: page.heading }] }),
     },
   };
 }
+
+const SECONDARY_BUTTON =
+  "inline-flex h-11 items-center rounded-full bg-surface px-5 text-sm font-bold text-charcoal-dark transition-colors hover:bg-[#ececef]";
 
 export default async function LandingPage({ params }: Props) {
   const page = await getActiveLandingPageBySlug(params.landing);
   if (!page) notFound();
 
-  const { popularKeys, malfini, local } = await loadProducts(page);
-  const count = malfini.length + local.length;
+  const { malfini, local } = await loadPopular(page);
+  const popularCount = malfini.length + local.length;
   const path = `/${page.slug}`;
   const intro = parseIntro(page.intro);
-  // The full, filterable list of this category on the Termékek page.
-  const allHref = productsCategoryHref(page.category);
+  const label = categoryLabel(page);
 
   const structuredData = [
     collectionPageJsonLd({
@@ -132,75 +141,76 @@ export default async function LandingPage({ params }: Props) {
   return (
     <>
       <JsonLd data={structuredData} />
-      <PageBand
-        title={page.heading}
-        subtitle={`${count} termék, egyedi nyomtatással`}
-      />
-      <div className={`${BAND_OVERLAP} space-y-10 px-4 pb-16`}>
+      <PageBand title={page.heading} />
+      <div className={`${BAND_OVERLAP} px-4 pb-16`}>
         <div className="mx-auto max-w-layout space-y-10">
-          <section className={`rounded-3xl bg-white p-6 sm:p-8 ${CARD_SHADOW}`}>
-            <div className="max-w-3xl space-y-4 text-[15px] leading-relaxed text-charcoal">
-              {intro.map((block, i) =>
-                block.type === "heading" ? (
-                  <h2 key={i} className="pt-2 text-lg font-extrabold text-charcoal-dark">
-                    {block.text}
-                  </h2>
-                ) : (
-                  <p key={i}>{block.text}</p>
-                ),
-              )}
-            </div>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                href="/designer"
-                className="inline-flex h-11 items-center rounded-full bg-brand-blue px-5 text-sm font-bold text-white transition-[filter] hover:brightness-95"
-              >
-                Tervezés megkezdése
-              </Link>
-              {page.orderFormCta && (
+          <section
+            className={`grid overflow-hidden rounded-3xl bg-white ${CARD_SHADOW} ${
+              page.heroImageUrl ? "md:grid-cols-2" : ""
+            }`}
+          >
+            {page.heroImageUrl && (
+              <div className="relative aspect-[4/3] bg-surface md:aspect-auto md:min-h-[420px]">
+                {/* Admin uploads live on Supabase, which next/image is not set up for. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={page.heroImageUrl}
+                  alt={page.heading}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              </div>
+            )}
+            <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
+              <div className="max-w-3xl space-y-4 text-[15px] leading-relaxed text-charcoal">
+                {intro.map((block, i) =>
+                  block.type === "heading" ? (
+                    <h2 key={i} className="pt-2 text-lg font-extrabold text-charcoal-dark">
+                      {block.text}
+                    </h2>
+                  ) : (
+                    <p key={i}>{block.text}</p>
+                  ),
+                )}
+              </div>
+              <div className="mt-6 flex flex-wrap gap-3">
                 <Link
-                  href="/megrendelo-lap"
-                  className="inline-flex h-11 items-center rounded-full bg-surface px-5 text-sm font-bold text-charcoal-dark transition-colors hover:bg-[#ececef]"
+                  href={productsCategoryHref(page.category)}
+                  className="inline-flex h-11 items-center rounded-full bg-brand-blue px-5 text-sm font-bold text-white transition-[filter] hover:brightness-95"
                 >
-                  Rendelés megrendelő lapon
+                  {label} megtekintése
                 </Link>
-              )}
+                <Link href="/designer" className={SECONDARY_BUTTON}>
+                  Tervezés megkezdése
+                </Link>
+                {page.orderFormCta && (
+                  <Link href="/megrendelo-lap" className={SECONDARY_BUTTON}>
+                    Rendelés megrendelő lapon
+                  </Link>
+                )}
+              </div>
             </div>
           </section>
 
-          <section aria-label="Termékek">
-            {count === 0 ? (
-              <p className="rounded-3xl bg-white px-6 py-16 text-center text-muted">
-                Ebben a kategóriában most nincs elérhető termék.
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+          {popularCount > 0 && (
+            <section>
+              <h2 className="mb-3.5 text-[22px] font-extrabold tracking-tight text-charcoal-dark">
+                Népszerű {label.toLowerCase()}
+              </h2>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 {malfini.map(({ product, minPrice }) => (
                   <MalfiniProductCard
                     key={product.code}
                     product={product}
                     minPrice={minPrice}
-                    popular={popularKeys.includes(`malfini:${product.code}`)}
+                    popular
                   />
                 ))}
                 {local.map((p) => (
-                  <ProductCard
-                    key={p.id}
-                    product={p}
-                    popular={popularKeys.includes(`local:${p.id}`)}
-                  />
+                  <ProductCard key={p.id} product={p} popular />
                 ))}
               </div>
-            )}
-            <div className="mt-6 text-center">
-              <Link
-                href={allHref}
-                className="text-sm font-semibold text-brand-blue hover:underline"
-              >
-                Szűrés és keresés a Termékek oldalon →
-              </Link>
-            </div>
-          </section>
+            </section>
+          )}
 
           {page.faq.length > 0 && (
             <section className={`rounded-3xl bg-white p-6 sm:p-8 ${CARD_SHADOW}`}>

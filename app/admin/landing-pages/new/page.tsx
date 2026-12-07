@@ -37,6 +37,7 @@ export default async function NewLandingPagePage() {
             metaTitle: "",
             metaDescription: "",
             intro: "",
+            heroImageUrl: null,
             faq: [],
             orderFormCta: false,
           }}

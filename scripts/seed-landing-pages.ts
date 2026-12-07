@@ -52,6 +52,16 @@ const SHOP_FAQ = {
     "Igen, Dunaújvárosban, a Dózsa György út 4/c alatt (Tojásház Alagsor) hétfőtől csütörtökig 8:00–12:00 és 13:00–18:00 között várunk.",
 };
 
+// Starting pictures: the home page's category tile photos. The shop replaces them with
+// its own mockups in the admin. Pages without one show no picture until one is uploaded.
+const HERO_IMAGES: Record<string, string> = {
+  "egyedi-polo": "/images/Termekek_polo.jpg",
+  "ceges-polo": "/images/Termekek_polo.jpg",
+  "egyedi-bogre": "/images/Termekek_bogre.jpg",
+  "egyedi-parna": "/images/Termekek_parna.jpg",
+  "egyedi-vaszontaska": "/images/Termekek_vaszontaska.jpg",
+};
+
 const PAGES = [
   {
     slug: "egyedi-polo",
@@ -230,14 +240,26 @@ async function main() {
   const localCategories = rows.map((r) => r.category).filter((c): c is string => Boolean(c));
 
   for (const page of PAGES) {
-    const result = validateLandingPageInput({ ...page, active: false, gender: null }, localCategories);
+    const result = validateLandingPageInput(
+      { ...page, active: false, gender: null, heroImageUrl: HERO_IMAGES[page.slug] ?? null },
+      localCategories,
+    );
     if (!result.ok || !result.value) {
       console.error(`SKIP /${page.slug}: ${result.error}`);
       continue;
     }
     const exists = await prisma.landingPage.findUnique({ where: { slug: page.slug } });
     if (exists) {
-      console.log(`exists /${page.slug} - left as is`);
+      // Only fills a missing picture; everything edited in the admin stays as it is.
+      if (!exists.heroImageUrl && result.value.heroImageUrl) {
+        await prisma.landingPage.update({
+          where: { id: exists.id },
+          data: { heroImageUrl: result.value.heroImageUrl },
+        });
+        console.log(`exists /${page.slug} - picture set`);
+      } else {
+        console.log(`exists /${page.slug} - left as is`);
+      }
       continue;
     }
     await prisma.landingPage.create({

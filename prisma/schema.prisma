@@ -124,7 +124,8 @@ model CategoryIcon {
 }
 
 // SEO landing page for one product category (e.g. /egyedi-polo), admin-editable. Served
-// at /<slug>; lists the category's products under its own heading, text and FAQ.
+// at /<slug>: picture, text, a button to the filtered Termékek page, the category's
+// admin-picked popular products, and an FAQ.
 // categoryKind "malfini": category is a Malfini storefront key (lib/malfini/categoryConfig);
 // "local": category is a Product.category. gender narrows Malfini products ("Férfi" |
 // "Női" | "Gyerek"); null = all. Only active pages are public.
@@ -140,6 +141,8 @@ model LandingPage {
   metaTitle       String
   metaDescription String
   intro           String
+  // Large picture beside the intro (uploaded in the admin, or a /images/... file).
+  heroImageUrl    String?
   // [{ "question": string, "answer": string }]
   faq             Json     @default("[]")
   // Shows the "Rendelés megrendelő lapon" button (company / bulk pages).

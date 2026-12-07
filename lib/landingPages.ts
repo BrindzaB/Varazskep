@@ -26,6 +26,8 @@ export interface LandingPageInput {
   metaTitle: string;
   metaDescription: string;
   intro: string;
+  // Large picture beside the intro: an uploaded https:// URL or a /images/... path. null = none.
+  heroImageUrl: string | null;
   faq: LandingFaqItem[];
   orderFormCta: boolean;
 }
@@ -38,6 +40,7 @@ export const LANDING_LIMITS = {
   metaTitle: 120,
   metaDescription: 300,
   intro: 10000,
+  heroImageUrl: 1000,
   faqItems: 20,
   question: 300,
   answer: 2000,
@@ -111,6 +114,14 @@ export function validateLandingPageInput(
   if (!intro) return fail("A bevezető szöveg megadása kötelező.");
   if (intro.length > LANDING_LIMITS.intro) return fail("A bevezető szöveg túl hosszú.");
 
+  const heroImageUrl = str(r.heroImageUrl) || null;
+  if (heroImageUrl) {
+    if (heroImageUrl.length > LANDING_LIMITS.heroImageUrl) return fail("A kép címe túl hosszú.");
+    // Only an https URL (an upload) or a site path (/images/...): never "//host" or javascript:.
+    if (!/^https:\/\/\S+$/.test(heroImageUrl) && !/^\/(?!\/)\S+$/.test(heroImageUrl))
+      return fail("Hibás kép-cím.");
+  }
+
   const faqRaw = r.faq ?? [];
   if (!Array.isArray(faqRaw)) return fail("Hibás GYIK.");
   if (faqRaw.length > LANDING_LIMITS.faqItems)
@@ -142,6 +153,7 @@ export function validateLandingPageInput(
       metaTitle,
       metaDescription,
       intro,
+      heroImageUrl,
       faq,
       orderFormCta: r.orderFormCta === true,
     },

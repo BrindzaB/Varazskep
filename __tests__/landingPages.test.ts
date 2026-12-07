@@ -35,6 +35,18 @@ describe("validateLandingPageInput", () => {
     }
   });
 
+  it("accepts an https or site-path picture and refuses anything else", () => {
+    const ok = (heroImageUrl: unknown) =>
+      validateLandingPageInput({ ...valid, heroImageUrl }, LOCAL);
+    expect(ok(undefined).value?.heroImageUrl).toBeNull();
+    expect(ok("  ").value?.heroImageUrl).toBeNull();
+    expect(ok("/images/Termekek_polo.jpg").value?.heroImageUrl).toBe("/images/Termekek_polo.jpg");
+    expect(ok("https://x.supabase.co/a.jpg").ok).toBe(true);
+    for (const bad of ["http://x.hu/a.jpg", "//evil.hu/a.jpg", "javascript:alert(1)", "kep.jpg", "/a b.jpg"]) {
+      expect(ok(bad).ok).toBe(false);
+    }
+  });
+
   it("checks the category against its kind", () => {
     expect(validateLandingPageInput({ ...valid, category: "nincs" }, LOCAL).ok).toBe(false);
     expect(

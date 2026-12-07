@@ -66,6 +66,7 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
   try {
     await setPopularProductKeys(keys);
     revalidatePath("/products"); // ISR-cached — show the change immediately
+    revalidatePath("/[landing]", "page"); // landing pages show their category's popular row
     return NextResponse.json({ saved: keys.length });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
