@@ -238,8 +238,10 @@ function Block({ block }: { block: IntroBlock }) {
   );
 }
 
-// The same gap above every block below the heading area.
-const SECTION_GAP = "mt-10 sm:mt-14";
+// Tiles follow each other with the home page grid gap; a block with its own title gets
+// the home page section gap above it.
+const SECTION_GAP = "mt-2.5 sm:mt-4";
+const TITLED_SECTION_GAP = "mt-8 sm:mt-10";
 
 function Section({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`mx-auto max-w-layout px-4 ${className}`}>{children}</section>;
@@ -359,7 +361,7 @@ export default async function LandingPage({ params }: Props) {
       )}
 
       {popularCount > 0 && (
-        <Section className={SECTION_GAP}>
+        <Section className={TITLED_SECTION_GAP}>
           <h2 className="mb-3.5 text-[28px] font-black tracking-[-0.03em] text-charcoal-dark sm:text-[32px]">
             Népszerű {label.toLowerCase()}
           </h2>
