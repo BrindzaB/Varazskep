@@ -7,7 +7,7 @@ import {
   findExistingLocalProductIds,
   setPopularProductKeys,
 } from "@/lib/services/popular";
-import { MAX_POPULAR_PRODUCTS, parsePopularKey } from "@/lib/shop/popular";
+import { parsePopularKey } from "@/lib/shop/popular";
 
 async function requireAdmin(req: NextRequest): Promise<boolean> {
   const token = req.cookies.get(COOKIE_NAME)?.value;
@@ -24,12 +24,6 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
   const keys = body?.keys;
   if (!Array.isArray(keys) || !keys.every((k): k is string => typeof k === "string")) {
     return NextResponse.json({ error: "Hibás kérés." }, { status: 400 });
-  }
-  if (keys.length > MAX_POPULAR_PRODUCTS) {
-    return NextResponse.json(
-      { error: `Legfeljebb ${MAX_POPULAR_PRODUCTS} népszerű termék lehet.` },
-      { status: 400 }
-    );
   }
   if (new Set(keys).size !== keys.length) {
     return NextResponse.json(

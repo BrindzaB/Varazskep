@@ -10,7 +10,7 @@ import { getProducts } from "@/lib/malfini/client";
 import { isStorefrontClothing } from "@/lib/malfini/storefront";
 import { malfiniProductLabel } from "@/lib/malfini/genderLabels";
 import { getPopularProductKeys } from "@/lib/services/popular";
-import { MAX_POPULAR_PRODUCTS, popularKey } from "@/lib/shop/popular";
+import { popularKey } from "@/lib/shop/popular";
 import { getCategoryIcons } from "@/lib/services/categoryIcons";
 
 export const dynamic = "force-dynamic";
@@ -72,12 +72,11 @@ export default async function AdminProductsPage() {
 
         <ProductListEditor
           title="Népszerű termékek"
-          description={`A Termékek oldal tetején, kék keretben kiemelt termékek (legfeljebb ${MAX_POPULAR_PRODUCTS}), ebben a sorrendben. Üres lista esetén a doboz nem jelenik meg.`}
+          description="A Termékek oldal „Népszerű most” sorában (görgethető), a céloldalakon a saját kategóriájuknál és Népszerű címkével jelennek meg, ebben a sorrendben. Üres lista esetén a sor nem jelenik meg."
           endpoint="/api/admin/popular-products"
           payloadKey="keys"
           initialValues={popularKeys}
           options={popularOptions}
-          maxItems={MAX_POPULAR_PRODUCTS}
           allowEmpty
           emptyText="Nincs népszerű termék - a doboz nem jelenik meg."
         />
