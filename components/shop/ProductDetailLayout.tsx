@@ -67,8 +67,6 @@ export default function ProductDetailLayout({
   process,
   facts,
 }: ProductDetailLayoutProps) {
-  // Jellemzők, Dokumentumok and the process card, whichever the product has.
-  const cardCount = [features.length > 0, docs.length > 0, Boolean(process)].filter(Boolean).length;
   return (
     <div className="px-4">
       <nav aria-label="Morzsamenü" className="mx-auto max-w-wide pt-6">
@@ -136,27 +134,31 @@ export default function ProductDetailLayout({
             </div>
           )}
         </div>
-      </section>
 
-      {(features.length > 0 || docs.length > 0 || process) && (
-        // Up to three cards in a row on wide screens (Jellemzők the widest); with three, on
-        // tablets Jellemzők takes a row of its own and the other two share the next.
-        <div className={`mx-auto mt-5 grid max-w-wide grid-cols-1 gap-5 md:grid-cols-2 ${cardCount === 3 ? "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"}`}>
-          {features.length > 0 && (
-            <section className={`rounded-3xl bg-white p-6 sm:p-7 xl:col-span-1 ${cardCount === 3 ? "md:col-span-2" : ""} 2xl:rounded-[32px] ${CARD_SHADOW}`}>
-              <h2 className="mb-3.5 text-xl font-extrabold tracking-tight text-charcoal-dark">
-                Jellemzők
-              </h2>
-              <ul className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm text-charcoal-light sm:grid-cols-2">
-                {features.map((feature, i) => (
-                  <li key={i} className="flex items-baseline gap-2.5">
-                    <span className="h-1.5 w-1.5 flex-none -translate-y-0.5 rounded-full bg-brand-blue" />
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+        {/* The info cards line up with the columns above: Jellemzők under the photo (it
+            takes the photo column's width and never widens it), Dokumentumok and the
+            process card under the panel, 1/3 to 2/3. */}
+        {features.length > 0 && (
+          <section className={`rounded-3xl bg-white p-6 sm:p-7 lg:w-0 lg:min-w-full 2xl:rounded-[32px] ${CARD_SHADOW}`}>
+            <h2 className="mb-3.5 text-xl font-extrabold tracking-tight text-charcoal-dark">
+              Jellemzők
+            </h2>
+            <ul className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm text-charcoal-light sm:grid-cols-2">
+              {features.map((feature, i) => (
+                <li key={i} className="flex items-baseline gap-2.5">
+                  <span className="h-1.5 w-1.5 flex-none -translate-y-0.5 rounded-full bg-brand-blue" />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {(docs.length > 0 || process) && (
+          <div
+            className={`grid grid-cols-1 gap-5 lg:col-start-2 ${
+              docs.length > 0 && process ? "md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : ""
+            }`}
+          >
           {docs.length > 0 && (
             // Brand blue, with a corner triangle as on the home tiles.
             <section className={`relative overflow-hidden rounded-3xl bg-brand-blue p-6 text-white sm:p-7 2xl:rounded-[32px] ${CARD_SHADOW}`}>
@@ -205,8 +207,9 @@ export default function ProductDetailLayout({
               </ol>
             </section>
           )}
-        </div>
-      )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
