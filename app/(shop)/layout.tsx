@@ -1,5 +1,6 @@
 import Footer from "@/components/ui/Footer";
 import Header from "@/components/ui/Header";
+import HideOnDesigner from "@/components/ui/HideOnDesigner";
 
 export default function ShopLayout({
   children,
@@ -12,7 +13,9 @@ export default function ShopLayout({
     <div className="flex min-h-screen flex-col bg-surface">
       <Header />
       <main className="flex-1">{children}</main>
-      <Footer />
+      <HideOnDesigner>
+        <Footer />
+      </HideOnDesigner>
     </div>
   );
 }

@@ -223,8 +223,18 @@ export default function ProductsPageClient({
   return (
     <>
       {/* Blue hero band: title, the order-form link and the round category buttons. */}
-      <div className="bg-brand-blue px-4 pb-16 pt-8 text-white">
-        <div className="mx-auto max-w-layout">
+      <div className="relative overflow-hidden bg-brand-blue px-4 pb-16 pt-8 text-white">
+        {/* Diagonal wedges from the logo's shapes in the band's lower right corner (wide
+            screens), under the order-form link and right of the category buttons. */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 right-0 hidden w-[420px] bg-white/[0.12] [clip-path:polygon(100%_28%,100%_100%,10%_100%)] xl:block 2xl:w-[560px]"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 right-0 hidden w-[240px] bg-brand-violet [clip-path:polygon(100%_48%,100%_100%,30%_100%)] xl:block 2xl:w-[320px]"
+        />
+        <div className="relative mx-auto max-w-wide">
           <div className="grid grid-cols-1 items-center gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             <h1 className="text-[2rem] font-extrabold text-white leading-tight tracking-tight sm:text-5xl">
               Válassz terméket
@@ -233,7 +243,7 @@ export default function ProductsPageClient({
                 to the designer on purpose. On phones it goes under the subtitle. */}
             <Link
               href="/megrendelo-lap"
-              className="row-start-3 justify-self-start whitespace-nowrap rounded-full bg-white px-[18px] py-2.5 text-sm font-semibold text-charcoal-dark transition-colors hover:bg-white/90 sm:row-start-auto"
+              className="row-start-3 justify-self-start whitespace-nowrap rounded-full bg-white px-[18px] py-2.5 text-sm font-bold text-brand-violet transition-colors hover:bg-white/90 sm:row-start-auto"
             >
               Rendelés megrendelő lapon
             </Link>
@@ -245,7 +255,7 @@ export default function ProductsPageClient({
           {tabs.length > 2 && (
             // Phones: one sideways-scrolling row. Tablets: rows of four. Desktop: one
             // row, every button the same width.
-            <div className="-mr-4 mt-7 flex snap-x snap-mandatory gap-1 overflow-x-auto pr-4 [scrollbar-width:none] sm:mr-0 sm:grid sm:grid-cols-4 sm:gap-x-2 sm:gap-y-[18px] sm:overflow-visible sm:pr-0 lg:flex lg:gap-2">
+            <div className="-mr-4 mt-7 flex snap-x snap-mandatory gap-1 overflow-x-auto pr-4 [scrollbar-width:none] sm:mr-0 sm:grid sm:grid-cols-4 sm:gap-x-2 sm:gap-y-[18px] sm:overflow-visible sm:pr-0 lg:flex lg:gap-2 xl:gap-5">
               {tabs.map((tab) => {
                 const active = categoryKey === tab.key;
                 return (
@@ -254,7 +264,7 @@ export default function ProductsPageClient({
                     type="button"
                     onClick={() => selectCategory(tab)}
                     aria-pressed={active}
-                    className="group flex w-[86px] flex-none snap-start flex-col items-center gap-2 text-center text-[13px] font-semibold leading-tight sm:w-auto sm:text-sm lg:min-w-0 lg:flex-1"
+                    className="group flex w-[86px] flex-none snap-start flex-col items-center gap-2 text-center text-[13px] font-semibold leading-tight sm:w-auto sm:text-sm lg:min-w-0 lg:flex-1 xl:w-[116px] xl:flex-none"
                   >
                     <span
                       className={`grid h-14 w-14 place-items-center rounded-full transition-colors sm:h-16 sm:w-16 ${
@@ -275,7 +285,7 @@ export default function ProductsPageClient({
       </div>
 
       <div className="px-4">
-        <div className="mx-auto max-w-layout">
+        <div className="mx-auto max-w-wide">
           {/* Filter bar floating over the band's edge. One row on desktop; from tablet
               down the gender buttons get their own row; on phones everything stacks,
               each control full width. */}
@@ -310,7 +320,7 @@ export default function ProductsPageClient({
                       aria-pressed={active}
                       className={`h-[42px] flex-1 rounded-full px-2 text-sm font-semibold transition-colors sm:px-[18px] ${
                         active
-                          ? "bg-brand-blue text-white"
+                          ? "bg-charcoal-dark text-white"
                           : "text-muted hover:text-charcoal-dark"
                       }`}
                     >
@@ -374,7 +384,8 @@ export default function ProductsPageClient({
           {showPopular && <PopularRow items={popularItems} />}
 
           <section className="mt-10 pb-14">
-            <h2 className="mb-3.5 text-[22px] font-extrabold tracking-tight text-charcoal-dark">
+            <h2 className="mb-3.5 flex items-center gap-2.5 text-[22px] font-extrabold tracking-tight text-charcoal-dark 2xl:text-[26px]">
+              <span aria-hidden="true" className="h-2.5 w-2.5 flex-none rounded-full bg-brand-blue" />
               {selectedTab.kind === "all" ? "Összes termék" : selectedTab.label}
             </h2>
             {filtered.length === 0 ? (
@@ -385,7 +396,7 @@ export default function ProductsPageClient({
               </p>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 2xl:grid-cols-6 2xl:gap-5">
                   {pageItems.map((item) => (
                     <ProductListCard key={itemKey(item)} item={item} />
                   ))}
@@ -451,7 +462,8 @@ function PopularRow({ items }: { items: ListItem[] }) {
   return (
     <section className="mt-10">
       <div className="mb-3.5 flex items-center justify-between gap-4">
-        <h2 className="text-[22px] font-extrabold tracking-tight text-charcoal-dark">
+        <h2 className="flex items-center gap-2.5 text-[22px] font-extrabold tracking-tight text-charcoal-dark 2xl:text-[26px]">
+          <span aria-hidden="true" className="h-2.5 w-2.5 flex-none rounded-full bg-brand-violet" />
           Népszerű most
         </h2>
         {(canPrev || canNext) && (
@@ -489,7 +501,7 @@ function PopularRow({ items }: { items: ListItem[] }) {
         // A sideways scroller clips everything outside its box, card shadows too. The
         // padding gives the shadows room inside it; the negative margin cancels the
         // padding so the cards still line up with the grid below.
-        className="-mx-3 -mb-10 -mt-3 grid snap-x snap-mandatory scroll-px-3 grid-flow-col auto-cols-[calc((100%-0.75rem)/2)] gap-3 overflow-x-auto px-3 pb-10 pt-3 [scrollbar-width:none] sm:auto-cols-[calc((100%-2rem)/3)] sm:gap-4 lg:auto-cols-[calc((100%-4rem)/5)]"
+        className="-mx-3 -mb-10 -mt-3 grid snap-x snap-mandatory scroll-px-3 grid-flow-col auto-cols-[calc((100%-0.75rem)/2)] gap-3 overflow-x-auto px-3 pb-10 pt-3 [scrollbar-width:none] sm:auto-cols-[calc((100%-2rem)/3)] sm:gap-4 lg:auto-cols-[calc((100%-4rem)/5)] 2xl:auto-cols-[calc((100%-6.25rem)/6)] 2xl:gap-5"
       >
         {items.map((item) => (
           <div key={itemKey(item)} className="grid snap-start">

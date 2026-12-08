@@ -4,9 +4,9 @@ import { formatHuf } from "@/lib/utils/format";
 import { CARD_SHADOW, PRODUCT_CARD_BADGE_CLASS } from "@/components/shop/productCardStyles";
 
 // The product detail page in the Stúdió language, shared by Malfini garments and local
-// products: the products page's blue band carries the breadcrumb, chips, name and price;
-// the photo card sits beside them and reaches down onto the grey ground, where the
-// options, the info cards and the similar products follow.
+// products: on the grey ground, the photo (with its thumbnails) beside a white panel
+// that carries the chips, name, price, options and the short facts; the info cards and
+// the similar products follow.
 
 export interface DetailCrumb {
   label: string;
@@ -32,7 +32,27 @@ interface ProductDetailLayoutProps {
   children: ReactNode;
   features: string[];
   docs: DetailDoc[];
+  // The dark "Így készül" card beside Jellemzők and Dokumentumok: a title and the steps.
+  process?: { title: string; steps: string[] };
+  // Small grey boxes at the bottom of the options panel, e.g. "1 db-tól" / "nincs minimum".
+  facts?: DetailFact[];
 }
+
+export interface DetailFact {
+  title: string;
+  text: string;
+}
+
+// The facts every product page shows, Malfini and local alike.
+// TODO(production time): add { title: "N munkanap", text: "gyártási idő" } once the
+// shop's production time is known.
+export const DETAIL_FACTS: DetailFact[] = [
+  { title: "1 db-tól", text: "nincs minimum" },
+  { title: "Szállítás", text: "házhoz, csomagautomatába" },
+];
+
+// Number dots of the process steps, as on the home page's "Hogyan működik?" tile.
+const STEP_DOT = ["bg-brand-blue text-white", "bg-brand-violet text-white", "bg-white text-charcoal-dark"];
 
 export default function ProductDetailLayout({
   crumbs,
@@ -44,124 +64,168 @@ export default function ProductDetailLayout({
   children,
   features,
   docs,
+  process,
+  facts,
 }: ProductDetailLayoutProps) {
+  // Jellemzők, Dokumentumok and the process card, whichever the product has.
+  const cardCount = [features.length > 0, docs.length > 0, Boolean(process)].filter(Boolean).length;
   return (
-    <>
-      <div className="bg-brand-blue px-4 pb-4 pt-6">
-        <nav aria-label="Morzsamenü" className="mx-auto max-w-layout">
-          <ol className="flex flex-wrap items-center gap-1.5 text-[13px] text-white/80">
-            {crumbs.map((crumb, i) => {
-              const last = i === crumbs.length - 1;
-              return (
-                <li key={i} className="flex items-center gap-1.5">
-                  {crumb.href && !last ? (
-                    <Link href={crumb.href} className="text-white/80 transition-colors hover:text-white">
-                      {crumb.label}
-                    </Link>
-                  ) : (
-                    <span className={last ? "font-semibold text-white" : undefined}>
-                      {crumb.label}
-                    </span>
-                  )}
-                  {!last && <span aria-hidden="true">›</span>}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-      </div>
-
-      <div className="px-4">
-        {/* Phones: title (in the band), photo (over the band's edge), options. Desktop:
-            the photo takes the left column of both rows, the band ends under the title. */}
-        <div className="mx-auto grid max-w-layout grid-cols-1 lg:grid-cols-2 lg:gap-x-10">
-          {/* The band's lower part is this cell's own background, stretched to the
-              screen edges, so it always ends exactly under the price. */}
-          <div className="relative isolate pb-14 before:absolute before:inset-y-0 before:-left-[100vw] before:-right-[100vw] before:-z-10 before:bg-brand-blue lg:col-start-2 lg:row-start-1 lg:pb-10">
-            {chips.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {chips.map((chip) => (
-                  <span
-                    key={chip}
-                    className="rounded-full bg-white/15 px-2.5 py-0.5 text-[13px] font-semibold text-white"
-                  >
-                    {chip}
+    <div className="px-4">
+      <nav aria-label="Morzsamenü" className="mx-auto max-w-wide pt-6">
+        <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
+          {crumbs.map((crumb, i) => {
+            const last = i === crumbs.length - 1;
+            return (
+              <li key={i} className="flex items-center gap-1.5">
+                {crumb.href && !last ? (
+                  <Link href={crumb.href} className="text-muted transition-colors hover:text-charcoal-dark">
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <span className={last ? "font-bold text-charcoal-dark" : undefined}>
+                    {crumb.label}
                   </span>
-                ))}
-              </div>
-            )}
-            <h1 className="mt-2.5 text-[2rem] font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
+                )}
+                {!last && <span aria-hidden="true">›</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      {/* Photo (with its thumbnails) on the left, the white options panel on the right;
+          stacked on phones. */}
+      <section className="mx-auto mt-5 grid max-w-wide grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_540px] 2xl:grid-cols-[minmax(0,1fr)_600px]">
+        <div>{photo}</div>
+
+        <div className={`flex flex-col gap-[22px] rounded-3xl bg-white p-6 sm:p-8 2xl:rounded-[36px] 2xl:p-9 ${CARD_SHADOW}`}>
+          {chips.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {chips.map((chip, i) => (
+                <span
+                  key={chip}
+                  className={`rounded-full px-3 py-1 text-[13px] font-bold ${CHIP_TONES[i % CHIP_TONES.length]}`}
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
+          )}
+          <div>
+            <h1 className="text-[2.25rem] font-black leading-none tracking-[-0.04em] text-charcoal-dark sm:text-5xl 2xl:text-[56px]">
               {title}
             </h1>
-            <p className="mt-2 whitespace-nowrap text-2xl font-extrabold text-white sm:text-[28px]">
+            <p className="mt-2.5 text-2xl font-extrabold text-charcoal-dark sm:text-[30px]">
               {price !== null && price > 0 ? formatHuf(price) : "-"}
               {priceNote && (
-                <span className="ml-2 text-sm font-medium text-white/85">{priceNote}</span>
+                <span className="ml-2 text-base font-semibold text-muted">{priceNote}</span>
               )}
             </p>
           </div>
-
-          {/* Square at every width: it keeps its own height instead of stretching to
-              the options column. */}
-          <div className="relative z-10 -mt-10 self-start lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0">
-            {photo}
-          </div>
-
-          <div className="pt-7 lg:col-start-2 lg:row-start-2">{children}</div>
-        </div>
-
-        {(features.length > 0 || docs.length > 0) && (
-          // Always two columns on desktop: a lone card (no documents) keeps the left
-          // half, under the photo, instead of stretching across the page.
-          <div className="mx-auto mt-8 grid max-w-layout grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-10">
-            {features.length > 0 && (
-              <section className={`rounded-3xl bg-white p-6 ${CARD_SHADOW}`}>
-                <h2 className="mb-3.5 text-xl font-extrabold tracking-tight text-charcoal-dark">
-                  Jellemzők
-                </h2>
-                <ul className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm text-charcoal-light sm:grid-cols-2">
-                  {features.map((feature, i) => (
-                    <li key={i} className="flex items-baseline gap-2.5">
-                      <span className="h-1.5 w-1.5 flex-none -translate-y-0.5 rounded-full bg-brand-blue" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {docs.length > 0 && (
-              <section className={`rounded-3xl bg-white p-6 ${CARD_SHADOW}`}>
-                <h2 className="mb-3.5 text-xl font-extrabold tracking-tight text-charcoal-dark">
-                  Dokumentumok
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {docs.map((doc) => (
-                    <a
-                      key={doc.href}
-                      href={doc.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-[38px] items-center gap-2 rounded-full bg-surface px-3.5 text-sm font-semibold text-charcoal-dark transition-colors hover:bg-border-light"
-                    >
-                      <DocIcon />
-                      {doc.label}
-                    </a>
-                  ))}
+          <div>{children}</div>
+          {facts && facts.length > 0 && (
+            <div className="grid auto-cols-fr grid-flow-col gap-2.5">
+              {facts.map((fact) => (
+                <div key={fact.title} className="rounded-[18px] bg-surface p-3.5">
+                  <b className="block text-[15px] text-charcoal-dark">{fact.title}</b>
+                  <span className="text-[13px] text-muted">{fact.text}</span>
                 </div>
-              </section>
-            )}
-          </div>
-        )}
-      </div>
-    </>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {(features.length > 0 || docs.length > 0 || process) && (
+        // Up to three cards in a row on wide screens (Jellemzők the widest); with three, on
+        // tablets Jellemzők takes a row of its own and the other two share the next.
+        <div className={`mx-auto mt-5 grid max-w-wide grid-cols-1 gap-4 md:grid-cols-2 2xl:gap-5 ${cardCount === 3 ? "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"}`}>
+          {features.length > 0 && (
+            <section className={`rounded-3xl bg-white p-6 sm:p-8 xl:col-span-1 ${cardCount === 3 ? "md:col-span-2" : ""} 2xl:rounded-[32px] ${CARD_SHADOW}`}>
+              <h2 className="mb-3.5 text-xl font-extrabold tracking-tight text-charcoal-dark">
+                Jellemzők
+              </h2>
+              <ul className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm text-charcoal-light sm:grid-cols-2">
+                {features.map((feature, i) => (
+                  <li key={i} className="flex items-baseline gap-2.5">
+                    <span className="h-1.5 w-1.5 flex-none -translate-y-0.5 rounded-full bg-brand-blue" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {docs.length > 0 && (
+            // Brand blue, with a corner triangle as on the home tiles.
+            <section className={`relative overflow-hidden rounded-3xl bg-brand-blue p-6 text-white sm:p-8 2xl:rounded-[32px] ${CARD_SHADOW}`}>
+              <span
+                aria-hidden="true"
+                className="absolute -right-10 -top-10 h-[150px] w-[150px] bg-white/[0.14] [clip-path:polygon(0_0,100%_0,100%_100%)]"
+              />
+              <h2 className="relative mb-3.5 text-xl font-extrabold tracking-tight text-white">
+                Dokumentumok
+              </h2>
+              <div className="relative flex flex-wrap gap-2">
+                {docs.map((doc) => (
+                  <a
+                    key={doc.href}
+                    href={doc.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-[38px] items-center gap-2 rounded-full bg-white px-3.5 text-sm font-semibold text-charcoal-dark transition-colors hover:bg-white/90"
+                  >
+                    <DocIcon />
+                    {doc.label}
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+          {process && (
+            <section className={`rounded-3xl bg-charcoal-dark p-6 text-white sm:p-8 2xl:rounded-[32px] ${CARD_SHADOW}`}>
+              <h2 className="mb-3.5 text-xl font-extrabold tracking-tight text-white">
+                {process.title}
+              </h2>
+              <ol className="flex flex-col gap-2">
+                {process.steps.map((step, i) => (
+                  <li
+                    key={i}
+                    className="flex items-center gap-3 rounded-[18px] bg-white/[0.07] px-3 py-2.5 lg:gap-3.5 lg:px-4"
+                  >
+                    <span
+                      className={`grid h-[30px] w-[30px] flex-none place-items-center rounded-full text-[13px] font-bold ${STEP_DOT[i % STEP_DOT.length]}`}
+                    >
+                      {i + 1}
+                    </span>
+                    <span className="text-[15px] font-bold">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
+
+// Chips over the name: brand-blue, magenta and grey tints, in turn.
+const CHIP_TONES = [
+  "bg-[#e3f4fc] text-[#0b6e9d]",
+  "bg-[#fde6f1] text-[#b0105f]",
+  "bg-[#f1f3f5] text-charcoal-light",
+];
 
 // ── Photo ────────────────────────────────────────────────────────────────────────
 
 export interface PhotoView {
   key: string;
   label: string;
+  // With a thumbnail for every view, the views also show as a strip of small photos
+  // beside the big one (under it on phones).
+  thumbUrl?: string;
+  // Only in the thumbnail strip, not in the Elöl / Hátul switch on the photo.
+  thumbOnly?: boolean;
 }
 
 interface ProductDetailPhotoProps {
@@ -184,9 +248,13 @@ export function ProductDetailPhoto({
   activeView,
   onViewChange,
 }: ProductDetailPhotoProps) {
-  const showViews = Boolean(views && views.length > 1 && onViewChange);
-  return (
-    <div className={`relative aspect-square w-full overflow-hidden rounded-3xl bg-white ${CARD_SHADOW}`}>
+  const multiView = Boolean(views && views.length > 1 && onViewChange);
+  const thumbs = multiView && views!.every((v) => v.thumbUrl);
+  const switchViews = (views ?? []).filter((v) => !v.thumbOnly);
+  const showViews = Boolean(onViewChange) && switchViews.length > 1;
+  const main = (
+    // Square on phones, a little wider than tall beside the options panel.
+    <div className={`relative aspect-square w-full overflow-hidden rounded-3xl bg-white lg:aspect-[8/7] 2xl:rounded-[36px] ${CARD_SHADOW}`}>
       {popular && <span className={PRODUCT_CARD_BADGE_CLASS}>Népszerű</span>}
       {imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -197,7 +265,7 @@ export function ProductDetailPhoto({
             fit === "cover"
               ? "h-full w-full object-cover"
               : // The view switch sits on the photo's lower edge: keep the garment clear of it.
-                `h-full w-full object-contain p-6 ${showViews ? "pb-16" : ""}`
+                `absolute inset-0 h-full w-full object-contain p-8 ${showViews ? "pb-20" : ""}`
           }
         />
       ) : (
@@ -222,8 +290,8 @@ export function ProductDetailPhoto({
         </div>
       )}
       {showViews && views && onViewChange && (
-        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-1 rounded-full bg-surface p-1">
-          {views.map((view) => {
+        <div className="absolute bottom-6 left-1/2 flex w-[180px] -translate-x-1/2 rounded-full bg-white p-[5px] shadow-[0_6px_18px_rgb(16_24_40/0.1)]">
+          {switchViews.map((view) => {
             const on = view.key === activeView;
             return (
               <button
@@ -231,10 +299,10 @@ export function ProductDetailPhoto({
                 type="button"
                 onClick={() => onViewChange(view.key)}
                 aria-pressed={on}
-                className={`h-[34px] rounded-full px-4 text-[13px] font-semibold transition-colors ${
+                className={`h-[38px] flex-1 rounded-full text-sm transition-colors ${
                   on
-                    ? "bg-white text-charcoal-dark shadow-[0_1px_2px_rgb(16_24_40/0.12)]"
-                    : "text-muted hover:text-charcoal-dark"
+                    ? "bg-charcoal-dark font-bold text-white"
+                    : "font-semibold text-charcoal-dark hover:bg-surface"
                 }`}
               >
                 {view.label}
@@ -243,6 +311,36 @@ export function ProductDetailPhoto({
           })}
         </div>
       )}
+    </div>
+  );
+  if (!thumbs || !views || !onViewChange) return main;
+  return (
+    // Phones: the strip under the photo; desktop: a column on its left.
+    <div className="flex flex-col gap-3 lg:flex-row-reverse lg:items-start lg:gap-4">
+      <div className="min-w-0 flex-1">{main}</div>
+      <div className="flex gap-2.5 lg:w-[88px] lg:flex-none lg:flex-col lg:gap-3 2xl:w-[104px]">
+        {views.map((v) => {
+          const on = v.key === activeView;
+          return (
+            <button
+              key={v.key}
+              type="button"
+              onClick={() => onViewChange(v.key)}
+              aria-pressed={on}
+              aria-label={v.label}
+              title={v.label}
+              className={`aspect-square w-[72px] overflow-hidden rounded-[18px] bg-white p-2 transition-shadow lg:w-full ${
+                on
+                  ? "ring-2 ring-charcoal-dark"
+                  : `${CARD_SHADOW} hover:ring-2 hover:ring-border-medium`
+              }`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={v.thumbUrl} alt="" className="h-full w-full object-contain" />
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -269,10 +367,10 @@ export function swatchClass(selected: boolean): string {
 }
 
 export function sizeClass(selected: boolean): string {
-  return `h-[42px] min-w-[54px] rounded-full border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:border-border-light disabled:bg-white disabled:text-[#b3b8bd] disabled:line-through ${
+  return `h-[44px] min-w-[54px] rounded-full border px-3.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:border-border-light disabled:bg-white disabled:text-[#b3b8bd] disabled:line-through ${
     selected
       ? "border-brand-blue bg-brand-blue text-white"
-      : "border-border-light bg-white text-charcoal-dark hover:border-brand-blue"
+      : "border-surface bg-surface text-charcoal-dark hover:border-brand-blue"
   }`;
 }
 
@@ -293,7 +391,7 @@ export function StockLine({ inStock, sizeLabel }: { inStock: boolean; sizeLabel:
 // flex-1 only side by side: in the stacked phone column it would set the height basis to
 // 0 and squash the 52px buttons to their text height.
 const ACTION_CLASS =
-  "inline-flex h-[52px] flex-none items-center sm:flex-1 justify-center gap-2 whitespace-nowrap rounded-full px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95";
+  "inline-flex h-[56px] flex-none items-center sm:flex-1 justify-center gap-2 whitespace-nowrap rounded-full px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95";
 
 // Kosárba (blue) and the designer (magenta, the shop's second brand colour), side by
 // side; stacked on phones.
@@ -329,15 +427,16 @@ export function DetailActions({
 
 // ── Similar products ─────────────────────────────────────────────────────────────
 
-// "Ehhez hasonlók": up to four product cards under the details. The page picks them.
+// "Ehhez hasonlók": up to six product cards under the details (SIMILAR_LIMIT); 2 / 3 / 6
+// across, so the rows come out full. The page picks them.
 export function SimilarProducts({ children }: { children: ReactNode }) {
   return (
     <div className="px-4">
-      <section className="mx-auto mt-12 max-w-layout">
-        <h2 className="mb-3.5 text-[22px] font-extrabold tracking-tight text-charcoal-dark">
+      <section className="mx-auto mt-12 max-w-wide 2xl:mt-14">
+        <h2 className="mb-4 text-[22px] font-black tracking-[-0.02em] text-charcoal-dark sm:text-[26px] 2xl:text-[30px]">
           Ehhez hasonlók
         </h2>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{children}</div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6 2xl:gap-5">{children}</div>
       </section>
     </div>
   );
