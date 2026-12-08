@@ -17,10 +17,10 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 | Database | PostgreSQL via Supabase | Prisma ORM; migrations only |
 | Designer | Fabric.js v7 | Client-side canvas; serializes types as `"Image"` / `"IText"` (capital I) |
 | Storage | Supabase Storage | `clipart` bucket (permanent) · `designs` bucket (45-day expiry) · `order-files` bucket (private) |
-| Cache | Upstash Redis | Shared L2 for Malfini catalog (25h TTL); L1 = module-level per instance (1h) |
+| Malfini data | Postgres copy | `MalfiniProduct` / `MalfiniSku`, refreshed by a daily sync (no Redis) |
 | Payments | Stripe | Checkout + Webhooks |
 | Email | Resend + React Email | Hungarian templates |
-| Hosting | Vercel | main branch; daily warmup cron at 05:00 UTC |
+| Hosting | Vercel | main branch; region fra1; daily Malfini sync cron at 03:00 UTC |
 | Styling | Tailwind CSS | No inline styles except dynamic runtime values (hex color, fontFamily) |
 | Brand colors | `tailwind.config.ts` | `brand-blue: #0fa0e4` · `brand-violet: #e5197f` · `charcoal: #4d4a48` (text) |
 
@@ -42,7 +42,7 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 
 ## Product Sources
 
-- **Clothing and bags** (t-shirts, sweatshirts, polo shirts; gym bag 912, tote bag 921) — Malfini REST API, cached in Redis (L2) + module memory (L1)
+- **Clothing and bags** (t-shirts, sweatshirts, polo shirts; gym bag 912, tote bag 921) — Malfini REST API, copied into Postgres by the daily sync (lib/malfini/sync.ts)
 - **Other** (mugs, etc.) — local Prisma `Product` + `Variant` tables
 
 ---
@@ -51,14 +51,15 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 
 | File | Purpose |
 |---|---|
-| `lib/malfini/client.ts` | `getProducts()`, `getProduct()`, `getMalfiniCostMap()`, `warmupMalfiniCache()` |
+| `lib/malfini/client.ts` | Malfini HTTP calls only (sync + live stock + recommended prices) |
+| `lib/malfini/catalog.ts` | DB reads: `getProduct()`, `getStorefrontCards()`, `getMalfiniCostMap()`, `getAvailabilities()` |
+| `lib/malfini/sync.ts` | `syncMalfiniCatalog()` — Malfini → `MalfiniProduct` / `MalfiniSku` |
 | `lib/pricing/resolve.ts` | **Every product price resolves here** — see ARCHITECTURE.md § Pricing |
 | `lib/pricing/settings.ts` | Admin-editable árrés / VAT / price endings / print fees (`PricingSetting` table) |
 | `lib/pricing/printFee.ts` | Per-object print fee, 10×10 / A4 / A3 tiers + A3 cap — shared by the designer and the checkout |
 | `lib/pricing/overrides.ts` | Manual per-SKU Malfini prices (`PriceOverride`) — wins over the árrés rule |
 | `lib/malfini/categoryConfig.ts` | What Malfini sells: storefront category + designer print area per product (`getProductDesignConfig`) |
 | `lib/malfini/types.ts` | TypeScript interfaces for Malfini API responses |
-| `lib/redis.ts` | Upstash Redis singleton + key/TTL constants |
 | `lib/services/design.ts` | Design serialization + SVG export |
 | `lib/services/order.ts` | Order business logic |
 | `lib/cart/cartStore.ts` | Zustand cart (`source: "local" \| "malfini"`) |
@@ -73,7 +74,7 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 | `components/designer/DesignerCanvas.tsx` | Fabric.js canvas ref: `addClipart`, `addImage`, `addText`, `getCanvasJson` |
 | `app/(shop)/designer/page.tsx` | Routes `?code` → Malfini, `?slug` → local, no params → product picker |
 | `app/api/designs/upload/route.ts` | Customer image upload → `designs` bucket `uploads/` subfolder |
-| `app/api/warmup/route.ts` | Malfini catalog warmup (called by cron + manually after first deploy) |
+| `app/api/cron/malfini-sync/route.ts` | Daily Malfini sync (Vercel cron); the admin button calls `/api/admin/malfini-sync` |
 | `prisma/schema.prisma` | Database schema |
 | `public/Fekvo-logo.svg` | Brand logo — used in Header and Footer |
 | `public/images/hero-bg.jpg` | Homepage hero background photo (add file here) |
@@ -119,7 +120,6 @@ SUPABASE_SERVICE_ROLE_KEY  NEXT_PUBLIC_SUPABASE_URL
 SUPABASE_STORAGE_BUCKET_CLIPART  SUPABASE_STORAGE_BUCKET_DESIGNS
 RESEND_API_KEY  JWT_SECRET  NEXT_PUBLIC_APP_URL  CRON_SECRET
 MALFINI_API_URL  MALFINI_USERNAME  MALFINI_PASSWORD
-UPSTASH_REDIS_REST_URL  UPSTASH_REDIS_REST_TOKEN
 KVIKK_API_KEY  NEXT_PUBLIC_KVIKK_MAP_API_KEY  KVIKK_WEBHOOK_SECRET  KVIKK_LIVE
 ```
 

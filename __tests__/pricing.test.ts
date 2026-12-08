@@ -22,7 +22,7 @@ import {
   validatePricingSettings,
   PRICING_DEFAULTS,
 } from "@/lib/pricing/settings";
-import { buildCostMap } from "@/lib/malfini/client";
+import { costToHuf, lowestTierPrices } from "@/lib/malfini/client";
 import type { MalfiniProductPrice } from "@/lib/malfini/types";
 
 // The default formula the shop ships with: 30% markup on net cost, 27% VAT, …90 prices.
@@ -209,9 +209,7 @@ describe("parseEndings / formatEndings", () => {
   });
 });
 
-describe("buildCostMap", () => {
-  const identity = (eur: number) => eur;
-
+describe("lowestTierPrices", () => {
   // Real shape from GET /api/v4/product/prices.
   const rows: MalfiniProductPrice[] = [
     { productSizeCode: "1340012", limit: 1, price: 1214, currency: "HUF" },
@@ -219,38 +217,35 @@ describe("buildCostMap", () => {
     { productSizeCode: "1340012", limit: 100, price: 1164, currency: "HUF" },
     { productSizeCode: "1340012", limit: 1000, price: 1151, currency: "HUF" },
   ];
+  const asObject = (m: Map<string, { price: number; currency: string }>) =>
+    Object.fromEntries(m);
 
   it("keeps the lowest quantity tier, so the árrés is a conservative floor", () => {
-    expect(buildCostMap(rows, identity)).toEqual({ "1340012": 1214 });
-  });
-
-  it("is order-independent", () => {
-    expect(buildCostMap([...rows].reverse(), identity)).toEqual({
-      "1340012": 1214,
+    expect(asObject(lowestTierPrices(rows))).toEqual({
+      "1340012": { price: 1214, currency: "HUF" },
     });
   });
 
-  it("converts non-HUF prices and leaves HUF alone", () => {
-    const map = buildCostMap(
-      [
-        { productSizeCode: "A", limit: 1, price: 10, currency: "EUR" },
-        { productSizeCode: "B", limit: 1, price: 1214, currency: "HUF" },
-      ],
-      (eur) => eur * 400
-    );
-    expect(map).toEqual({ A: 4000, B: 1214 });
+  it("is order-independent", () => {
+    expect(asObject(lowestTierPrices([...rows].reverse()))).toEqual({
+      "1340012": { price: 1214, currency: "HUF" },
+    });
   });
 
   it("skips malformed rows instead of poisoning the map", () => {
-    const map = buildCostMap(
-      [
-        { productSizeCode: "", limit: 1, price: 100, currency: "HUF" },
-        { productSizeCode: "C", limit: 1, price: NaN, currency: "HUF" },
-        { productSizeCode: "D", limit: 1, price: 500, currency: "HUF" },
-      ],
-      identity
-    );
-    expect(map).toEqual({ D: 500 });
+    const map = lowestTierPrices([
+      { productSizeCode: "", limit: 1, price: 100, currency: "HUF" },
+      { productSizeCode: "C", limit: 1, price: NaN, currency: "HUF" },
+      { productSizeCode: "D", limit: 1, price: 500, currency: "HUF" },
+    ]);
+    expect(asObject(map)).toEqual({ D: { price: 500, currency: "HUF" } });
+  });
+});
+
+describe("costToHuf", () => {
+  it("converts non-HUF prices and leaves HUF alone", () => {
+    expect(costToHuf(10, "EUR", (eur) => eur * 400)).toBe(4000);
+    expect(costToHuf(1214, "HUF", (eur) => eur * 400)).toBe(1214);
   });
 });
 

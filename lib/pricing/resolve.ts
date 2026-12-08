@@ -12,7 +12,7 @@ import { prisma } from "@/lib/db";
 import {
   findMalfiniProductBySku,
   getMalfiniCostMap,
-} from "@/lib/malfini/client";
+} from "@/lib/malfini/catalog";
 import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
 import { getMockupConfig } from "@/lib/designer/mockupConfig";
 import {
@@ -48,7 +48,7 @@ async function loadInputs(skus: string[]): Promise<{
 }> {
   const settings = await getPricingSettings();
   const [costMap, overrides] = await Promise.all([
-    getMalfiniCostMap(makeEurToHufConverter(settings.eurHufRate)),
+    getMalfiniCostMap(skus, makeEurToHufConverter(settings.eurHufRate)),
     getPriceOverrideMap(skus),
   ]);
   return { settings, costMap, overrides };

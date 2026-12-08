@@ -1,37 +1,38 @@
 import Link from "next/link";
 import AdminNav from "@/components/admin/AdminNav";
-import { getProducts } from "@/lib/malfini/client";
+import { getRecentSyncRuns, getShownCodes, getSoldCards } from "@/lib/malfini/catalog";
 import {
-  getProductDesignConfig,
+  MalfiniVisibilityBulk,
+  MalfiniVisibilityToggle,
+} from "@/components/admin/MalfiniVisibility";
+import MalfiniSyncPanel from "@/components/admin/MalfiniSyncPanel";
+import {
   MALFINI_CATEGORY_LABELS,
   MALFINI_CATEGORY_ORDER,
   malfiniCategoryKey,
   malfiniCategoryLabel,
 } from "@/lib/malfini/categoryConfig";
-import type { MalfiniProduct } from "@/lib/malfini/types";
+import type { MalfiniProductCard } from "@/lib/malfini/card";
 import { getFeaturedMalfiniCodes } from "@/lib/services/featured";
 import { GENDER_LABELS, malfiniProductLabel } from "@/lib/malfini/genderLabels";
 import ProductListEditor from "@/components/admin/ProductListEditor";
 
-// force-dynamic because content varies by searchParams;
-// getProducts() is module-level cached (1h) so no extra API calls per request.
+// force-dynamic because content varies by searchParams. Reads only the product cards.
 export const dynamic = "force-dynamic";
 
 
 export default async function AdminMalfiniCatalogPage({
   searchParams,
 }: {
-  searchParams: { category?: string; gender?: string };
+  searchParams: { category?: string; gender?: string; show?: string };
 }) {
-  const [allProducts, featuredCodes] = await Promise.all([
-    getProducts("hu"),
-    getFeaturedMalfiniCodes(),
-  ]);
-
   // Only the products we sell: the ones with a designer config (lib/malfini/categoryConfig.ts)
-  const configuredProducts = allProducts.filter(
-    (p) => getProductDesignConfig(p) !== null
-  );
+  const [configuredProducts, featuredCodes, [lastRun], shownCodes] = await Promise.all([
+    getSoldCards(),
+    getFeaturedMalfiniCodes(),
+    getRecentSyncRuns(1),
+    getShownCodes(),
+  ]);
 
   // Category list in storefront tab order: [["t-shirts", "Pólók"], ...]
   const presentCategories = new Set(configuredProducts.map(malfiniCategoryKey));
@@ -52,20 +53,31 @@ export default async function AdminMalfiniCatalogPage({
   ).sort();
 
   // Apply gender filter
-  const visibleProducts = genderFilter
+  const afterGenderFilter = genderFilter
     ? afterCategoryFilter.filter((p) => p.genderCode === genderFilter)
     : afterCategoryFilter;
 
-  // Build filter URLs
-  function categoryUrl(code: string | null): string {
-    if (!code) return "/admin/products/malfini";
-    return `/admin/products/malfini?category=${code}`;
+  // Apply visibility filter: "1" = shown on the shop, "0" = hidden
+  const showFilter = searchParams.show === "1" || searchParams.show === "0" ? searchParams.show : null;
+  const visibleProducts = showFilter
+    ? afterGenderFilter.filter((p) => shownCodes.has(p.code) === (showFilter === "1"))
+    : afterGenderFilter;
+  const visibleShownCount = visibleProducts.filter((p) => shownCodes.has(p.code)).length;
+
+  // Build filter URLs: changing the category resets the gender filter.
+  function filterUrl(next: { category?: string | null; gender?: string | null; show?: string | null }): string {
+    const params = new URLSearchParams();
+    const category = next.category !== undefined ? next.category : categoryFilter;
+    const gender = next.category !== undefined ? null : next.gender !== undefined ? next.gender : genderFilter;
+    const show = next.show !== undefined ? next.show : showFilter;
+    if (category) params.set("category", category);
+    if (gender) params.set("gender", gender);
+    if (show) params.set("show", show);
+    const query = params.toString();
+    return `/admin/products/malfini${query ? `?${query}` : ""}`;
   }
-  function genderUrl(code: string | null): string {
-    if (!code) return `/admin/products/malfini${categoryFilter ? `?category=${categoryFilter}` : ""}`;
-    const sep = categoryFilter ? "&" : "?";
-    return `/admin/products/malfini${categoryFilter ? `?category=${categoryFilter}` : ""}${sep}gender=${code}`;
-  }
+  const categoryUrl = (code: string | null) => filterUrl({ category: code });
+  const genderUrl = (code: string | null) => filterUrl({ gender: code });
 
   return (
     <div>
@@ -82,9 +94,24 @@ export default async function AdminMalfiniCatalogPage({
         <div className="mb-6">
           <h1 className="text-2xl font-semibold text-gray-900">Malfini katalógus</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {visibleProducts.length} termék · csak megtekintés
+            {configuredProducts.length} termék, ebből {shownCodes.size === 0 ? 0 : configuredProducts.filter((p) => shownCodes.has(p.code)).length} látszik a webshopon.
+            Új Malfini-termék alapból rejtett.
           </p>
         </div>
+
+        <MalfiniSyncPanel
+          lastRun={
+            lastRun
+              ? {
+                  startedAt: lastRun.startedAt.toISOString(),
+                  finishedAt: lastRun.finishedAt?.toISOString() ?? null,
+                  ok: lastRun.ok,
+                  trigger: lastRun.trigger,
+                  message: lastRun.message,
+                }
+              : null
+          }
+        />
 
         <ProductListEditor
           title="Kiemelt termékek"
@@ -93,7 +120,7 @@ export default async function AdminMalfiniCatalogPage({
           payloadKey="codes"
           initialValues={featuredCodes}
           emptyText="Nincs kiemelt termék."
-          options={configuredProducts.map((p) => ({
+          options={configuredProducts.filter((p) => shownCodes.has(p.code)).map((p) => ({
             value: p.code,
             tag: p.code,
             label: malfiniProductLabel(p),
@@ -157,6 +184,35 @@ export default async function AdminMalfiniCatalogPage({
               </Link>
             ))}
           </div>
+
+          {/* Visibility filter */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Webshopon:</span>
+            {([
+              [null, "Összes"],
+              ["1", "Látszik"],
+              ["0", "Rejtett"],
+            ] as const).map(([value, label]) => (
+              <Link
+                key={label}
+                href={filterUrl({ show: value })}
+                className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
+                  showFilter === value
+                    ? "bg-gray-900 text-white"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                }`}
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="mb-3">
+          <MalfiniVisibilityBulk
+            codes={visibleProducts.map((p) => p.code)}
+            shownCount={visibleShownCount}
+          />
         </div>
 
         {/* Product table */}
@@ -167,7 +223,8 @@ export default async function AdminMalfiniCatalogPage({
             <table className="w-full text-sm whitespace-nowrap">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
-                  <th className="text-left px-4 py-3 font-medium text-gray-600 w-20">Kód</th>
+                  <th className="text-left px-4 py-3 font-medium text-gray-600 w-24">Webshopon</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 w-20">Kód</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600">Név</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600 w-36">Kategória</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600 w-28">Változatok</th>
@@ -176,8 +233,15 @@ export default async function AdminMalfiniCatalogPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {visibleProducts.map((product: MalfiniProduct) => (
+                {visibleProducts.map((product: MalfiniProductCard) => (
                   <tr key={product.code} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-4 py-3">
+                      <MalfiniVisibilityToggle
+                        code={product.code}
+                        name={product.name}
+                        shown={shownCodes.has(product.code)}
+                      />
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-600">{product.code}</td>
                     <td className="px-4 py-3 text-gray-900">{product.name}</td>
                     <td className="px-4 py-3 text-gray-600">{malfiniCategoryLabel(product)}</td>

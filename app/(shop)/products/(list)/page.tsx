@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 import { getActiveProducts } from "@/lib/services/product";
-import { getProducts } from "@/lib/malfini/client";
+import { getStorefrontCards } from "@/lib/malfini/catalog";
 import { getMalfiniPriceMap } from "@/lib/pricing/resolve";
-import { isStorefrontClothing } from "@/lib/malfini/storefront";
 import { getPopularProductKeys } from "@/lib/services/popular";
 import { getCategoryIcons } from "@/lib/services/categoryIcons";
 import ProductsPageClient from "@/components/shop/ProductsPageClient";
 
-export const revalidate = 300; // Re-validate every 5 minutes (matches Malfini price cache)
-// The Malfini catalogue and Redis reads are no-store fetches (too big for Next's data
-// cache), and a no-store fetch would turn the page dynamic despite `revalidate`.
-// force-static keeps it ISR. Safe: the page reads no cookies or headers, and the
-// ?kategoria= query is read on the client (ProductsPageClient).
+// Rebuilt on demand: the Malfini sync and the admin's product and price changes call
+// revalidateStorefront(). The daily revalidate is only a safety net.
+export const revalidate = 86400;
+// Safe: the page reads no cookies or headers, and the ?kategoria= query is read on the
+// client (ProductsPageClient).
 export const dynamic = "force-static";
 
 export const metadata: Metadata = {
@@ -20,27 +19,23 @@ export const metadata: Metadata = {
 };
 
 export default async function ProductsPage() {
-  const [allMalfiniProducts, localProducts, popularKeys, categoryIcons] =
+  const [clothingProducts, localProducts, popularKeys, categoryIcons] =
     await Promise.all([
-      getProducts("hu"),
+      getStorefrontCards(),
       getActiveProducts(),
       getPopularProductKeys(),
       getCategoryIcons(),
     ]);
 
-  // Keep only categories that have a designer config, with a photo for the card.
-  const clothingProducts = allMalfiniProducts.filter(isStorefrontClothing);
-
   // The card shows a single "X Ft-tól" label, so only the representative SKU of
-  // each product needs a price — the first variant's first size.
-  const reprSkus = clothingProducts.map(
-    (p) => p.variants[0]?.nomenclatures[0]?.productSizeCode ?? ""
+  // each product needs a price: the first variant's first size.
+  const priceMap = await getMalfiniPriceMap(
+    clothingProducts.flatMap((p) => (p.priceSku ? [p.priceSku] : []))
   );
-  const priceMap = await getMalfiniPriceMap(reprSkus.filter(Boolean));
 
-  const clothingWithPrices = clothingProducts.map((p, i) => ({
+  const clothingWithPrices = clothingProducts.map((p) => ({
     ...p,
-    minPrice: priceMap[reprSkus[i]] ?? 0,
+    minPrice: p.priceSku ? (priceMap[p.priceSku] ?? 0) : 0,
   }));
 
   return (

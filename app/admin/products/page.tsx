@@ -6,8 +6,7 @@ import ProductListEditor from "@/components/admin/ProductListEditor";
 import CategoryIconsEditor from "@/components/admin/CategoryIconsEditor";
 import { getAllProductsAdmin } from "@/lib/services/product";
 import { getMockupLabel } from "@/lib/designer/mockupConfig";
-import { getProducts } from "@/lib/malfini/client";
-import { isStorefrontClothing } from "@/lib/malfini/storefront";
+import { getStorefrontCards } from "@/lib/malfini/catalog";
 import { malfiniProductLabel } from "@/lib/malfini/genderLabels";
 import { getPopularProductKeys } from "@/lib/services/popular";
 import { popularKey } from "@/lib/shop/popular";
@@ -19,8 +18,8 @@ export default async function AdminProductsPage() {
   const [products, malfiniProducts, popularKeys, categoryIcons] =
     await Promise.all([
       getAllProductsAdmin(),
-      // Only feeds the popular picker — the local product list must load without Malfini.
-      getProducts("hu").catch((err) => {
+      // Only feeds the popular picker — the local product list must load without it.
+      getStorefrontCards().catch((err) => {
         console.error("[admin/products] Malfini catalog unavailable:", err);
         return [];
       }),
@@ -30,7 +29,7 @@ export default async function AdminProductsPage() {
 
   // Everything the Termékek page lists can be made popular.
   const popularOptions = [
-    ...malfiniProducts.filter(isStorefrontClothing).map((p) => ({
+    ...malfiniProducts.map((p) => ({
       value: popularKey({ source: "malfini", code: p.code }),
       tag: p.code,
       label: malfiniProductLabel(p),

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { setColorImage } from "@/lib/services/product";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
+import { revalidateStorefront } from "@/lib/revalidateStorefront";
 
 // Sets (or clears) the storefront image for all variants of one colour.
 export async function PATCH(
@@ -37,6 +38,7 @@ export async function PATCH(
 
   try {
     const result = await setColorImage(params.id, color, imageUrl);
+    revalidateStorefront();
     return NextResponse.json({ updated: result.count });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Ismeretlen hiba.";

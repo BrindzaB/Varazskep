@@ -249,6 +249,73 @@ model OrderAttachment {
   @@index([orderId])
 }
 
+// ─── Malfini catalogue copy ──────────────────────────────────────────────────
+// The webshop reads Malfini products from these tables, never from the Malfini API on a
+// customer request: the full catalogue call takes 70 s+ and times out under load. A
+// daily cron (/api/cron/malfini-sync) and an admin button refresh them (lib/malfini/sync.ts).
+
+// One Malfini product. All products are kept, not only the sold categories, so a new
+// category in lib/malfini/categoryConfig.ts works without a re-sync.
+model MalfiniProduct {
+  code         String   @id // 3-char Malfini product code
+  categoryCode String // Malfini's own category, e.g. "t-shirts"
+  genderCode   String? // for ranking "Ehhez hasonlók" without reading the JSON
+  position     Int // listing tie-break order (by product code, see sync.ts)
+  data         Json // the full MalfiniProduct as the API returned it (lib/malfini/types.ts)
+  // MalfiniProductCard (lib/malfini/card.ts): what a product card and the storefront
+  // filters need, ~5% of `data`. Listing pages read only this column.
+  card         Json
+  syncedAt     DateTime
+
+  @@index([categoryCode])
+}
+
+// One sellable Malfini SKU, with the per-SKU numbers the sync collects.
+model MalfiniSku {
+  productSizeCode String   @id // 7-char SKU; its first 3 chars are the product code
+  productCode     String
+  // Our net purchase price at the lowest quantity tier (/api/v4/product/prices), in
+  // costCurrency. Converted to HUF at read time, since the exchange rate is admin-editable.
+  costPrice       Float?
+  costCurrency    String?
+  // Summed /api/v4/product/availabilities quantity (future stock included) at sync time.
+  // Only a fallback: product pages ask Malfini for live stock.
+  stockQty        Int?
+  syncedAt        DateTime
+
+  @@index([productCode])
+}
+
+// The Malfini products the admin chose to sell (Admin → Malfini katalógus). A product with
+// no row is hidden: not listed, its page is a 404 and it cannot be ordered, so a product
+// Malfini adds later stays off the shop until switched on. Kept apart from MalfiniProduct
+// so the choice survives the sync dropping and re-adding a product.
+model ShownMalfiniProduct {
+  productCode String   @id // 3-char Malfini product code
+  createdAt   DateTime @default(now())
+}
+
+// One run of the Malfini sync, for the admin status line and for debugging.
+model MalfiniSyncRun {
+  id         String    @id @default(cuid())
+  trigger    String // "cron" | "admin"
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  ok         Boolean?
+  products   Int?
+  skus       Int?
+  message    String?
+
+  @@index([startedAt])
+}
+
+// Fixed-window request counter for lib/rateLimit.ts.
+model RateLimitWindow {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+}
+
 // ─── Enums ─────────────────────────────────────────────────────────────────
 
 // LEGACY — old Foxpost/MPL flow. Retained for historical orders; new orders use

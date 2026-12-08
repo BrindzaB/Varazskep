@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createProduct } from "@/lib/services/product";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
 import type { ProductInput } from "@/lib/services/product";
+import { revalidateStorefront } from "@/lib/revalidateStorefront";
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const token = req.cookies.get(COOKIE_NAME)?.value;
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       mockupType: body.mockupType || null,
       active: body.active ?? true,
     });
+    revalidateStorefront();
     return NextResponse.json(product, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";

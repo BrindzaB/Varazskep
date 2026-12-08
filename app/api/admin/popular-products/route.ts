@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
-import { getProducts } from "@/lib/malfini/client";
-import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
+import { filterShownCodes } from "@/lib/malfini/catalog";
 import {
   findExistingLocalProductIds,
   setPopularProductKeys,
@@ -33,13 +32,13 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
   }
 
   // Every key must name a product the Termékek page can show: a designer-enabled Malfini
-  // product (the page lists only those) or an existing local product.
+  // product switched on for the shop (the page lists only those) or an existing local product.
   const parsed = keys.map(parsePopularKey);
   const malfiniCodes = parsed.flatMap((p) => (p?.source === "malfini" ? [p.code] : []));
   const localIds = parsed.flatMap((p) => (p?.source === "local" ? [p.productId] : []));
 
-  const [catalog, knownLocal] = await Promise.all([
-    malfiniCodes.length > 0 ? getProducts("hu") : Promise.resolve([]),
+  const [soldCodes, knownLocal] = await Promise.all([
+    filterShownCodes(malfiniCodes),
     findExistingLocalProductIds(localIds),
   ]);
 
@@ -47,8 +46,7 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
     const ref = parsed[i];
     if (!ref) return true;
     if (ref.source === "local") return !knownLocal.has(ref.productId);
-    const product = catalog.find((p) => p.code === ref.code);
-    return !product || getProductDesignConfig(product) === null;
+    return !soldCodes.has(ref.code);
   });
   if (unknown.length > 0) {
     return NextResponse.json(

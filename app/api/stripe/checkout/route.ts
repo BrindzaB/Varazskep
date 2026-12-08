@@ -18,6 +18,7 @@ import {
   type CartItemMeta,
 } from "@/lib/checkout/cartMetadata";
 import { resolveBilling } from "@/lib/checkout/billing";
+import { filterOrderableSkus } from "@/lib/malfini/catalog";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-03-25.dahlia",
@@ -159,7 +160,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     .map((i) => i.productSizeCode)
     .filter((c): c is string => !!c);
 
-  const malfiniPriceMap = await getMalfiniPriceMap(malfiniSkus);
+  const [malfiniPriceMap, orderableSkus] = await Promise.all([
+    getMalfiniPriceMap(malfiniSkus),
+    filterOrderableSkus(malfiniSkus),
+  ]);
 
   // Build Stripe line items with authoritative prices and the metadata payload.
   const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
@@ -194,6 +198,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       if (!item.productSizeCode) {
         return NextResponse.json(
           { error: "Hiányzó termék méretkód." },
+          { status: 400 }
+        );
+      }
+      // A product the admin switched off may still sit in an older cart.
+      if (!orderableSkus.has(item.productSizeCode)) {
+        return NextResponse.json(
+          { error: "A kosárban van egy már nem rendelhető termék. Kérjük, távolítsd el." },
           { status: 400 }
         );
       }

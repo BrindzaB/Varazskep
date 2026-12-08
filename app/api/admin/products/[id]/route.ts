@@ -6,6 +6,7 @@ import {
 } from "@/lib/services/product";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
 import type { ProductInput } from "@/lib/services/product";
+import { revalidateStorefront } from "@/lib/revalidateStorefront";
 
 export async function PATCH(
   req: NextRequest,
@@ -22,6 +23,7 @@ export async function PATCH(
     // Simple toggle — only flips the active flag
     if (body.toggleActive !== undefined) {
       const updated = await toggleProductActive(params.id, body.toggleActive);
+      revalidateStorefront();
       return NextResponse.json(updated);
     }
 
@@ -39,6 +41,7 @@ export async function PATCH(
       mockupType: body.mockupType || null,
       active: body.active ?? true,
     });
+    revalidateStorefront();
     return NextResponse.json(updated);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
@@ -60,6 +63,7 @@ export async function DELETE(
 
   try {
     await deleteProduct(params.id);
+    revalidateStorefront();
     return NextResponse.json({ success: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";

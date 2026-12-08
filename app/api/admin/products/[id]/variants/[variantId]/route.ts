@@ -7,6 +7,7 @@ import {
   VARIANT_CONFLICT,
 } from "@/lib/services/product";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
+import { revalidateStorefront } from "@/lib/revalidateStorefront";
 
 // Ensures the variant exists and actually belongs to the product in the URL.
 async function belongsToProduct(
@@ -37,6 +38,7 @@ export async function PATCH(
 
   try {
     const updated = await updateVariant(params.variantId, params.id, parsed.value);
+    revalidateStorefront();
     return NextResponse.json(updated);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
@@ -65,6 +67,7 @@ export async function DELETE(
 
   try {
     await deleteVariant(params.variantId);
+    revalidateStorefront();
     return NextResponse.json({ success: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
