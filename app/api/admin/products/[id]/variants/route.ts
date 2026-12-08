@@ -5,6 +5,7 @@ import {
   VARIANT_CONFLICT,
 } from "@/lib/services/product";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
+import { revalidateStorefront } from "@/lib/revalidateStorefront";
 
 export async function POST(
   req: NextRequest,
@@ -22,6 +23,7 @@ export async function POST(
 
   try {
     const variant = await createVariant(params.id, parsed.value);
+    revalidateStorefront();
     return NextResponse.json(variant, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";

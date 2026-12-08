@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
-import { getProduct, getProducts } from "@/lib/malfini/client";
-import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
+import { getProduct, getSoldCards } from "@/lib/malfini/catalog";
 
 // GET /api/admin/image-inspect?code=150
 // Returns all image URLs for every variant of the given product.
@@ -18,15 +17,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // If no code given, pick the first configured product
   if (!code) {
-    const all = await getProducts("hu");
-    const first = all.find((p) => getProductDesignConfig(p) !== null);
+    const first = (await getSoldCards())[0];
     if (!first) {
       return NextResponse.json({ error: "No configured products found" }, { status: 404 });
     }
     code = first.code;
   }
 
-  const product = await getProduct(code, "hu");
+  const product = await getProduct(code);
   if (!product) {
     return NextResponse.json({ error: `Product "${code}" not found` }, { status: 404 });
   }

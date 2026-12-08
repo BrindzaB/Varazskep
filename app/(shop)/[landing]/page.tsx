@@ -7,9 +7,8 @@ import ProductCard from "@/components/shop/ProductCard";
 import JsonLd from "@/components/seo/JsonLd";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import ClosedFaqHeight from "@/components/shop/ClosedFaqHeight";
-import { getProducts } from "@/lib/malfini/client";
+import { getStorefrontCardsByCodes } from "@/lib/malfini/catalog";
 import { MALFINI_CATEGORY_LABELS, malfiniCategoryKey } from "@/lib/malfini/categoryConfig";
-import { isStorefrontClothing } from "@/lib/malfini/storefront";
 import { getMalfiniPriceMap } from "@/lib/pricing/resolve";
 import { getActiveProducts } from "@/lib/services/product";
 import { getPopularProductKeys } from "@/lib/services/popular";
@@ -38,11 +37,11 @@ interface Props {
 // follows the home page: a big heading with one highlighted word, the lead and buttons,
 // the mockup photos, the intro's sections in a dark tile, the category's popular
 // products, the company-order tile and the FAQ.
-// ISR like the product pages; force-static because the Malfini catalogue is read with
-// no-store fetches (see app/(shop)/products/(list)/page.tsx). Unknown slugs are a real
-// 404: nothing above this page streams a loading state.
+// ISR, rebuilt on demand like the Termékek page (revalidateStorefront; the daily
+// revalidate is a safety net). Unknown slugs are a real 404: nothing above this page
+// streams a loading state.
 export const dynamic = "force-static";
-export const revalidate = 300;
+export const revalidate = 86400;
 
 export async function generateStaticParams() {
   const pages = await getActiveLandingPages();
@@ -65,21 +64,20 @@ async function loadPopular(page: LandingPageRecord) {
       .filter((k) => k.startsWith("malfini:"))
       .map((k) => k.slice("malfini:".length));
     if (codes.length === 0) return { malfini: [], local: [] };
-    const catalog = await getProducts("hu");
-    const products = codes
-      .map((code) => catalog.find((p) => p.code === code))
-      .filter(
-        (p): p is NonNullable<typeof p> =>
-          p !== undefined &&
-          isStorefrontClothing(p) &&
-          malfiniCategoryKey(p) === page.category &&
-          matchesGender(p.genderCode, page.gender ?? "Összes"),
-      );
+    const products = (await getStorefrontCardsByCodes(codes)).filter(
+      (p) =>
+        malfiniCategoryKey(p) === page.category &&
+        matchesGender(p.genderCode, page.gender ?? "Összes"),
+    );
     // The card shows "X Ft-tól" from the first variant's first size, as on Termékek.
-    const reprSkus = products.map((p) => p.variants[0]?.nomenclatures[0]?.productSizeCode ?? "");
-    const priceMap = await getMalfiniPriceMap(reprSkus.filter(Boolean));
+    const priceMap = await getMalfiniPriceMap(
+      products.flatMap((p) => (p.priceSku ? [p.priceSku] : [])),
+    );
     return {
-      malfini: products.map((p, i) => ({ product: p, minPrice: priceMap[reprSkus[i]] ?? 0 })),
+      malfini: products.map((p) => ({
+        product: p,
+        minPrice: p.priceSku ? (priceMap[p.priceSku] ?? 0) : 0,
+      })),
       local: [],
     };
   }

@@ -5,13 +5,17 @@ import MalfiniPriceEditor, {
   type EditorVariant,
 } from "@/components/admin/MalfiniPriceEditor";
 import {
-  getProduct,
   getRecommendedPrices,
-  getAvailabilities,
   buildPriceMap,
   buildAvailabilityMap,
-  malfiniProductSkus,
 } from "@/lib/malfini/client";
+import {
+  getProduct,
+  getAvailabilities,
+  getShownCodes,
+  malfiniProductSkus,
+} from "@/lib/malfini/catalog";
+import { MalfiniVisibilityToggle } from "@/components/admin/MalfiniVisibility";
 import { makeEurToHufConverter } from "@/lib/malfini/pricing";
 import { getMalfiniPriceDetails } from "@/lib/pricing/resolve";
 import { getPricingSettings } from "@/lib/pricing/settings";
@@ -38,11 +42,12 @@ export default async function AdminMalfiniProductPage({
 }: {
   params: { code: string };
 }) {
-  const [product, settings, prices, availabilities] = await Promise.all([
-    getProduct(params.code, "hu"),
+  const [product, settings, prices, availabilities, shownCodes] = await Promise.all([
+    getProduct(params.code),
     getPricingSettings(),
     getRecommendedPrices([params.code]),
     getAvailabilities([params.code]),
+    getShownCodes(),
   ]);
 
   if (!product) notFound();
@@ -130,6 +135,16 @@ export default async function AdminMalfiniProductPage({
               <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">
                 Tervező nem aktív
               </span>
+            )}
+            {categoryConfig && (
+              <label className="ml-2 flex items-center gap-2 text-sm text-gray-600">
+                <MalfiniVisibilityToggle
+                  code={product.code}
+                  name={product.name}
+                  shown={shownCodes.has(product.code)}
+                />
+                Webshopon
+              </label>
             )}
           </div>
           {product.description && (

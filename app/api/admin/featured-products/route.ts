@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
-import { getProducts } from "@/lib/malfini/client";
-import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
+import { filterShownCodes } from "@/lib/malfini/catalog";
 import { setFeaturedMalfiniCodes } from "@/lib/services/featured";
 
 async function requireAdmin(req: NextRequest): Promise<boolean> {
@@ -34,12 +33,10 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // Only designer-enabled products: the picker opens the designer with them.
-  const catalog = await getProducts("hu");
-  const unknown = codes.filter((code) => {
-    const product = catalog.find((p) => p.code === code);
-    return !product || getProductDesignConfig(product) === null;
-  });
+  // Only designer-enabled products switched on for the shop: the picker opens the
+  // designer with them.
+  const sold = await filterShownCodes(codes);
+  const unknown = codes.filter((code) => !sold.has(code));
   if (unknown.length > 0) {
     return NextResponse.json(
       { error: `Nem választható termékkód: ${unknown.join(", ")}` },

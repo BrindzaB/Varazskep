@@ -1,10 +1,9 @@
 import AdminNav from "@/components/admin/AdminNav";
 import PricingSettingsForm from "@/components/admin/PricingSettingsForm";
 import { getPricingSettings } from "@/lib/pricing/settings";
-import { getProducts, getMalfiniCostMap } from "@/lib/malfini/client";
+import { getMalfiniCostMap, getStorefrontCards } from "@/lib/malfini/catalog";
 import { makeEurToHufConverter } from "@/lib/malfini/pricing";
 import {
-  getProductDesignConfig,
   malfiniCategoryKey,
   malfiniCategoryLabel,
 } from "@/lib/malfini/categoryConfig";
@@ -26,19 +25,19 @@ const PREVIEW_WEIGHT_GRAMS = 500;
 async function getSamples(
   eurHufRate: number
 ): Promise<{ name: string; sku: string; costNetHuf: number }[]> {
-  const [products, costMap] = await Promise.all([
-    getProducts("hu"),
-    getMalfiniCostMap(makeEurToHufConverter(eurHufRate)),
-  ]);
+  const products = await getStorefrontCards();
+  const costMap = await getMalfiniCostMap(
+    products.flatMap((p) => (p.priceSku ? [p.priceSku] : [])),
+    makeEurToHufConverter(eurHufRate)
+  );
 
   const seen = new Set<string>();
   const samples: { name: string; sku: string; costNetHuf: number }[] = [];
 
   for (const p of products) {
-    if (getProductDesignConfig(p) === null) continue;
     const category = malfiniCategoryKey(p);
     if (seen.has(category)) continue;
-    const sku = p.variants[0]?.nomenclatures[0]?.productSizeCode;
+    const sku = p.priceSku;
     const cost = sku ? costMap[sku] : undefined;
     if (!sku || !cost) continue;
     seen.add(category);

@@ -5,13 +5,13 @@ import ProductPickerPanel from "@/components/designer/ProductPickerPanel";
 import { getProductBySlug } from "@/lib/services/product";
 import { getFeaturedMalfiniCodes } from "@/lib/services/featured";
 import { getMockupConfig } from "@/lib/designer/mockupConfig";
+import { buildAvailabilityMap } from "@/lib/malfini/client";
 import {
-  getProducts,
-  getProduct,
+  getShownProduct,
+  getShownProductsByCodes,
   getAvailabilities,
-  buildAvailabilityMap,
   malfiniProductSkus,
-} from "@/lib/malfini/client";
+} from "@/lib/malfini/catalog";
 import {
   getProductDesignConfig,
   malfiniCategoryLabel,
@@ -51,17 +51,9 @@ export default async function DesignerPage({ searchParams }: Props) {
   // ── Empty state: no URL params — show product picker ──────────────────────
   if (!searchParams.code && !searchParams.slug) {
     // Products shown in the picker — the admin-editable featured list.
-    const [allProducts, featuredCodes] = await Promise.all([
-      getProducts("hu"),
-      getFeaturedMalfiniCodes(),
-    ]);
-    const settled = featuredCodes.map(
-      (code) => allProducts.find((p) => p.code === code) ?? null
-    );
+    const settled = await getShownProductsByCodes(await getFeaturedMalfiniCodes());
 
-    const pickerProducts = settled
-      .filter((p): p is NonNullable<typeof p> => p !== null)
-      .flatMap((p) => {
+    const pickerProducts = settled.flatMap((p) => {
         const variant = p.variants.find((v) =>
           v.images.some((i) => i.viewCode === "a")
         );
@@ -81,7 +73,7 @@ export default async function DesignerPage({ searchParams }: Props) {
     // Load the first available product as a blurred background designer.
     const bgCode = pickerProducts[0]?.code;
     const bgProduct = bgCode
-      ? (settled.find((p) => p?.code === bgCode) ?? null)
+      ? (settled.find((p) => p.code === bgCode) ?? null)
       : null;
     const bgVariant =
       bgProduct?.variants.find((v) =>
@@ -125,7 +117,7 @@ export default async function DesignerPage({ searchParams }: Props) {
 
   // ── Malfini mode: ?code=M150&colorCode=01&sizeCode=M ──────────────────────
   if (searchParams.code) {
-    const product = await getProduct(searchParams.code, "hu");
+    const product = await getShownProduct(searchParams.code);
     // Only products with a designer config are designable (and sold).
     if (!product || !getProductDesignConfig(product)) redirect("/products");
 

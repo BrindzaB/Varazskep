@@ -1,15 +1,15 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { buildAvailabilityMap } from "@/lib/malfini/client";
 import {
-  getProduct,
-  getProducts,
+  getShownProduct,
   getAvailabilities,
-  buildAvailabilityMap,
+  getSimilarCards,
   malfiniProductSkus,
-} from "@/lib/malfini/client";
+} from "@/lib/malfini/catalog";
 import { getMalfiniPriceMap } from "@/lib/pricing/resolve";
 import { getPopularProductKeys } from "@/lib/services/popular";
-import { pickSimilarMalfini } from "@/lib/shop/similar";
+import { SIMILAR_LIMIT } from "@/lib/shop/similar";
 import MalfiniProductDetails from "@/components/shop/MalfiniProductDetails";
 import MalfiniProductCard from "@/components/shop/MalfiniProductCard";
 import { SimilarProducts } from "@/components/shop/ProductDetailLayout";
@@ -22,14 +22,12 @@ interface Props {
   params: { code: string };
 }
 
-// ISR: each page is rendered on its first visit and then served from cache, refreshed
-// every 5 minutes like the Termékek page (prices and stock are cached for 5 minutes too).
-// The catalogue is too big for Next's data cache (~10MB vs 2MB), so lib/malfini/client.ts
-// reads it with no-store fetches (module-level/Redis cache). A no-store fetch would turn
-// the page dynamic; force-static keeps it cacheable. The page reads no cookies, headers
-// or search params, so force-static changes nothing else.
+// ISR: each page is rendered on its first visit and then served from cache. The Malfini
+// sync and the admin's price changes rebuild it on demand (revalidateStorefront); the
+// 10-minute revalidate keeps the stock it shows fresh (live stock is cached 5 minutes).
+// The page reads no cookies, headers or search params.
 export const dynamic = "force-static";
-export const revalidate = 300;
+export const revalidate = 600;
 
 // The front photo of each colour, for the link preview and the structured data. Malfini
 // serves any width via the ~wNNN suffix; 1200px suits link previews and Google Images.
@@ -51,7 +49,7 @@ function malfiniDescriptionText(product: MalfiniProduct): string {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const product = await getProduct(params.code, "hu");
+  const product = await getShownProduct(params.code);
   if (!product) return {};
   const title = `${product.name} – Varázskép`;
   const description = metaDescription(malfiniDescriptionText(product));
@@ -74,20 +72,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function MalfiniProductPage({ params }: Props) {
-  // getProduct reads the same cached catalogue, so the second lookup costs nothing.
-  const [product, catalog, popularKeys] = await Promise.all([
-    getProduct(params.code, "hu"),
-    getProducts("hu"),
+  // getShownProduct is deduped per request, so the layout's and metadata's lookups are free.
+  const [product, popularKeys] = await Promise.all([
+    getShownProduct(params.code),
     getPopularProductKeys(),
   ]);
   if (!product) notFound();
 
-  const similar = pickSimilarMalfini(product, catalog, popularKeys);
+  const similar = await getSimilarCards(product, popularKeys, SIMILAR_LIMIT);
   // The similar cards show "X Ft-tól" from the first variant's first size, as on the
   // Termékek page.
-  const similarSkus = similar.map(
-    (p) => p.variants[0]?.nomenclatures[0]?.productSizeCode ?? "",
-  );
+  const similarSkus = similar.map((p) => p.priceSku ?? "");
 
   // Availabilities take the 3-char product code; pricing takes the SKUs it covers.
   const [priceMap, availabilities] = await Promise.all([

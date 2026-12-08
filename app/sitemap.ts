@@ -1,16 +1,18 @@
 import type { MetadataRoute } from "next";
 import { getActiveProducts } from "@/lib/services/product";
-import { getProducts } from "@/lib/malfini/client";
-import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
+import { getStorefrontCards } from "@/lib/malfini/catalog";
 import { SITE_URL } from "@/lib/seo";
 import { getActiveLandingPages } from "@/lib/services/landingPages";
+
+// Static, rebuilt on demand with the storefront (revalidateStorefront); daily as a net.
+export const revalidate = 86400;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_URL;
 
   const [localProducts, malfiniProducts, landingPages] = await Promise.all([
     getActiveProducts(),
-    getProducts("hu"),
+    getStorefrontCards(),
     getActiveLandingPages(),
   ]);
 
@@ -42,15 +44,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.9,
   }));
 
-  // Only include Malfini products with a designer config (the ones we sell)
-  // that have at least one variant with a front image.
-  const malfiniProductRoutes: MetadataRoute.Sitemap = malfiniProducts
-    .filter(
-      (p) =>
-        getProductDesignConfig(p) !== null &&
-        p.variants.some((v) => v.images.some((i) => i.viewCode === "a"))
-    )
-    .map((p) => ({
+  // The Malfini products the storefront lists.
+  const malfiniProductRoutes: MetadataRoute.Sitemap = malfiniProducts.map((p) => ({
       url: `${baseUrl}/products/malfini/${p.code}`,
       changeFrequency: "weekly" as const,
       priority: 0.9,

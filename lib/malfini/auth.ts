@@ -8,11 +8,17 @@ let tokenExpiresAt = 0;
 // Buffer subtracted from expires_in to refresh before actual expiry.
 const EXPIRY_BUFFER_MS = 60 * 1000; // 1 minute
 
+// The login in flight, so parallel callers share one request instead of each logging in.
+let pendingToken: Promise<string> | null = null;
+
 export async function getMalfiniToken(): Promise<string> {
   if (cachedToken && Date.now() < tokenExpiresAt) {
     return cachedToken;
   }
-  return fetchToken();
+  pendingToken ??= fetchToken().finally(() => {
+    pendingToken = null;
+  });
+  return pendingToken;
 }
 
 export function clearCachedToken(): void {

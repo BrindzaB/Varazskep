@@ -2,7 +2,7 @@
 // pure weight helpers in lib/kvikk/weight.ts stay side-effect free and unit-testable.
 
 import { prisma } from "@/lib/db";
-import { getNomenclatureGrossWeightKg } from "@/lib/malfini/client";
+import { getNomenclatureGrossWeightKg } from "@/lib/malfini/catalog";
 import {
   DEFAULT_PARCEL_WEIGHT_GRAMS,
   resolveWeightGrams,

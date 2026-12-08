@@ -4,7 +4,7 @@
 
 import { prisma } from "@/lib/db";
 import { createSupabaseAdmin, BUCKET_ORDER_FILES } from "@/lib/supabase";
-import { getProducts } from "@/lib/malfini/client";
+import { getShownProductsByCodes } from "@/lib/malfini/catalog";
 import { malfiniSizeLabel, sortNomenclatures } from "@/lib/malfini/sizeOrder";
 import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import { malfiniCategoryLabel } from "@/lib/malfini/categoryConfig";
@@ -27,15 +27,12 @@ import type {
  * submission is validated against.
  */
 export async function getOrderFormCatalog(): Promise<OrderFormProduct[]> {
-  const [malfiniCatalog, featuredCodes, localProducts] = await Promise.all([
-    getProducts("hu"),
-    getFeaturedMalfiniCodes(),
+  const [featured, localProducts] = await Promise.all([
+    getFeaturedMalfiniCodes().then(getShownProductsByCodes),
     getActiveProducts(),
   ]);
 
-  const clothing = featuredCodes.flatMap((code): OrderFormProduct[] => {
-    const product = malfiniCatalog.find((p) => p.code === code);
-    if (!product) return [];
+  const clothing = featured.flatMap((product): OrderFormProduct[] => {
     // Same rule as the storefront: only colours with a front photo are sold.
     const colors = product.variants
       .filter((v) => v.images.some((i) => i.viewCode === "a"))

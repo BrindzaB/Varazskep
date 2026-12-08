@@ -5,7 +5,7 @@ import Link from "next/link";
 import MalfiniProductCard from "@/components/shop/MalfiniProductCard";
 import ProductCard from "@/components/shop/ProductCard";
 import CategoryIcon from "@/components/shop/CategoryIcon";
-import type { MalfiniProduct } from "@/lib/malfini/types";
+import type { MalfiniProductCard as MalfiniCard } from "@/lib/malfini/card";
 import type { ProductWithVariants } from "@/lib/services/product";
 import { getMinPrice } from "@/lib/utils/format";
 import {
@@ -27,7 +27,7 @@ import {
 } from "@/lib/shop/productList";
 import { GENDER_FILTERS, matchesGender, type GenderFilter } from "@/lib/shop/gender";
 
-export type ClothingProduct = MalfiniProduct & { minPrice: number };
+export type ClothingProduct = MalfiniCard & { minPrice: number };
 
 const ALL_KEY = "__all__";
 

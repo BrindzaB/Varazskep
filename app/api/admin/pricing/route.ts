@@ -5,6 +5,7 @@ import {
   validatePricingSettings,
 } from "@/lib/pricing/settings";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
+import { revalidateStorefront } from "@/lib/revalidateStorefront";
 
 async function requireAdmin(req: NextRequest): Promise<boolean> {
   const token = req.cookies.get(COOKIE_NAME)?.value;
@@ -30,6 +31,7 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
 
   try {
     await updatePricingSettings(parsed.value);
+    revalidateStorefront();
     return NextResponse.json(parsed.value);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";

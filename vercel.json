@@ -1,8 +1,9 @@
 {
+  "regions": ["fra1"],
   "crons": [
     {
-      "path": "/api/warmup",
-      "schedule": "0 5 * * *"
+      "path": "/api/cron/malfini-sync",
+      "schedule": "0 3 * * *"
     }
   ]
 }

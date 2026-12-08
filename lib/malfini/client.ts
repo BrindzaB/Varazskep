@@ -1,19 +1,14 @@
-// Malfini REST API v4 client.
-// All functions are safe to call from server components and API routes.
-// Products are cached in memory for 1 hour (module-level cache bypasses Next.js ISR
-// which cannot handle the ~10MB catalog response due to a 2MB size limit).
-// A warmup cron job (/api/warmup) runs once daily (05:00 UTC) to pre-populate
-// the cache before business hours, reducing cold-start latency.
-// Availability/prices use Next.js ISR (revalidate 5 min) — small responses, cacheable.
-// On any error, functions return safe empty fallbacks and log server-side.
+// Malfini REST API v4 client: the HTTP calls only. Server-side only.
+//
+// Customer-facing pages do not call the catalogue or price endpoints: those are read
+// from our own database (lib/malfini/catalog.ts), which lib/malfini/sync.ts refreshes.
+// The only live calls on a page are the small per-product ones: stock
+// (getLiveAvailabilities) and, in the admin, recommended prices.
+//
+// Endpoints and parameters: https://api.malfini.com/swagger/v4/swagger.json. Every list
+// endpoint takes `productCodes` (comma-separated 3-char codes; all products if absent).
 
 import { clearCachedToken, getMalfiniToken } from "./auth";
-import {
-  getRedisClient,
-  REDIS_KEY_CATALOG,
-  REDIS_CATALOG_TTL_SECONDS,
-  REDIS_KEY_COSTS,
-} from "@/lib/redis";
 import type {
   MalfiniAvailability,
   MalfiniProduct,
@@ -23,208 +18,103 @@ import type {
 
 const BASE = () => process.env.MALFINI_API_URL ?? "https://api.malfini.com";
 
-// Typed fetch with Bearer token injection and automatic 401 retry.
-// Uses Next.js ISR revalidation for small, cacheable responses.
+/**
+ * GET with Bearer auth. A 401 clears the token and retries exactly once.
+ * `revalidate` (seconds) puts the response in Next's data cache; omit it for no-store,
+ * which large responses need (the data cache rejects entries over 2 MB).
+ */
 async function malfiniGet<T>(
   path: string,
-  revalidate: number,
+  options: { revalidate?: number; timeoutMs?: number } = {},
   attempt = 0
 ): Promise<T> {
   const token = await getMalfiniToken();
-
   const res = await fetch(`${BASE()}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
-    next: { revalidate },
+    ...(options.revalidate !== undefined
+      ? { next: { revalidate: options.revalidate } }
+      : { cache: "no-store" as const }),
+    signal: AbortSignal.timeout(options.timeoutMs ?? 60_000),
   });
 
   if (res.status === 401 && attempt === 0) {
-    // Token may have expired server-side before our TTL — clear and retry once.
+    // The token may expire server-side before our TTL: clear it and retry once.
     clearCachedToken();
-    return malfiniGet<T>(path, revalidate, 1);
+    return malfiniGet<T>(path, options, 1);
   }
-
   if (!res.ok) {
-    throw new Error(`Malfini API error ${res.status} for ${path}`);
+    throw new Error(`Malfini API error ${res.status} for ${path.split("?")[0]}`);
   }
-
   return res.json() as Promise<T>;
 }
 
-// Module-level cache for the full product catalog.
-// The catalog response is ~10MB — too large for Next.js ISR cache (2MB limit).
-// This in-process cache serves subsequent requests instantly in both dev and production.
-// TTL: 1 hour. Resets on cold start — the daily warmup cron mitigates this.
-let productsCache: {
-  data: MalfiniProduct[];
-  language: string;
-  expiresAt: number;
-} | null = null;
-
-// Returns all active Malfini products.
-// Uses module-level caching (1 hour TTL) instead of Next.js ISR because the
-// response is ~10MB and exceeds Next.js's 2MB data cache limit.
-export async function getProducts(language = "hu"): Promise<MalfiniProduct[]> {
-  const now = Date.now();
-
-  // L1: module-level in-process cache (0ms latency, per-instance)
-  if (
-    productsCache &&
-    productsCache.language === language &&
-    productsCache.expiresAt > now
-  ) {
-    return productsCache.data;
-  }
-
-  // L2: Upstash Redis (shared across all instances, ~5-50ms latency)
-  const redis = getRedisClient();
-  if (redis) {
-    try {
-      const cached = await redis.get<MalfiniProduct[]>(REDIS_KEY_CATALOG);
-      if (cached) {
-        // Populate L1 from Redis so subsequent requests in this instance are instant
-        productsCache = {
-          data: cached,
-          language,
-          expiresAt: now + 3600 * 1000,
-        };
-        return cached;
-      }
-    } catch (err) {
-      console.error("[Malfini] Redis read failed, falling back to API:", err);
-    }
-  }
-
-  // L3: Malfini API (~25s — only reached on first deploy or after Redis flush)
-  return fetchAndCacheProducts(language);
+function codesQuery(productCodes: string[]): string {
+  return encodeURIComponent(productCodes.join(","));
 }
 
-// Fetches fresh catalog from Malfini and writes to both L1 and L2.
-// Called by getProducts() on a cache miss, and directly by the warmup cron
-// to unconditionally refresh both caches.
-async function fetchAndCacheProducts(
-  language = "hu"
+/** Full product records for the given codes. Used by the sync, in batches. */
+export async function fetchMalfiniProducts(
+  productCodes: string[]
 ): Promise<MalfiniProduct[]> {
-  const now = Date.now();
-
-  try {
-    const token = await getMalfiniToken();
-    const res = await fetch(`${BASE()}/api/v4/product?language=${language}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-
-    if (res.status === 401) {
-      clearCachedToken();
-      return fetchAndCacheProducts(language);
-    }
-
-    if (!res.ok) {
-      throw new Error(`Malfini API error ${res.status} for /api/v4/product`);
-    }
-
-    const data: unknown = await res.json();
-    const result = Array.isArray(data) ? (data as MalfiniProduct[]) : [];
-
-    // Populate L1
-    productsCache = { data: result, language, expiresAt: now + 3600 * 1000 };
-
-    // Populate L2 (Redis) — errors are caught so a Redis failure never breaks the response
-    const redis = getRedisClient();
-    if (redis) {
-      try {
-        await redis.set(REDIS_KEY_CATALOG, result, {
-          ex: REDIS_CATALOG_TTL_SECONDS,
-        });
-      } catch (err) {
-        console.error("[Malfini] Redis write failed:", err);
-      }
-    }
-
-    return result;
-  } catch (err) {
-    console.error("[Malfini] fetchAndCacheProducts failed:", err);
-    return productsCache?.data ?? [];
-  }
+  if (productCodes.length === 0) return [];
+  const data = await malfiniGet<unknown>(
+    `/api/v4/product?language=hu&productCodes=${codesQuery(productCodes)}`
+  );
+  return Array.isArray(data) ? (data as MalfiniProduct[]) : [];
 }
 
-// Unconditionally fetches fresh data from Malfini and writes to both caches.
-// Used by the warmup cron to ensure Redis is always refreshed, bypassing any
-// existing cache state in the calling function's instance.
-export async function warmupMalfiniCache(language = "hu"): Promise<void> {
-  await fetchAndCacheProducts(language);
+/**
+ * Stock rows, future (inbound) stock included. Without codes it returns every SKU
+ * (~1.3 MB, under a second), which the sync also uses to discover the product codes.
+ */
+export async function fetchMalfiniAvailabilities(
+  productCodes?: string[],
+  options: { revalidate?: number; timeoutMs?: number } = {}
+): Promise<MalfiniAvailability[]> {
+  const filter = productCodes ? `&productCodes=${codesQuery(productCodes)}` : "";
+  const data = await malfiniGet<unknown>(
+    `/api/v4/product/availabilities?includeFuture=true${filter}`,
+    options
+  );
+  return Array.isArray(data) ? (data as MalfiniAvailability[]) : [];
 }
 
-// Returns a single product by its 3-char code.
-// Fetches the full list (from Data Cache) and filters — no per-product endpoint.
-export async function getProduct(
-  code: string,
-  language = "hu"
-): Promise<MalfiniProduct | null> {
-  try {
-    const products = await getProducts(language);
-    return products.find((p) => p.code === code) ?? null;
-  } catch (err) {
-    console.error(`[Malfini] getProduct(${code}) failed:`, err);
-    return null;
-  }
+/**
+ * Our net purchase prices, one row per SKU and quantity break (~3.4 MB for all SKUs).
+ * Verified against a real invoice: order KT18039054 bought SKU 1340015 at 10 pieces for
+ * unitNetPrice 1189 HUF, exactly the `limit: 10` tier.
+ */
+export async function fetchMalfiniPrices(): Promise<MalfiniProductPrice[]> {
+  const data = await malfiniGet<unknown>(`/api/v4/product/prices`);
+  return Array.isArray(data) ? (data as MalfiniProductPrice[]) : [];
 }
 
-// Returns the per-piece GROSS weight (in kg) for a Malfini SKU, or null if not found.
-// Looks the SKU up in the cached catalog by its 7-char productSizeCode. Falls back to
-// netWeight if grossWeight is absent. Used to source Kvikk parcel weights for clothing.
-export async function getNomenclatureGrossWeightKg(
-  productCode: string,
-  productSizeCode: string
-): Promise<number | null> {
-  const product = await getProduct(productCode);
-  if (!product) return null;
-  for (const variant of product.variants) {
-    const nomenclature = variant.nomenclatures.find(
-      (n) => n.productSizeCode === productSizeCode
-    );
-    if (nomenclature) {
-      return nomenclature.grossWeight ?? nomenclature.netWeight ?? null;
-    }
-  }
-  return null;
-}
-
-// Returns real-time stock availability for the given 3-char product codes (e.g. "M150").
-// The API `productCodes` param filters by product code, not nomenclature code.
-// Response items use `productSizeCode` (7-char) as the SKU key.
-// includeFuture=true includes incoming warehouse shipments. Revalidated every 5 minutes.
-export async function getAvailabilities(
+/**
+ * Live stock for a few products, for product pages and the designer. Small response,
+ * kept in Next's data cache for 5 minutes. Throws on failure: the caller
+ * (catalog.getAvailabilities) falls back to the synced stock.
+ */
+export async function getLiveAvailabilities(
   productCodes: string[]
 ): Promise<MalfiniAvailability[]> {
   if (productCodes.length === 0) return [];
-  try {
-    const query = productCodes.join(",");
-    const data = await malfiniGet<MalfiniAvailability[]>(
-      `/api/v4/product/availabilities?productCodes=${encodeURIComponent(query)}&includeFuture=true`,
-      300
-    );
-    return Array.isArray(data) ? data : [];
-  } catch (err) {
-    console.error("[Malfini] getAvailabilities failed:", err);
-    return [];
-  }
+  return fetchMalfiniAvailabilities(productCodes, {
+    revalidate: 300,
+    timeoutMs: 8_000,
+  });
 }
 
-// Returns Malfini's recommended retail prices for the given 3-char product codes.
-// The API `productCodes` param filters by product code, not nomenclature code.
-// Response items use `productSizeCode` (7-char) as the SKU key.
-// Revalidated every 5 minutes via ISR.
+// Malfini's recommended retail prices for the given products (admin reference only).
 export async function getRecommendedPrices(
   productCodes: string[]
 ): Promise<MalfiniRecommendedPrice[]> {
   if (productCodes.length === 0) return [];
   try {
-    const query = productCodes.join(",");
-    const data = await malfiniGet<MalfiniRecommendedPrice[]>(
-      `/api/v4/product/recommended-prices?productCodes=${encodeURIComponent(query)}`,
-      300
+    const data = await malfiniGet<unknown>(
+      `/api/v4/product/recommended-prices?productCodes=${codesQuery(productCodes)}`,
+      { revalidate: 300, timeoutMs: 15_000 }
     );
-    return Array.isArray(data) ? data : [];
+    return Array.isArray(data) ? (data as MalfiniRecommendedPrice[]) : [];
   } catch (err) {
     console.error("[Malfini] getRecommendedPrices failed:", err);
     return [];
@@ -246,8 +136,8 @@ export function buildPriceMap(
   );
 }
 
-// Convenience: build a Record<productSizeCode, quantity> map.
-// Sums all availability records per SKU (multiple dates may exist for inbound stock).
+// Record<productSizeCode, quantity>, summing every row of a SKU (inbound stock comes as
+// extra rows with later dates).
 export function buildAvailabilityMap(
   availabilities: MalfiniAvailability[]
 ): Record<string, number> {
@@ -258,152 +148,33 @@ export function buildAvailabilityMap(
   return map;
 }
 
-// ── Purchase prices (our cost) ───────────────────────────────────────────────
-// GET /api/v4/product/prices returns OUR net purchase price per SKU, with one row
-// per quantity break. Verified against a real invoice: order KT18039054 bought SKU
-// 1340015 at 10 pieces for unitNetPrice 1189 HUF, exactly the `limit: 10` tier.
-//
-// Cached like the catalog (L1 module 1h + L2 Redis 25h) rather than via Next.js
-// ISR: the unfiltered response is ~3.7MB, far past the 2MB ISR data-cache limit.
-// The DERIVED map is cached, not the raw response.
-
-let costsCache: { data: Record<string, number>; expiresAt: number } | null =
-  null;
+/** A net purchase price in HUF, rounded: HUF prices as they are, others converted. */
+export function costToHuf(
+  price: number,
+  currency: string | null,
+  convertEurToHuf: (eur: number) => number
+): number {
+  return Math.round(currency === "HUF" ? price : convertEurToHuf(price));
+}
 
 /**
- * Collapses the quantity-break rows into one net price per SKU, keeping the
- * LOWEST quantity tier — the price we pay when restocking a single customer
- * order. Bulk purchases only ever beat it, so margins computed from this are a
- * conservative floor.
+ * Collapses the quantity-break rows into one net price per SKU, keeping the LOWEST
+ * quantity tier: the price we pay when restocking a single customer order. Bulk
+ * purchases only ever beat it, so margins computed from it are a conservative floor.
  */
-export function buildCostMap(
-  rows: MalfiniProductPrice[],
-  convertEurToHuf: (eur: number) => number
-): Record<string, number> {
-  const best = new Map<string, { limit: number; huf: number }>();
+export function lowestTierPrices(
+  rows: MalfiniProductPrice[]
+): Map<string, { price: number; currency: string }> {
+  const best = new Map<string, { limit: number; price: number; currency: string }>();
   for (const r of rows) {
     if (!r.productSizeCode || !Number.isFinite(r.price)) continue;
     const limit = Number.isFinite(r.limit) ? r.limit : 1;
-    const huf = r.currency === "HUF" ? r.price : convertEurToHuf(r.price);
     const prev = best.get(r.productSizeCode);
     if (!prev || limit < prev.limit) {
-      best.set(r.productSizeCode, { limit, huf });
+      best.set(r.productSizeCode, { limit, price: r.price, currency: r.currency });
     }
   }
-  return Object.fromEntries(
-    Array.from(best, ([sku, v]) => [sku, Math.round(v.huf)])
+  return new Map(
+    Array.from(best, ([sku, v]) => [sku, { price: v.price, currency: v.currency }])
   );
-}
-
-async function fetchAndCacheCosts(
-  convertEurToHuf: (eur: number) => number
-): Promise<Record<string, number>> {
-  try {
-    const token = await getMalfiniToken();
-    // No productCodes filter — one global fetch is simpler than per-page filtering
-    // and only ~0.9MB larger than the designer-category subset.
-    const res = await fetch(`${BASE()}/api/v4/product/prices`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-
-    if (res.status === 401) {
-      clearCachedToken();
-      return fetchAndCacheCosts(convertEurToHuf);
-    }
-    if (!res.ok) {
-      throw new Error(
-        `Malfini API error ${res.status} for /api/v4/product/prices`
-      );
-    }
-
-    const data: unknown = await res.json();
-    const rows = Array.isArray(data) ? (data as MalfiniProductPrice[]) : [];
-    const map = buildCostMap(rows, convertEurToHuf);
-
-    costsCache = { data: map, expiresAt: Date.now() + 3600 * 1000 };
-
-    const redis = getRedisClient();
-    if (redis) {
-      try {
-        await redis.set(REDIS_KEY_COSTS, map, {
-          ex: REDIS_CATALOG_TTL_SECONDS,
-        });
-      } catch (err) {
-        console.error("[Malfini] Redis cost write failed:", err);
-      }
-    }
-
-    return map;
-  } catch (err) {
-    console.error("[Malfini] fetchAndCacheCosts failed:", err);
-    // Serving a stale map beats pricing nothing at all.
-    return costsCache?.data ?? {};
-  }
-}
-
-// Returns { productSizeCode → net purchase price in HUF } for the whole catalog.
-export async function getMalfiniCostMap(
-  convertEurToHuf: (eur: number) => number
-): Promise<Record<string, number>> {
-  const now = Date.now();
-
-  if (costsCache && costsCache.expiresAt > now) return costsCache.data;
-
-  const redis = getRedisClient();
-  if (redis) {
-    try {
-      const cached = await redis.get<Record<string, number>>(REDIS_KEY_COSTS);
-      if (cached && Object.keys(cached).length > 0) {
-        costsCache = { data: cached, expiresAt: now + 3600 * 1000 };
-        return cached;
-      }
-    } catch (err) {
-      console.error(
-        "[Malfini] Redis cost read failed, falling back to API:",
-        err
-      );
-    }
-  }
-
-  return fetchAndCacheCosts(convertEurToHuf);
-}
-
-// Unconditionally refreshes the cost caches. Called by the warmup cron alongside
-// warmupMalfiniCache() so the ~6s cost fetch never lands on a customer request.
-export async function warmupMalfiniCosts(
-  convertEurToHuf: (eur: number) => number
-): Promise<void> {
-  await fetchAndCacheCosts(convertEurToHuf);
-}
-
-// Every sellable SKU of a product — the input pricing callers need.
-export function malfiniProductSkus(product: MalfiniProduct): string[] {
-  return product.variants.flatMap((v) =>
-    v.nomenclatures.map((n) => n.productSizeCode)
-  );
-}
-
-/**
- * Finds the product that owns a 7-char SKU by scanning the cached catalog.
- *
- * Prefer this over the `productCode` a client sends alongside the SKU: the two are
- * separate fields in the cart payload, so trusting the code would let a tampered
- * request pair an expensive SKU with a different product's designer config.
- */
-export async function findMalfiniProductBySku(
-  productSizeCode: string,
-  language = "hu"
-): Promise<MalfiniProduct | null> {
-  const products = await getProducts(language);
-  for (const product of products) {
-    for (const variant of product.variants) {
-      if (
-        variant.nomenclatures.some((n) => n.productSizeCode === productSizeCode)
-      ) {
-        return product;
-      }
-    }
-  }
-  return null;
 }

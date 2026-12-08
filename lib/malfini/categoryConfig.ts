@@ -103,6 +103,20 @@ export function malfiniCategoryLabel(
   return MALFINI_CATEGORY_LABELS[malfiniCategoryKey(p)] ?? p.categoryName;
 }
 
+/**
+ * A superset of the sold products, for narrowing a database query: Malfini category
+ * codes that are CATEGORY_CONFIG keys, plus the single sold products of unsold categories
+ * (the bags). Callers still apply getProductDesignConfig to the rows it returns.
+ */
+export function soldMalfiniFilter(): { categoryCodes: string[]; codes: string[] } {
+  return {
+    categoryCodes: Object.keys(CATEGORY_CONFIG),
+    codes: Object.keys(BAG_CATEGORY_BY_CODE).filter(
+      (code) => CATEGORY_CONFIG[BAG_CATEGORY_BY_CODE[code]] !== undefined
+    ),
+  };
+}
+
 // Returns the designer config for a Malfini product, or null if it is not sold.
 export function getProductDesignConfig(
   p: CategorizedProduct

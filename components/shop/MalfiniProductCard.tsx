@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { formatHuf } from "@/lib/utils/format";
-import type { MalfiniProduct, MalfiniVariant } from "@/lib/malfini/types";
+import type { MalfiniCardVariant, MalfiniProductCard as CardData } from "@/lib/malfini/card";
 import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import {
   PRODUCT_CARD_BADGE_CLASS,
@@ -12,14 +12,10 @@ import {
 } from "@/components/shop/productCardStyles";
 
 interface MalfiniProductCardProps {
-  product: MalfiniProduct;
+  product: CardData;
   minPrice: number;
   // Shows the "Népszerű" badge (the popular row on the Termékek page).
   popular?: boolean;
-}
-
-function getFrontImage(variant: MalfiniVariant): string | null {
-  return variant.images.find((i) => i.viewCode === "a")?.link ?? null;
 }
 
 export default function MalfiniProductCard({
@@ -27,20 +23,16 @@ export default function MalfiniProductCard({
   minPrice,
   popular = false,
 }: MalfiniProductCardProps) {
-  // Only variants with a front image — mirrors the filter used on the detail page.
-  const visibleVariants = product.variants.filter((v) =>
-    v.images.some((i) => i.viewCode === "a"),
-  );
+  // The card holds only the variants with a front image, as the detail page shows them.
+  const visibleVariants = product.variants;
   const defaultVariant = visibleVariants[0] ?? null;
 
-  const [hoveredVariant, setHoveredVariant] = useState<MalfiniVariant | null>(null);
+  const [hoveredVariant, setHoveredVariant] = useState<MalfiniCardVariant | null>(null);
 
   // Férfi / Női / Gyerek / Uniszex — local products (mugs etc.) have no gender and show none.
   const genderLabel = product.genderCode ? GENDER_LABELS[product.genderCode] : undefined;
 
-  const imageUrl = getFrontImage(hoveredVariant ?? defaultVariant ?? product.variants[0])
-    ?? getFrontImage(defaultVariant ?? product.variants[0])
-    ?? null;
+  const imageUrl = (hoveredVariant ?? defaultVariant)?.frontImage ?? null;
 
   return (
     <Link

@@ -276,23 +276,37 @@ Deleting an `Order` row does **not** cascade to `Design` or Storage — the FK i
 
 ---
 
-## Redis Cache Architecture
+## Malfini catalogue copy
 
-Two-level cache for the Malfini product catalog (~10MB):
+The webshop never calls the Malfini catalogue or price endpoints on a customer request.
+A sync copies them into our own Postgres tables, and every page reads from there:
 
 ```
-Request → L1: module-level cache (per instance, 1h TTL, ~0ms)
-               ↓ MISS
-           L2: Upstash Redis (shared across all instances, 25h TTL, ~5ms)
-               ↓ MISS (first deploy or Redis flush)
-           Malfini API (~25s) → writes to L1 + L2
+Malfini API ──(daily cron + admin button)──▶ MalfiniProduct / MalfiniSku ──▶ pages (ISR)
 ```
 
-- `lib/redis.ts`: `getRedisClient()` — lazy singleton, returns `null` if env vars missing (graceful fallback)
-- `REDIS_KEY_CATALOG = "malfini:catalog:hu"`, `REDIS_CATALOG_TTL_SECONDS = 90000` (25h)
-- `warmupMalfiniCache()` — always fetches fresh + writes both caches; called by `/api/warmup`
-- Vercel cron at 05:00 UTC daily → keeps Redis warm with 1h overlap before expiry
-- After first production deploy: visit `/api/warmup` once manually with `Authorization: Bearer {CRON_SECRET}`
+- `lib/malfini/sync.ts` `syncMalfiniCatalog()`: discovers the product codes from the stock
+  and price lists, fetches the products 20 codes per call (4 in parallel), stores every
+  product (`data` = full record, `card` = the slice a product card needs) and every SKU
+  (lowest-tier net cost, summed stock). Products Malfini drops are deleted only after a
+  complete run. Measured 2026-12-08: ~30 s for 391 products; the unfiltered
+  `/api/v4/product` call took 72 s and returns 504 under load, hence the batches.
+- Runs: Vercel cron `/api/cron/malfini-sync` daily at 03:00 UTC (Hobby: once a day, ±59 min),
+  and Admin → Termékek → Malfini katalógus → "Szinkronizálás most" (`/api/admin/malfini-sync`).
+  Each run is logged in `MalfiniSyncRun`.
+- `lib/malfini/catalog.ts`: the reads. Listings read only the `card` column (~330 KB for all
+  sold products vs ~6.7 MB of full records): this keeps Supabase egress low.
+- Stock is the exception: product pages and the designer ask Malfini live for one product
+  (cached 5 min) and fall back to the synced `stockQty` if Malfini does not answer.
+- Storefront pages are ISR, rebuilt on demand: the sync and the admin's product/price
+  changes call `revalidateStorefront()` (`lib/revalidateStorefront.ts`).
+- Functions run in `fra1` (vercel.json `regions`), next to the Supabase database (eu-central-1).
+- Visibility: the admin switches each sold product on or off (Admin → Malfini katalógus,
+  `ShownMalfiniProduct`; no row = hidden, so new Malfini products start hidden). A hidden
+  product is not listed, its page is a 404, the designer redirects away, checkout rejects
+  it, and hiding also removes it from the featured list and the popular row. Customer
+  pages use `getShownProduct` / `getStorefrontCards`; `getProduct` (any product) is for
+  the admin, pricing and shipping.
 
 ---
 
@@ -537,9 +551,8 @@ Hence 100. The admin screen warns above grid 400.
 **Local products:** `Variant.price` is the admin-entered gross price and is used verbatim —
 no árrés applied. Editable per variant on the product page, as before.
 
-**Caching:** costs come from `getMalfiniCostMap()` — L1 module (1h) + Redis (25h), warmed by
-the daily `/api/warmup` cron. Not ISR: the raw `/product/prices` response is ~3.7 MB, past the
-2 MB ISR limit. The *derived* SKU→cost map is what gets cached.
+**Source:** costs come from `getMalfiniCostMap(skus)`, which reads `MalfiniSku.costPrice` for
+just the SKUs asked for. The daily Malfini sync fills it (see "Malfini catalogue copy").
 
 ### Print fee
 
