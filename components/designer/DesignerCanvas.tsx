@@ -518,9 +518,14 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
       let isMounted = true;
 
       const init = async () => {
-        const { Canvas, IText, Rect } = await import("fabric");
+        const { Canvas, IText, Rect, config } = await import("fabric");
 
         if (!isMounted || !canvasElRef.current) return;
+
+        // On desktop the canvas is shown enlarged (CSS scale, up to 2×, ScaledCanvasWrapper),
+        // so it draws at twice the screen's pixel ratio to stay sharp. Display only: the
+        // object coordinates, the saved design and the toDataURL exports are unaffected.
+        config.configure({ devicePixelRatio: Math.max(window.devicePixelRatio || 1, 1) * 2 });
 
         const canvas = new Canvas(canvasElRef.current, {
           width: CANVAS_WIDTH,

@@ -114,7 +114,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-const TILE = "relative overflow-hidden rounded-3xl sm:rounded-[28px]";
+// Every tile, white or coloured, casts the same soft card shadow.
+const TILE = `relative overflow-hidden rounded-3xl sm:rounded-[28px] ${CARD_SHADOW}`;
 const LIFT =
   "transition-transform duration-200 hover:-translate-y-[3px] motion-reduce:transition-none";
 
@@ -430,7 +431,42 @@ const SECTION_GAP = "mt-2.5 sm:mt-4";
 const TITLED_SECTION_GAP = "mt-8 sm:mt-10";
 
 function Section({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`mx-auto max-w-layout px-4 ${className}`}>{children}</section>;
+  return <section className={`mx-auto max-w-wide px-4 ${className}`}>{children}</section>;
+}
+
+// The company-order tile. On wide screens a page with two intro tiles shows it as the
+// third tile of that row (inIntroRow); the one in the FAQ row is then hidden.
+function CompanyTile({
+  className = "",
+  matchTile = false,
+}: {
+  className?: string;
+  matchTile?: boolean;
+}) {
+  return (
+    <Link
+      href="/megrendelo-lap"
+      data-match-tile={matchTile ? true : undefined}
+      className={`${TILE} ${LIFT} min-h-[200px] flex-col justify-between gap-6 bg-brand-violet p-6 text-white sm:p-8 2xl:rounded-[32px] 2xl:p-10 ${className}`}
+    >
+      {/* A corner triangle, as on the home page's colour tiles. */}
+      <span
+        aria-hidden="true"
+        className="absolute -bottom-12 -right-12 h-[190px] w-[190px] bg-white/[0.14] [clip-path:polygon(100%_0,100%_100%,0_100%)]"
+      />
+      <span className="relative">
+        <span className="block text-[26px] font-black leading-tight tracking-[-0.02em] sm:text-[30px]">
+          Céges vagy csapatrendelés?
+        </span>
+        <span className="mt-2.5 block text-base font-semibold leading-normal">
+          Nagyobb tételhez töltsd ki a megrendelő lapot.
+        </span>
+      </span>
+      <span className="relative flex justify-end">
+        <ArrowCircle className="bg-white text-brand-violet" />
+      </span>
+    </Link>
+  );
 }
 
 export default async function LandingPage({ params }: Props) {
@@ -443,6 +479,8 @@ export default async function LandingPage({ params }: Props) {
   const title = plainHeading(page.heading);
   const heading = headingParts(page.heading);
   const { lead, sections } = parseIntro(page.intro);
+  // Two intro tiles: on wide screens the company tile joins them as a row of three.
+  const companyInIntroRow = sections.length === 2;
   const label = categoryLabel(page);
   const categoryHref = productsCategoryHref(page.category);
 
@@ -529,16 +567,16 @@ export default async function LandingPage({ params }: Props) {
       {sections.length > 0 && (
         <Section className={SECTION_GAP}>
           <div
-            className={`grid gap-2.5 sm:gap-4 ${sections.length > 1 ? "md:grid-cols-2" : ""} ${
+            className={`grid gap-2.5 sm:gap-4 2xl:gap-5 ${sections.length > 1 ? "md:grid-cols-2" : ""} ${
               sections.length > 2 ? "lg:grid-cols-3" : ""
-            }`}
+            } ${companyInIntroRow ? "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,0.9fr)]" : ""}`}
           >
             {sections.map((section, i) => {
               const tone = i === 0 ? TONE.dark : TONE.light;
               return (
                 <div
                   key={i}
-                  className={`${TILE} space-y-4 p-6 sm:p-10 ${
+                  className={`${TILE} space-y-4 p-6 sm:p-10 2xl:rounded-[32px] ${
                     i === 0 ? "bg-charcoal-dark" : `bg-white ${CARD_SHADOW}`
                   }`}
                 >
@@ -553,16 +591,17 @@ export default async function LandingPage({ params }: Props) {
                 </div>
               );
             })}
+            {companyInIntroRow && <CompanyTile className="hidden xl:flex" />}
           </div>
         </Section>
       )}
 
       {popularCount > 0 && (
-        <Section className={TITLED_SECTION_GAP}>
-          <h2 className="mb-3.5 text-[28px] font-black tracking-[-0.03em] text-charcoal-dark sm:text-[32px]">
+        <Section className={`${TITLED_SECTION_GAP} 2xl:mt-14`}>
+          <h2 className="mb-3.5 text-[28px] font-black tracking-[-0.03em] text-charcoal-dark sm:text-[32px] 2xl:mb-5 2xl:text-[40px]">
             Népszerű {label.toLowerCase()}
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 2xl:gap-5">
             {malfini.map(({ product, minPrice }) => (
               <MalfiniProductCard
                 key={product.code}
@@ -578,7 +617,12 @@ export default async function LandingPage({ params }: Props) {
               href={categoryHref}
               className={`${TILE} ${LIFT} flex min-h-[200px] flex-col justify-between gap-4 bg-brand-blue p-5 text-white sm:p-6`}
             >
-              <span>
+              {/* A magenta corner, as on the products page band. */}
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-12 -right-12 h-[170px] w-[170px] bg-brand-violet [clip-path:polygon(100%_0,100%_100%,0_100%)]"
+              />
+              <span className="relative">
                 <span className="block text-[22px] font-black leading-tight tracking-[-0.02em] sm:text-[26px]">
                   Teljes kínálat
                 </span>
@@ -586,7 +630,7 @@ export default async function LandingPage({ params }: Props) {
                   {label} szűréssel és kereséssel.
                 </span>
               </span>
-              <span className="flex justify-end">
+              <span className="relative flex justify-end">
                 <ArrowCircle className="bg-white text-brand-blue" />
               </span>
             </Link>
@@ -594,38 +638,34 @@ export default async function LandingPage({ params }: Props) {
         </Section>
       )}
 
-      <Section className={SECTION_GAP}>
+      <Section className={`${SECTION_GAP} ${companyInIntroRow ? "2xl:mt-14" : ""}`}>
         <ClosedFaqHeight
-          className={`grid gap-2.5 sm:gap-4 ${page.faq.length > 0 ? "lg:grid-cols-3" : ""}`}
+          className={`grid gap-2.5 sm:gap-4 2xl:gap-5 ${page.faq.length > 0 ? "lg:grid-cols-3" : ""}`}
         >
-          <Link
-            href="/megrendelo-lap"
-            data-match-tile
-            className={`${TILE} ${LIFT} flex min-h-[200px] flex-col justify-between gap-6 bg-brand-violet p-6 text-white sm:p-8`}
-          >
-            <span>
-              <span className="block text-[26px] font-black leading-tight tracking-[-0.02em] sm:text-[30px]">
-                Céges vagy csapatrendelés?
-              </span>
-              <span className="mt-2.5 block text-base font-semibold leading-normal">
-                Nagyobb tételhez töltsd ki a megrendelő lapot.
-              </span>
-            </span>
-            <span className="flex justify-end">
-              <ArrowCircle className="bg-white text-brand-violet" />
-            </span>
-          </Link>
+          <CompanyTile matchTile className={`flex ${companyInIntroRow ? "xl:hidden" : ""}`} />
           {page.faq.length > 0 && (
             <div
               data-faq-card
-              className={`${TILE} self-start bg-white p-6 sm:p-8 lg:col-span-2 ${CARD_SHADOW}`}
+              className={`${TILE} self-start bg-white p-6 sm:p-8 lg:col-span-2 2xl:rounded-[32px] ${CARD_SHADOW} ${
+                companyInIntroRow
+                  ? "xl:col-span-3 xl:grid xl:grid-cols-[260px_minmax(0,1fr)] xl:gap-10 xl:p-10 2xl:grid-cols-[340px_minmax(0,1fr)]"
+                  : ""
+              }`}
             >
-              <h2 className="text-[26px] font-black tracking-[-0.02em] text-charcoal-dark">
+              <h2 className="text-[26px] font-black tracking-[-0.02em] text-charcoal-dark 2xl:text-[34px]">
                 Gyakori kérdések
               </h2>
-              <div className="mt-2">
+              {/* Wide, full-width card: the questions run in two columns. */}
+              <div
+                className={`mt-2 ${companyInIntroRow ? "xl:mt-0 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-12" : ""}`}
+              >
                 {page.faq.map((item, i) => (
-                  <details key={i} className="group border-t border-[#f0f1f3] first:border-t-0">
+                  <details
+                    key={i}
+                    className={`group border-t border-[#f0f1f3] first:border-t-0 ${
+                      companyInIntroRow ? "xl:[&:nth-child(2)]:border-t-0" : ""
+                    }`}
+                  >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-charcoal-dark [&::-webkit-details-marker]:hidden">
                       {item.question}
                       <span

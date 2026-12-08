@@ -7,6 +7,7 @@ import { useCartStore } from "@/lib/cart/cartStore";
 import type { ProductWithVariants } from "@/lib/services/product";
 import { productsCategoryHref } from "@/lib/shop/productList";
 import ProductDetailLayout, {
+  DETAIL_FACTS,
   DetailActions,
   OPTION_ASIDE_CLASS,
   OptionLabel,
@@ -15,6 +16,14 @@ import ProductDetailLayout, {
   sizeClass,
   swatchClass,
 } from "@/components/shop/ProductDetailLayout";
+
+// What the "Így készül a …" card calls the product, by its (admin-entered) category.
+function processNoun(category: string | null): string {
+  const c = (category ?? "").toLowerCase();
+  if (c.startsWith("bögr")) return "bögréd";
+  if (c.startsWith("párn")) return "párnád";
+  return "terméked";
+}
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
@@ -107,6 +116,26 @@ export default function ProductDetails({
       }
       features={features}
       docs={[]}
+      facts={DETAIL_FACTS}
+      process={
+        product.mockupType
+          ? {
+              title: `Így készül a ${processNoun(product.category)}`,
+              steps: [
+                // Only the choices this product offers.
+                colors.length > 1 && sizesForColor.length > 1
+                  ? "Szín és méret kiválasztása"
+                  : colors.length > 1
+                    ? "Szín kiválasztása"
+                    : sizesForColor.length > 1
+                      ? "Méret kiválasztása"
+                      : "Termék kiválasztása",
+                "Tervezés a Tervezőben",
+                "Gyártás és szállítás",
+              ],
+            }
+          : undefined
+      }
     >
       {colors.length > 1 && (
         <div className="mb-6">

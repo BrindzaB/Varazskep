@@ -21,6 +21,24 @@
   }
 }
 
+@layer components {
+  /* The shop's content width: max-w-layout (1200px) below 1280px, then wider on
+     large monitors so the tiles and grids use the room. Hero copy stays narrow. */
+  .max-w-wide {
+    max-width: 1200px;
+  }
+  @media (min-width: 1280px) {
+    .max-w-wide {
+      max-width: 1360px;
+    }
+  }
+  @media (min-width: 1536px) {
+    .max-w-wide {
+      max-width: 1600px;
+    }
+  }
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;

@@ -2,7 +2,8 @@
 // category. Ranked: the admin's popular list first, then catalogue order (stable sort).
 // Malfini products are ranked in the database query: lib/malfini/catalog.ts getSimilarCards.
 
-export const SIMILAR_LIMIT = 4;
+// Six: one full row on wide screens, two rows of three on tablets, three of two on phones.
+export const SIMILAR_LIMIT = 6;
 
 function rank<T>(items: T[], score: (item: T) => number): T[] {
   return items

@@ -21,6 +21,7 @@ import ProductDetailLayout, {
   sizeClass,
   swatchClass,
   type DetailDoc,
+  DETAIL_FACTS,
 } from "@/components/shop/ProductDetailLayout";
 
 interface MalfiniProductDetailsProps {
@@ -31,11 +32,22 @@ interface MalfiniProductDetailsProps {
   popular?: boolean;
 }
 
-// Malfini photo views the page offers; "b" only where the colour has a back photo.
+// Malfini photo views the page offers, each only where the colour has that photo:
+// a = front, b = back, c = side (three-quarter) view.
 const VIEWS = [
   { key: "a", label: "Elöl" },
   { key: "b", label: "Hátul" },
+  { key: "c", label: "Oldalt", thumbOnly: true },
 ];
+
+// What the "Így készül a …" card calls the product, by storefront category.
+const PROCESS_NOUN: Record<string, string> = {
+  "t-shirts": "pólód",
+  sweatshirts: "pulóvered",
+  "polo-shirts": "galléros pólód",
+  "gym-bags": "tornazsákod",
+  "tote-bags": "vászontáskád",
+};
 
 function viewImage(variant: MalfiniVariant, viewCode: string): string | null {
   return variant.images.find((i) => i.viewCode === viewCode)?.link ?? null;
@@ -83,7 +95,10 @@ export default function MalfiniProductDetails({
     : "";
 
   // The views this colour has a photo for; a missing back photo falls back to the front.
-  const views = VIEWS.filter((v) => viewImage(selectedVariant, v.key));
+  const views = VIEWS.flatMap((v) => {
+    const thumbUrl = viewImage(selectedVariant, v.key);
+    return thumbUrl ? [{ ...v, thumbUrl }] : [];
+  });
   const frontImage = viewImage(selectedVariant, "a");
   const imageUrl = viewImage(selectedVariant, view) ?? frontImage;
 
@@ -141,6 +156,15 @@ export default function MalfiniProductDetails({
       }
       features={features}
       docs={docs}
+      facts={DETAIL_FACTS}
+      process={
+        hasDesigner
+          ? {
+              title: `Így készül a ${PROCESS_NOUN[malfiniCategoryKey(product)] ?? "terméked"}`,
+              steps: ["Szín és méret kiválasztása", "Tervezés a Tervezőben", "Gyártás és szállítás"],
+            }
+          : undefined
+      }
     >
       {variantsWithImage.length > 1 && (
         <div className="mb-6">

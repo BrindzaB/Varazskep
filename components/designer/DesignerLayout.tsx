@@ -51,9 +51,15 @@ import type {
 } from "@/lib/malfini/types";
 
 // ── Canvas scaling wrapper ────────────────────────────────────────────────────
-// Shrinks the canvas to fit the available container width on narrow screens.
+// Phones and tablets: shrinks the canvas to the container's width (never above 1:1).
+// Desktop (lg+, the full-window workbench): the wrapper fills the stage and the canvas is
+// scaled to fit both its width and height, up to MAX_CANVAS_SCALE. Only the on-screen
+// size changes: the canvas keeps its 500px coordinates, and DesignerCanvas renders at a
+// higher pixel ratio so the enlarged view stays sharp.
 // Uses ResizeObserver so it reacts to layout changes without a window resize listener.
-// On desktop (container ≥ CANVAS_WIDTH) scale === 1 — no visual change.
+const MAX_CANVAS_SCALE = 2;
+const FILL_QUERY = "(min-width: 1024px)";
+
 function ScaledCanvasWrapper({
   children,
   canvasHeight = CANVAS_HEIGHT,
@@ -62,32 +68,47 @@ function ScaledCanvasWrapper({
   canvasHeight?: number;
 }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const [containerWidth, setContainerWidth] = useState(CANVAS_WIDTH);
+  const [box, setBox] = useState({ width: CANVAS_WIDTH, height: canvasHeight });
+  const [fill, setFill] = useState(false);
 
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el) return;
     const ro = new ResizeObserver(([entry]) => {
-      setContainerWidth(entry.contentRect.width);
+      setBox({ width: entry.contentRect.width, height: entry.contentRect.height });
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const scale = Math.min(1, containerWidth / CANVAS_WIDTH);
+  useEffect(() => {
+    const media = window.matchMedia(FILL_QUERY);
+    const update = () => setFill(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  const scale = fill
+    ? Math.max(
+        0.1,
+        Math.min(box.width / CANVAS_WIDTH, box.height / canvasHeight, MAX_CANVAS_SCALE),
+      )
+    : Math.min(1, box.width / CANVAS_WIDTH);
   // margin: auto doesn't center an element wider than its container — compute the
-  // translateX offset explicitly so the scaled canvas is always perfectly centered.
-  const offsetX = (containerWidth - CANVAS_WIDTH * scale) / 2;
+  // offsets explicitly so the scaled canvas is always perfectly centered.
+  const offsetX = (box.width - CANVAS_WIDTH * scale) / 2;
+  const offsetY = fill ? Math.max(0, (box.height - canvasHeight * scale) / 2) : 0;
 
   return (
     <div
       ref={wrapperRef}
-      className="w-full overflow-hidden"
-      style={{ height: canvasHeight * scale }}
+      className={fill ? "absolute inset-x-0 inset-y-4 overflow-hidden" : "w-full overflow-hidden"}
+      style={fill ? undefined : { height: canvasHeight * scale }}
     >
       <div
         style={{
-          transform: `translateX(${offsetX}px) scale(${scale})`,
+          transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale})`,
           transformOrigin: "top left",
           width: CANVAS_WIDTH,
         }}

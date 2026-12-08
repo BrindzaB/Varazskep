@@ -59,11 +59,12 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
           onChange={setActiveCategory}
         />
       )}
-      {/* The grid is a square window onto the motifs, so exactly 2×2 (phones) or 3×3
-          tiles show at a time and the rest scroll. From sm up the square takes the
-          panel's free height and is centred across its width. */}
+      {/* Phones and tablets: the grid is a square window onto the motifs, so exactly
+          2×2 or 3×3 tiles show at a time and the rest scroll; the square takes the panel's
+          free height and is centred across its width. Desktop: the wide panel fills with
+          as many large tiles per row as fit, and scrolls down. */}
       <div className="mt-3 sm:flex sm:min-h-0 sm:flex-1 sm:justify-center">
-        <ul className="grid aspect-square w-full grid-cols-2 content-start gap-2 overflow-y-auto sm:h-full sm:w-auto sm:max-w-full sm:grid-cols-3 sm:gap-3">
+        <ul className="grid aspect-square w-full grid-cols-2 content-start gap-2 overflow-y-auto sm:h-full sm:w-auto sm:max-w-full sm:grid-cols-3 sm:gap-3 lg:aspect-auto lg:w-full lg:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] lg:gap-4 lg:pr-1 2xl:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
         {visibleItems.map((item) => (
           <li key={item.id}>
             <button
@@ -71,7 +72,7 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
               onClick={() => onSelect(item.svgUrl, item.darkSvgUrl ?? null)}
               title={item.name}
               aria-label={item.name}
-              className="flex aspect-square w-full items-center justify-center rounded-2xl bg-surface p-[14%] transition-shadow hover:shadow-[inset_0_0_0_2px_#0fa0e4]"
+              className="flex aspect-square w-full items-center justify-center rounded-2xl bg-surface p-[12%] lg:rounded-[22px] transition-shadow hover:shadow-[inset_0_0_0_2px_#0fa0e4]"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={item.svgUrl} alt="" className="h-full w-full object-contain" />

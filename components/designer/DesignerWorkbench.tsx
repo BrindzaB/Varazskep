@@ -55,12 +55,14 @@ export default function DesignerWorkbench({
   const toggle = (next: Tool) => setTool((current) => (current === next ? null : next));
 
   return (
-    <div className="px-4 py-5 lg:py-6">
-      <div className="mx-auto grid max-w-layout grid-cols-1 gap-4 lg:grid-cols-[84px_minmax(0,1fr)_330px] lg:gap-5">
+    // From lg up the workbench fills the window under the site header (73px): the rail and
+    // the product panel are flush white columns at the edges, the canvas stage takes the rest.
+    <div className="px-4 py-5 lg:h-[calc(100dvh-73px)] lg:p-0">
+      <div className="mx-auto grid max-w-layout grid-cols-1 gap-4 lg:h-full lg:max-w-none lg:grid-cols-[96px_minmax(0,1fr)_340px] lg:gap-0 xl:grid-cols-[104px_minmax(0,1fr)_380px]">
         <nav
           aria-label="Tervezőeszközök"
           // Phones: a capsule kept in view just under the sticky site header (73px).
-          className={`sticky top-[81px] z-20 grid grid-cols-4 gap-1 self-start rounded-full bg-white p-1.5 lg:static lg:grid-cols-1 lg:rounded-3xl lg:px-1.5 lg:py-2.5 ${CARD_SHADOW}`}
+          className={`sticky top-[81px] z-20 grid grid-cols-4 gap-1 self-start rounded-full bg-white p-1.5 lg:static lg:h-full lg:grid-cols-1 lg:content-start lg:gap-2 lg:rounded-none lg:border-r lg:border-border-light lg:px-2 lg:py-4 lg:shadow-none ${CARD_SHADOW}`}
         >
           <RailLink href="/designer" label="Termék" icon={ICONS.bag} />
           <RailButton
@@ -88,11 +90,13 @@ export default function DesignerWorkbench({
 
         <section
           aria-label="Vászon"
-          className={`relative flex min-w-0 flex-col rounded-3xl bg-white p-4 sm:p-5 ${CARD_SHADOW}`}
+          // Desktop: a flush white stage instead of the card (the product photos have a white
+          // ground, so they blend in); the canvas grows to fill it.
+          className={`relative flex min-w-0 flex-col rounded-3xl bg-white p-4 sm:p-5 lg:h-full lg:min-h-0 lg:rounded-none lg:shadow-none xl:p-6 ${CARD_SHADOW}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">{stageTop}</div>
 
-          <div className="my-auto w-full py-4">{canvas}</div>
+          <div className="relative my-auto w-full py-4 lg:my-0 lg:min-h-0 lg:flex-1">{canvas}</div>
           {stageBelow}
 
           {/* Desktop keeps a fixed slot: the canvas is centred in the card, so a toolbar
@@ -108,7 +112,8 @@ export default function DesignerWorkbench({
               // is a small corner card on desktop.
               className={`flex flex-col rounded-3xl bg-white p-4 lg:p-5 ${
                 tool === "clip"
-                  ? "absolute inset-x-3 top-3 z-30 sm:bottom-3"
+                  ? // Desktop: a wide panel down the stage's left edge, beside the rail.
+                    "absolute inset-x-3 top-3 z-30 sm:bottom-3 lg:right-auto lg:w-[820px] lg:max-w-[calc(100%-24px)] 2xl:w-[1040px] 2xl:p-6"
                   : "absolute inset-x-3 top-3 z-30 lg:right-auto lg:w-[340px] lg:max-w-[calc(100%-24px)]"
               } ${CARD_SHADOW}`}
             >
@@ -139,7 +144,9 @@ export default function DesignerWorkbench({
           )}
         </section>
 
-        <aside className={`flex min-w-0 flex-col gap-5 rounded-3xl bg-white p-5 lg:p-6 ${CARD_SHADOW}`}>
+        <aside
+          className={`flex min-w-0 flex-col gap-5 rounded-3xl bg-white p-5 lg:h-full lg:overflow-y-auto lg:rounded-none lg:border-l lg:border-border-light lg:p-6 lg:shadow-none ${CARD_SHADOW}`}
+        >
           {side}
         </aside>
       </div>

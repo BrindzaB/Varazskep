@@ -41,7 +41,12 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl backdrop-saturate-150">
-      <div className="mx-auto flex h-[72px] max-w-layout items-center justify-between gap-4 px-4">
+      {/* In the designer the bar spans the window, like the full-window workbench under it. */}
+      <div
+        className={`mx-auto flex h-[72px] max-w-wide items-center justify-between gap-4 px-4 ${
+          isActive(pathname, "/designer") ? "lg:max-w-none lg:px-6" : ""
+        }`}
+      >
         <Link href="/" aria-label="Varázskép főoldal" className="flex-none">
           <Image
             src="/Fekvo-logo.svg"

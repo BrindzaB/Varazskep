@@ -31,7 +31,8 @@ const STEPS = [
 ];
 const STEP_DOT = ["bg-brand-blue text-white", "bg-brand-violet text-white", "bg-white text-charcoal-dark"];
 
-const TILE = "relative overflow-hidden rounded-3xl sm:rounded-[28px]";
+// Every tile, white or coloured, casts the same soft card shadow.
+const TILE = `relative overflow-hidden rounded-3xl sm:rounded-[28px] ${CARD_SHADOW}`;
 const LIFT = "transition-transform duration-200 hover:-translate-y-[3px] motion-reduce:transition-none";
 
 // The category tiles open the category's landing page (Admin → Céloldalak) once one is
@@ -87,15 +88,15 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto mt-9 grid max-w-layout grid-cols-2 gap-2.5 px-4 sm:mt-14 sm:gap-4 lg:grid-cols-4">
+      <section className="mx-auto mt-9 grid max-w-wide grid-cols-2 gap-2.5 px-4 sm:mt-14 sm:gap-4 lg:grid-cols-4 2xl:gap-5">
         {/* Media tile: today the hero photo, later a campaign banner or a video. */}
-        <div className={`${TILE} col-span-2 aspect-[4/5] bg-[#e7e7e7] sm:aspect-[16/10] lg:col-span-3 lg:row-span-2 lg:aspect-auto lg:min-h-[470px]`}>
+        <div className={`${TILE} col-span-2 aspect-[4/5] bg-[#e7e7e7] sm:aspect-[16/10] lg:col-span-3 lg:row-span-2 lg:aspect-auto lg:min-h-[470px] xl:min-h-[540px] 2xl:min-h-[620px] 2xl:rounded-[32px]`}>
           <Image
             src="/images/hero-bg2.jpg"
             alt="Varázskép termékek: bögre, póló, vászontáska"
             fill
             priority
-            sizes="(min-width: 1024px) 900px, 100vw"
+            sizes="(min-width: 1536px) 1200px, (min-width: 1024px) 900px, 100vw"
             className="object-cover object-[96%_50%] lg:object-right"
           />
           <Link
@@ -142,13 +143,16 @@ export default async function HomePage() {
         <PhotoTile href={pillowsHref} src="/images/Termekek_parna.jpg" label="Párnák" />
         <PhotoTile href={bagsHref} src="/images/Termekek_vaszontaska.jpg" label="Táskák" />
 
-        <div className={`${TILE} col-span-2 bg-charcoal-dark p-[18px] text-white sm:p-6 lg:col-span-4`}>
-          <h2 className="text-lg font-extrabold leading-tight text-white sm:text-[22px]">Hogyan működik?</h2>
-          <ol className="mt-4 grid gap-2 sm:mt-[18px] sm:grid-cols-3 sm:gap-3">
+        <div className={`${TILE} col-span-2 bg-charcoal-dark p-[18px] text-white sm:p-6 lg:col-span-4 xl:flex xl:items-center xl:gap-6 xl:p-8 2xl:rounded-[32px] 2xl:p-10`}>
+          {/* Wide screens: the title sits left of the steps. */}
+          <h2 className="relative text-lg font-extrabold leading-tight text-white sm:text-[22px] xl:w-[220px] xl:flex-none xl:text-[28px] 2xl:w-[280px] 2xl:text-[34px]">
+            Hogyan működik?
+          </h2>
+          <ol className="relative mt-4 grid gap-2 sm:mt-[18px] sm:grid-cols-3 sm:gap-3 xl:mt-0 xl:flex-1 2xl:gap-5">
             {STEPS.map((step, i) => (
               <li
                 key={step.title}
-                className="flex items-center gap-3 rounded-[18px] bg-white/[0.07] px-3 py-2.5 sm:block sm:p-3.5 lg:flex lg:gap-3.5 lg:px-4"
+                className="flex items-center gap-3 rounded-[18px] bg-white/[0.07] px-3 py-2.5 sm:block sm:p-3.5 lg:flex lg:gap-3.5 lg:px-4 2xl:rounded-[22px] 2xl:p-5"
               >
                 <span
                   className={`grid h-[30px] w-[30px] flex-none place-items-center rounded-full text-[13px] font-bold sm:mb-2.5 lg:mb-0 ${STEP_DOT[i]}`}
@@ -165,13 +169,15 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-layout px-4">
-        <div className="pt-11 sm:pt-16">
-          <MorePrintsScroller />
+      {/* overflow-x-clip: the scroller runs out to the window's right edge on wide screens. */}
+      <div className="overflow-x-clip">
+      <div className="mx-auto max-w-wide px-4">
+        <div className="pt-11 sm:pt-16 2xl:pt-24">
+          <MorePrintsScroller bleed />
         </div>
 
-        <section className="grid gap-2.5 pb-10 pt-7 sm:gap-4 sm:pb-16 sm:pt-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-charcoal-dark p-[22px] sm:rounded-[28px] sm:px-[30px] sm:py-7">
+        <section className="grid gap-2.5 pb-10 pt-7 sm:gap-4 sm:pb-16 sm:pt-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] 2xl:gap-5">
+          <div className={`flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-charcoal-dark p-[22px] sm:rounded-[28px] sm:px-[30px] sm:py-7 ${CARD_SHADOW}`}>
             <div>
               <h2 className="text-xl font-extrabold text-white">Látogass el hozzánk</h2>
               <p className="mt-1 text-white/70">
@@ -203,6 +209,7 @@ export default async function HomePage() {
             </dl>
           </div>
         </section>
+      </div>
       </div>
     </>
   );
@@ -244,16 +251,16 @@ function ColorTile({
   return (
     <Link
       href={href}
-      className={`${TILE} ${LIFT} flex min-h-[190px] flex-col justify-between p-[18px] text-white sm:min-h-[210px] sm:p-6 ${className}`}
+      className={`${TILE} ${LIFT} flex min-h-[190px] flex-col justify-between p-[18px] text-white sm:min-h-[210px] sm:p-6 2xl:rounded-[32px] 2xl:p-8 ${className}`}
     >
       {/* A corner triangle from the logo's shapes. */}
       <span
         aria-hidden="true"
-        className="absolute -right-9 -top-9 h-[150px] w-[150px] bg-white/[0.14] [clip-path:polygon(0_0,100%_0,100%_100%)]"
+        className="absolute -right-9 -top-9 h-[150px] w-[150px] bg-white/[0.14] [clip-path:polygon(0_0,100%_0,100%_100%)] 2xl:h-[190px] 2xl:w-[190px]"
       />
       <span className="relative">
-        <span className="block text-lg font-extrabold leading-tight sm:text-[22px]">{title}</span>
-        <span className="mt-1.5 block text-sm text-white/90">{text}</span>
+        <span className="block text-lg font-extrabold leading-tight sm:text-[22px] 2xl:text-[30px]">{title}</span>
+        <span className="mt-1.5 block text-sm text-white/90 2xl:text-base">{text}</span>
       </span>
       <span className="relative mt-4 flex items-end justify-between gap-2.5">
         {extra ?? <span />}
@@ -275,20 +282,20 @@ function PhotoTile({
   return (
     <Link
       href={href}
-      className={`${TILE} ${LIFT} group min-h-[170px] bg-white sm:min-h-[240px]`}
+      className={`${TILE} ${LIFT} group min-h-[170px] bg-white sm:min-h-[240px] xl:min-h-[380px] 2xl:min-h-[480px] 2xl:rounded-[32px]`}
     >
       <Image
         src={src}
         alt=""
         fill
-        sizes="(min-width: 1024px) 300px, 50vw"
+        sizes="(min-width: 1536px) 400px, (min-width: 1024px) 340px, 50vw"
         className={`object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none`}
       />
-      <span className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between rounded-full bg-white/95 py-1.5 pl-3 pr-1.5 text-[13px] font-extrabold text-charcoal-dark backdrop-blur sm:inset-x-3.5 sm:bottom-3.5 sm:py-2 sm:pl-4 sm:pr-2 sm:text-[15px]">
+      <span className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between rounded-full bg-white/95 py-1.5 pl-3 pr-1.5 text-[13px] font-extrabold text-charcoal-dark backdrop-blur sm:inset-x-3.5 sm:bottom-3.5 sm:py-2 sm:pl-4 sm:pr-2 sm:text-[15px] 2xl:inset-x-5 2xl:bottom-5 2xl:py-2.5 2xl:pl-6 2xl:pr-2.5 2xl:text-xl">
         {label}
         <span
           aria-hidden="true"
-          className="grid h-6 w-6 place-items-center rounded-full bg-brand-blue text-white sm:h-[30px] sm:w-[30px]"
+          className="grid h-6 w-6 place-items-center rounded-full bg-brand-blue text-white sm:h-[30px] sm:w-[30px] 2xl:h-10 2xl:w-10"
         >
           <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 sm:h-4 sm:w-4">
             <path
