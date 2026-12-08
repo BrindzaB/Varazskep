@@ -138,7 +138,7 @@ export default function ProductDetails({
       }
     >
       {colors.length > 1 && (
-        <div className="mb-6">
+        <div className="mb-5">
           <OptionLabel
             label="Szín"
             aside={<span className={OPTION_ASIDE_CLASS}>{selectedColor}</span>}

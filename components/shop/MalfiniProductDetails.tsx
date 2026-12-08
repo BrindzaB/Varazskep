@@ -167,7 +167,7 @@ export default function MalfiniProductDetails({
       }
     >
       {variantsWithImage.length > 1 && (
-        <div className="mb-6">
+        <div className="mb-5">
           <OptionLabel
             label="Szín"
             aside={<span className={OPTION_ASIDE_CLASS}>{selectedVariant.name}</span>}

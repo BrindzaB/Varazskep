@@ -94,17 +94,19 @@ export default function ProductDetailLayout({
       </nav>
 
       {/* Photo (with its thumbnails) on the left, the white options panel on the right;
-          stacked on phones. */}
-      <section className="mx-auto mt-5 grid max-w-wide grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_540px] 2xl:grid-cols-[minmax(0,1fr)_600px]">
-        <div>{photo}</div>
+          stacked on phones. Desktop: the photo is a square sized from the window height
+          (--ph), so it and the panel fit on one screen; both stretch to the taller of the
+          two, so their lower edges line up. The same 20px gap runs between all the cards. */}
+      <section className="mx-auto mt-5 grid max-w-wide grid-cols-1 gap-5 lg:grid-cols-[auto_minmax(0,1fr)] lg:[--ph:clamp(420px,calc(100dvh-240px),620px)]">
+        <div className="lg:flex">{photo}</div>
 
-        <div className={`flex flex-col gap-[22px] rounded-3xl bg-white p-6 sm:p-8 2xl:rounded-[36px] 2xl:p-9 ${CARD_SHADOW}`}>
+        <div className={`flex flex-col gap-[18px] rounded-3xl bg-white p-6 sm:p-7 2xl:rounded-[32px] ${CARD_SHADOW}`}>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {chips.map((chip, i) => (
                 <span
                   key={chip}
-                  className={`rounded-full px-3 py-1 text-[13px] font-bold ${CHIP_TONES[i % CHIP_TONES.length]}`}
+                  className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${CHIP_TONES[i % CHIP_TONES.length]}`}
                 >
                   {chip}
                 </span>
@@ -112,23 +114,23 @@ export default function ProductDetailLayout({
             </div>
           )}
           <div>
-            <h1 className="text-[2.25rem] font-black leading-none tracking-[-0.04em] text-charcoal-dark sm:text-5xl 2xl:text-[56px]">
+            <h1 className="text-[2rem] font-black leading-tight tracking-[-0.03em] text-charcoal-dark sm:text-[2.5rem]">
               {title}
             </h1>
-            <p className="mt-2.5 text-2xl font-extrabold text-charcoal-dark sm:text-[30px]">
+            <p className="mt-1.5 text-[22px] font-extrabold text-charcoal-dark sm:text-2xl">
               {price !== null && price > 0 ? formatHuf(price) : "-"}
               {priceNote && (
-                <span className="ml-2 text-base font-semibold text-muted">{priceNote}</span>
+                <span className="ml-2 text-sm font-semibold text-muted">{priceNote}</span>
               )}
             </p>
           </div>
           <div>{children}</div>
           {facts && facts.length > 0 && (
-            <div className="grid auto-cols-fr grid-flow-col gap-2.5">
+            <div className="mt-auto grid auto-cols-fr grid-flow-col gap-2.5">
               {facts.map((fact) => (
-                <div key={fact.title} className="rounded-[18px] bg-surface p-3.5">
-                  <b className="block text-[15px] text-charcoal-dark">{fact.title}</b>
-                  <span className="text-[13px] text-muted">{fact.text}</span>
+                <div key={fact.title} className="rounded-2xl bg-surface px-3.5 py-2.5">
+                  <b className="block text-sm text-charcoal-dark">{fact.title}</b>
+                  <span className="text-xs text-muted">{fact.text}</span>
                 </div>
               ))}
             </div>
@@ -139,9 +141,9 @@ export default function ProductDetailLayout({
       {(features.length > 0 || docs.length > 0 || process) && (
         // Up to three cards in a row on wide screens (Jellemzők the widest); with three, on
         // tablets Jellemzők takes a row of its own and the other two share the next.
-        <div className={`mx-auto mt-5 grid max-w-wide grid-cols-1 gap-4 md:grid-cols-2 2xl:gap-5 ${cardCount === 3 ? "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"}`}>
+        <div className={`mx-auto mt-5 grid max-w-wide grid-cols-1 gap-5 md:grid-cols-2 ${cardCount === 3 ? "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"}`}>
           {features.length > 0 && (
-            <section className={`rounded-3xl bg-white p-6 sm:p-8 xl:col-span-1 ${cardCount === 3 ? "md:col-span-2" : ""} 2xl:rounded-[32px] ${CARD_SHADOW}`}>
+            <section className={`rounded-3xl bg-white p-6 sm:p-7 xl:col-span-1 ${cardCount === 3 ? "md:col-span-2" : ""} 2xl:rounded-[32px] ${CARD_SHADOW}`}>
               <h2 className="mb-3.5 text-xl font-extrabold tracking-tight text-charcoal-dark">
                 Jellemzők
               </h2>
@@ -157,7 +159,7 @@ export default function ProductDetailLayout({
           )}
           {docs.length > 0 && (
             // Brand blue, with a corner triangle as on the home tiles.
-            <section className={`relative overflow-hidden rounded-3xl bg-brand-blue p-6 text-white sm:p-8 2xl:rounded-[32px] ${CARD_SHADOW}`}>
+            <section className={`relative overflow-hidden rounded-3xl bg-brand-blue p-6 text-white sm:p-7 2xl:rounded-[32px] ${CARD_SHADOW}`}>
               <span
                 aria-hidden="true"
                 className="absolute -right-10 -top-10 h-[150px] w-[150px] bg-white/[0.14] [clip-path:polygon(0_0,100%_0,100%_100%)]"
@@ -182,7 +184,7 @@ export default function ProductDetailLayout({
             </section>
           )}
           {process && (
-            <section className={`rounded-3xl bg-charcoal-dark p-6 text-white sm:p-8 2xl:rounded-[32px] ${CARD_SHADOW}`}>
+            <section className={`rounded-3xl bg-charcoal-dark p-6 text-white sm:p-7 2xl:rounded-[32px] ${CARD_SHADOW}`}>
               <h2 className="mb-3.5 text-xl font-extrabold tracking-tight text-white">
                 {process.title}
               </h2>
@@ -253,8 +255,8 @@ export function ProductDetailPhoto({
   const switchViews = (views ?? []).filter((v) => !v.thumbOnly);
   const showViews = Boolean(onViewChange) && switchViews.length > 1;
   const main = (
-    // Square on phones, a little wider than tall beside the options panel.
-    <div className={`relative aspect-square w-full overflow-hidden rounded-3xl bg-white lg:aspect-[8/7] 2xl:rounded-[36px] ${CARD_SHADOW}`}>
+    // Square; on desktop --ph wide (set by the layout) and as tall as its row.
+    <div className={`relative aspect-square w-full overflow-hidden rounded-3xl bg-white lg:aspect-auto lg:min-h-[var(--ph)] lg:w-[var(--ph)] lg:flex-none 2xl:rounded-[32px] ${CARD_SHADOW}`}>
       {popular && <span className={PRODUCT_CARD_BADGE_CLASS}>Népszerű</span>}
       {imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -316,9 +318,9 @@ export function ProductDetailPhoto({
   if (!thumbs || !views || !onViewChange) return main;
   return (
     // Phones: the strip under the photo; desktop: a column on its left.
-    <div className="flex flex-col gap-3 lg:flex-row-reverse lg:items-start lg:gap-4">
-      <div className="min-w-0 flex-1">{main}</div>
-      <div className="flex gap-2.5 lg:w-[88px] lg:flex-none lg:flex-col lg:gap-3 2xl:w-[104px]">
+    <div className="flex flex-col gap-3 lg:flex-row-reverse lg:gap-3">
+      {main}
+      <div className="flex gap-2.5 lg:w-[84px] lg:flex-none lg:flex-col lg:gap-3">
         {views.map((v) => {
           const on = v.key === activeView;
           return (
@@ -329,7 +331,7 @@ export function ProductDetailPhoto({
               aria-pressed={on}
               aria-label={v.label}
               title={v.label}
-              className={`aspect-square w-[72px] overflow-hidden rounded-[18px] bg-white p-2 transition-shadow lg:w-full ${
+              className={`aspect-square w-[72px] overflow-hidden rounded-2xl bg-white p-2 transition-shadow lg:w-full ${
                 on
                   ? "ring-2 ring-charcoal-dark"
                   : `${CARD_SHADOW} hover:ring-2 hover:ring-border-medium`
@@ -367,7 +369,7 @@ export function swatchClass(selected: boolean): string {
 }
 
 export function sizeClass(selected: boolean): string {
-  return `h-[44px] min-w-[54px] rounded-full border px-3.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:border-border-light disabled:bg-white disabled:text-[#b3b8bd] disabled:line-through ${
+  return `h-10 min-w-[50px] rounded-full border px-3.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:border-border-light disabled:bg-white disabled:text-[#b3b8bd] disabled:line-through ${
     selected
       ? "border-brand-blue bg-brand-blue text-white"
       : "border-surface bg-surface text-charcoal-dark hover:border-brand-blue"
@@ -391,7 +393,7 @@ export function StockLine({ inStock, sizeLabel }: { inStock: boolean; sizeLabel:
 // flex-1 only side by side: in the stacked phone column it would set the height basis to
 // 0 and squash the 52px buttons to their text height.
 const ACTION_CLASS =
-  "inline-flex h-[56px] flex-none items-center sm:flex-1 justify-center gap-2 whitespace-nowrap rounded-full px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95";
+  "inline-flex h-[50px] flex-none items-center sm:flex-1 justify-center gap-2 whitespace-nowrap rounded-full px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95";
 
 // Kosárba (blue) and the designer (magenta, the shop's second brand colour), side by
 // side; stacked on phones.
@@ -405,7 +407,7 @@ export function DetailActions({
   designerHref: string | null;
 }) {
   return (
-    <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+    <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
       <button
         type="button"
         onClick={onAddToCart}
