@@ -282,7 +282,7 @@ function PhotoTile({
   return (
     <Link
       href={href}
-      className={`${TILE} ${LIFT} group min-h-[170px] bg-white sm:min-h-[240px] xl:min-h-[380px] 2xl:min-h-[480px] 2xl:rounded-[32px]`}
+      className={`${TILE} ${LIFT} group aspect-square bg-white 2xl:rounded-[32px]`}
     >
       <Image
         src={src}
