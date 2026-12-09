@@ -102,6 +102,23 @@ export async function getCategoryLandingHref(
   return row ? `/${row.slug}` : null;
 }
 
+/**
+ * A category's active landing page (one without a gender filter) as a card: its link and
+ * its first picture. Null when there is no such page or it has no picture.
+ */
+export async function getCategoryLandingCard(
+  categoryKind: LandingCategoryKind,
+  category: string,
+): Promise<{ href: string; image: string } | null> {
+  const row = await prisma.landingPage.findFirst({
+    where: { active: true, categoryKind, category, gender: null },
+    orderBy: ORDER,
+    select: { slug: true, heroImages: true },
+  });
+  const image = row ? parseHeroImages(row.heroImages)[0] : undefined;
+  return row && image ? { href: `/${row.slug}`, image: image.url } : null;
+}
+
 /** The admin form's category choices: the clothing categories, then the local ones. */
 export async function getLandingCategoryOptions(): Promise<
   { kind: LandingCategoryKind; value: string; label: string }[]

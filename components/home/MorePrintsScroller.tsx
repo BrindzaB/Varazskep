@@ -5,8 +5,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 
-// Print products the shop makes but the webshop does not sell yet: each card leads to the
-// Termékek page.
+/** A product the webshop sells, shown first and leading to its landing page. */
+export interface AvailablePrint {
+  href: string;
+  /** Its landing page's first picture (an admin upload). */
+  image: string;
+  label: string;
+}
+
+// Print products the shop makes but the webshop (and the order form) cannot take yet, so
+// the cards are marked "Hamarosan" and lead nowhere.
 const PRINTS = [
   { src: "/images/Termekek_puzzle.jpg", label: "Puzzle" },
   { src: "/images/Termekek_vaszonkep.jpg", label: "Vászonkép" },
@@ -26,7 +34,13 @@ const PRINTS = [
 
 // bleed: on wide screens the row runs out to the window's right edge. The page must clip
 // horizontal overflow around it (overflow-x-clip), or 100vw would add a scrollbar.
-export default function MorePrintsScroller({ bleed = false }: { bleed?: boolean }) {
+export default function MorePrintsScroller({
+  available = [],
+  bleed = false,
+}: {
+  available?: AvailablePrint[];
+  bleed?: boolean;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
 
   const scrollBy = (direction: 1 | -1) => {
@@ -41,7 +55,9 @@ export default function MorePrintsScroller({ bleed = false }: { bleed?: boolean 
           <h2 className="text-2xl font-extrabold tracking-tight text-charcoal-dark sm:text-[2rem]">
             Mit nyomtatunk még?
           </h2>
-          <p className="mt-1 text-muted">Plakáttól a névjegykártyáig - kérdezz minket bátran.</p>
+          <p className="mt-1 text-muted">
+            A „Hamarosan” jelölésű termékek rövidesen a webshopban is rendelhetők lesznek.
+          </p>
         </div>
         <div className="hidden flex-none gap-2 sm:flex">
           <ArrowButton label="Előző termékek" onClick={() => scrollBy(-1)} flip />
@@ -54,22 +70,58 @@ export default function MorePrintsScroller({ bleed = false }: { bleed?: boolean 
           bleed ? "xl:mr-[calc(50%-50vw)]" : ""
         }`}
       >
-        {PRINTS.map((item) => (
+        {available.map((item) => (
           <Link
+            key={item.href}
+            href={item.href}
+            className={`group w-[150px] flex-none snap-start overflow-hidden rounded-[22px] bg-white transition-transform duration-200 hover:-translate-y-[3px] motion-reduce:transition-none sm:w-[190px] 2xl:w-[240px] 2xl:rounded-[26px] ${CARD_SHADOW}`}
+          >
+            <div className="relative aspect-square overflow-hidden">
+              {/* Admin uploads live on Supabase, which next/image is not set up for. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={item.image}
+                alt=""
+                loading="lazy"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(.22,.61,.36,1)] group-hover:scale-[1.045] motion-reduce:transition-none"
+              />
+              <Caption>{item.label}</Caption>
+            </div>
+          </Link>
+        ))}
+        {PRINTS.map((item) => (
+          <div
             key={item.label}
-            href="/products"
-            className={`w-[150px] flex-none snap-start overflow-hidden rounded-[22px] bg-white transition-shadow hover:shadow-[0_8px_28px_rgb(16_24_40/0.09)] sm:w-[190px] 2xl:w-[240px] 2xl:rounded-[26px] ${CARD_SHADOW}`}
+            className={`w-[150px] flex-none snap-start overflow-hidden rounded-[22px] bg-white sm:w-[190px] 2xl:w-[240px] 2xl:rounded-[26px] ${CARD_SHADOW}`}
           >
             <div className="relative aspect-square">
               <Image src={item.src} alt="" fill sizes="(min-width: 1536px) 240px, 190px" className="object-cover" />
+              <SoonBadge className="absolute left-2.5 top-2.5 text-[11px] shadow-[0_2px_8px_rgb(16_24_40/0.15)] 2xl:left-3 2xl:top-3 2xl:text-xs" />
+              <Caption>{item.label}</Caption>
             </div>
-            <span className="block px-3.5 pb-3.5 pt-3 text-sm font-bold text-charcoal-dark">
-              {item.label}
-            </span>
-          </Link>
+          </div>
         ))}
       </div>
     </section>
+  );
+}
+
+// The product name sits on the photo as a white pill, like a landing page picture's caption.
+function Caption({ children }: { children: string }) {
+  return (
+    <span className="absolute bottom-2.5 left-2.5 max-w-[calc(100%-20px)] truncate rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-charcoal-dark 2xl:bottom-3 2xl:left-3 2xl:px-3.5 2xl:text-[13px]">
+      {children}
+    </span>
+  );
+}
+
+function SoonBadge({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full bg-brand-violet px-2.5 py-1 font-bold uppercase leading-none tracking-wide text-white ${className}`}
+    >
+      Hamarosan
+    </span>
   );
 }
 
