@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import MorePrintsScroller from "@/components/home/MorePrintsScroller";
+import MorePrintsScroller, { type AvailablePrint } from "@/components/home/MorePrintsScroller";
 import RotatingWord from "@/components/home/RotatingWord";
 import JsonLd from "@/components/seo/JsonLd";
 import { storeJsonLd, websiteJsonLd } from "@/lib/seo";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { productsCategoryHref } from "@/lib/shop/productList";
-import { getCategoryLandingHref } from "@/lib/services/landingPages";
+import { getCategoryLandingCard, getCategoryLandingHref } from "@/lib/services/landingPages";
 import {
   STORE_ADDRESS,
   STORE_ADDRESS_NOTE,
@@ -33,6 +33,11 @@ const STEP_DOT = ["bg-brand-blue text-white", "bg-brand-violet text-white", "bg-
 
 // Every tile, white or coloured, casts the same soft card shadow.
 const TILE = `relative overflow-hidden rounded-3xl sm:rounded-[28px] ${CARD_SHADOW}`;
+const EXTRA_PRINTS = [
+  { category: "polo-shirts", label: "Galléros póló" },
+  { category: "gym-bags", label: "Tornazsák" },
+];
+
 // The three tiles of the second category row share one size.
 const SMALL_TILE = "aspect-square lg:col-span-4 lg:aspect-auto lg:h-[320px] xl:h-[370px] 2xl:h-[440px]";
 // Picture, text and heart: what the designer can place on a product.
@@ -68,6 +73,16 @@ export default async function HomePage() {
     categoryHref("local", "Párnák"),
     categoryHref("malfini", "tote-bags"),
   ]);
+  // Products without a home tile, shown first in the "Mit nyomtatunk még?" row once their
+  // landing page is active and has a picture.
+  const availablePrints = (
+    await Promise.all(
+      EXTRA_PRINTS.map(async ({ category, label }) => {
+        const card = await getCategoryLandingCard("malfini", category);
+        return card ? { ...card, label } : null;
+      }),
+    )
+  ).filter((p): p is AvailablePrint => p !== null);
 
   return (
     <>
@@ -208,7 +223,7 @@ export default async function HomePage() {
       <div className="overflow-x-clip">
       <div className="mx-auto max-w-wide px-4">
         <div className="pt-11 sm:pt-16 2xl:pt-24">
-          <MorePrintsScroller bleed />
+          <MorePrintsScroller available={availablePrints} bleed />
         </div>
 
         <section className="grid gap-2.5 pb-10 pt-7 sm:gap-4 sm:pb-16 sm:pt-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] 2xl:gap-5">
