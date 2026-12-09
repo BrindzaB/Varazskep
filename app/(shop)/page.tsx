@@ -33,6 +33,14 @@ const STEP_DOT = ["bg-brand-blue text-white", "bg-brand-violet text-white", "bg-
 
 // Every tile, white or coloured, casts the same soft card shadow.
 const TILE = `relative overflow-hidden rounded-3xl sm:rounded-[28px] ${CARD_SHADOW}`;
+// The three tiles of the second category row share one size.
+const SMALL_TILE = "aspect-square lg:col-span-4 lg:aspect-auto lg:h-[320px] xl:h-[370px] 2xl:h-[440px]";
+// Picture, text and heart: what the designer can place on a product.
+const DESIGNER_ICONS = [
+  "M4 4h16v16H4zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM20 15l-5-5L4 20",
+  "M5 5h14M12 5v14",
+  "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
+];
 const LIFT = "transition-transform duration-200 hover:-translate-y-[3px] motion-reduce:transition-none";
 
 // The category tiles open the category's landing page (Admin → Céloldalak) once one is
@@ -47,11 +55,12 @@ async function categoryHref(
 }
 
 // Home page: the poster headline with the rotating product word, then a tile grid
-// (media, designer, company order, categories, steps, own photo), the other print
+// (media, designer, company order, five categories, steps), the other print
 // products, and the visit-us strip.
 export default async function HomePage() {
-  const [shirtsHref, mugsHref, pillowsHref, bagsHref] = await Promise.all([
+  const [shirtsHref, sweatersHref, mugsHref, pillowsHref, bagsHref] = await Promise.all([
     categoryHref("malfini", "t-shirts"),
+    categoryHref("malfini", "sweatshirts"),
     categoryHref("local", "Bögrék"),
     categoryHref("local", "Párnák"),
     categoryHref("malfini", "tote-bags"),
@@ -88,25 +97,25 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto mt-9 grid max-w-wide grid-cols-2 gap-2.5 px-4 sm:mt-14 sm:gap-4 lg:grid-cols-4 2xl:gap-5">
-        {/* Media tile: today the hero photo, later a campaign banner or a video. */}
-        <div className={`${TILE} col-span-2 aspect-[4/5] bg-[#e7e7e7] sm:aspect-[16/10] lg:col-span-3 lg:row-span-2 lg:aspect-auto lg:min-h-[470px] xl:min-h-[540px] 2xl:min-h-[620px] 2xl:rounded-[32px]`}>
+      <section className="mx-auto mt-9 grid max-w-wide grid-cols-2 gap-2.5 px-4 sm:mt-14 sm:gap-4 lg:grid-cols-12 2xl:gap-5">
+        {/* Media tile: today the group photo, later a campaign banner or a video. */}
+        <div className={`${TILE} col-span-2 aspect-[16/10] bg-[#e7e7e7] lg:col-span-8 lg:row-span-2 lg:aspect-auto lg:min-h-[440px] xl:min-h-[480px] 2xl:min-h-[520px] 2xl:rounded-[32px]`}>
           <Image
-            src="/images/hero-bg2.jpg"
-            alt="Varázskép termékek: bögre, póló, vászontáska"
+            src="/images/home/hero-products.jpg"
+            alt="Egyedi mintás póló, bögre, vászontáska és párna egy asztalon"
             fill
             priority
-            sizes="(min-width: 1536px) 1200px, (min-width: 1024px) 900px, 100vw"
-            className="object-cover object-[96%_50%] lg:object-right"
+            sizes="(min-width: 1536px) 1060px, (min-width: 1024px) 66vw, 100vw"
+            className="object-cover"
           />
           <Link
             href="/products"
-            className="absolute inset-x-3 bottom-3 flex items-center gap-3.5 rounded-[22px] bg-white/95 py-3 pl-4 pr-3 shadow-[0_8px_28px_rgb(16_24_40/0.09)] backdrop-blur sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-[420px] sm:py-3.5 sm:pl-5"
+            className="absolute inset-x-3 bottom-3 flex items-center gap-3.5 rounded-[22px] bg-white/95 py-3 pl-4 pr-3 shadow-[0_8px_28px_rgb(16_24_40/0.09)] backdrop-blur sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-[440px] sm:py-3.5 sm:pl-5 2xl:bottom-7 2xl:left-7"
           >
             <span className="min-w-0 flex-1">
-              <span className="block font-bold text-charcoal-dark">Ajándék ötletek egy helyen</span>
-              <span className="block text-[13px] leading-snug text-muted">
-                Pólók, bögrék, párnák és táskák saját mintával.
+              <span className="block font-bold text-charcoal-dark 2xl:text-lg">Ajándék ötletek egy helyen</span>
+              <span className="block text-[13px] leading-snug text-muted 2xl:text-sm">
+                Pólók, pulóverek, bögrék, párnák és táskák saját mintával.
               </span>
             </span>
             <GoArrow className="bg-brand-blue text-white" />
@@ -115,17 +124,26 @@ export default async function HomePage() {
 
         <ColorTile
           href="/designer"
-          className="bg-brand-blue"
+          className="bg-brand-blue lg:col-span-4"
           title="Tervező"
           text="Minta, szöveg, saját kép - interaktív tervezővel."
           extra={
             <span className="flex gap-1.5 sm:gap-2" aria-hidden="true">
-              {["★", "T", "♥"].map((m) => (
+              {DESIGNER_ICONS.map((d) => (
                 <span
-                  key={m}
-                  className="grid h-8 w-8 place-items-center rounded-[10px] bg-white/20 text-sm font-black sm:h-10 sm:w-10 sm:rounded-xl"
+                  key={d}
+                  className="grid h-8 w-8 place-items-center rounded-[10px] bg-white/20 sm:h-10 sm:w-10 sm:rounded-xl"
                 >
-                  {m}
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 sm:h-[18px] sm:w-[18px]">
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </span>
               ))}
             </span>
@@ -133,17 +151,30 @@ export default async function HomePage() {
         />
         <ColorTile
           href="/megrendelo-lap"
-          className="bg-brand-violet"
+          className="bg-brand-violet lg:col-span-4"
           title="Céges rendelés?"
           text="Nagyobb tételhez töltsd ki a megrendelő lapot."
         />
 
-        <PhotoTile href={shirtsHref} src="/images/Termekek_polo.jpg" label="Pólók" />
-        <PhotoTile href={mugsHref} src="/images/Termekek_bogre.jpg" label="Bögrék" />
-        <PhotoTile href={pillowsHref} src="/images/Termekek_parna.jpg" label="Párnák" />
-        <PhotoTile href={bagsHref} src="/images/Termekek_vaszontaska.jpg" label="Táskák" />
+        <PhotoTile
+          href={shirtsHref}
+          src="/images/home/polok.jpg"
+          label="Pólók"
+          sub="Uniszex, női és gyerek fazonok"
+          className="col-span-2 aspect-[16/10] lg:col-span-7 lg:aspect-auto lg:h-[380px] xl:h-[440px] 2xl:h-[520px]"
+        />
+        <PhotoTile
+          href={sweatersHref}
+          src="/images/home/pulloverek.jpg"
+          label="Pulóverek"
+          sub="Környakas és kapucnis"
+          className="aspect-square lg:col-span-5 lg:aspect-auto lg:h-[380px] xl:h-[440px] 2xl:h-[520px]"
+        />
+        <PhotoTile href={mugsHref} src="/images/home/bogrek.jpg" label="Bögrék" className={SMALL_TILE} />
+        <PhotoTile href={pillowsHref} src="/images/home/parnak.jpg" label="Párnák" className={SMALL_TILE} />
+        <PhotoTile href={bagsHref} src="/images/home/taskak.jpg" label="Táskák" className={SMALL_TILE} />
 
-        <div className={`${TILE} col-span-2 bg-charcoal-dark p-[18px] text-white sm:p-6 lg:col-span-4 xl:flex xl:items-center xl:gap-6 xl:p-8 2xl:rounded-[32px] 2xl:p-10`}>
+        <div className={`${TILE} col-span-2 bg-charcoal-dark p-[18px] text-white sm:p-6 lg:col-span-12 xl:flex xl:items-center xl:gap-6 xl:p-8 2xl:rounded-[32px] 2xl:p-10`}>
           {/* Wide screens: the title sits left of the steps. */}
           <h2 className="relative text-lg font-extrabold leading-tight text-white sm:text-[22px] xl:w-[220px] xl:flex-none xl:text-[28px] 2xl:w-[280px] 2xl:text-[34px]">
             Hogyan működik?
@@ -274,28 +305,34 @@ function PhotoTile({
   href,
   src,
   label,
+  sub,
+  className,
 }: {
   href: string;
   src: string;
   label: string;
+  sub?: string;
+  className: string;
 }) {
   return (
-    <Link
-      href={href}
-      className={`${TILE} ${LIFT} group aspect-square bg-white 2xl:rounded-[32px]`}
-    >
+    <Link href={href} className={`${TILE} ${LIFT} group bg-white 2xl:rounded-[32px] ${className}`}>
       <Image
         src={src}
         alt=""
         fill
-        sizes="(min-width: 1536px) 400px, (min-width: 1024px) 340px, 50vw"
-        className={`object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none`}
+        sizes="(min-width: 1536px) 940px, (min-width: 1024px) 60vw, 100vw"
+        className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none"
       />
-      <span className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between rounded-full bg-white/95 py-1.5 pl-3 pr-1.5 text-[13px] font-extrabold text-charcoal-dark backdrop-blur sm:inset-x-3.5 sm:bottom-3.5 sm:py-2 sm:pl-4 sm:pr-2 sm:text-[15px] 2xl:inset-x-5 2xl:bottom-5 2xl:py-2.5 2xl:pl-6 2xl:pr-2.5 2xl:text-xl">
-        {label}
+      <span className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-3 rounded-full bg-white/95 py-1.5 pl-3 pr-1.5 text-charcoal-dark backdrop-blur sm:inset-x-3.5 sm:bottom-3.5 sm:py-2 sm:pl-4 sm:pr-2 2xl:inset-x-5 2xl:bottom-5 2xl:py-2.5 2xl:pl-6 2xl:pr-2.5">
+        <span className="flex min-w-0 items-baseline gap-3">
+          <span className="text-[13px] font-extrabold sm:text-[15px] 2xl:text-xl">{label}</span>
+          {sub && (
+            <span className="hidden truncate text-sm text-muted md:inline 2xl:text-[15px]">{sub}</span>
+          )}
+        </span>
         <span
           aria-hidden="true"
-          className="grid h-6 w-6 place-items-center rounded-full bg-brand-blue text-white sm:h-[30px] sm:w-[30px] 2xl:h-10 2xl:w-10"
+          className="grid h-6 w-6 flex-none place-items-center rounded-full bg-brand-blue text-white sm:h-[30px] sm:w-[30px] 2xl:h-10 2xl:w-10"
         >
           <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 sm:h-4 sm:w-4">
             <path

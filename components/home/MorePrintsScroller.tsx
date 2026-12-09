@@ -2,11 +2,10 @@
 
 import { useRef } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 
-// Print products the shop makes but the webshop does not sell yet: each card leads to the
-// Termékek page.
+// Print products the shop makes but the webshop (and the order form) cannot take yet, so
+// the cards are marked "Hamarosan" and lead nowhere.
 const PRINTS = [
   { src: "/images/Termekek_puzzle.jpg", label: "Puzzle" },
   { src: "/images/Termekek_vaszonkep.jpg", label: "Vászonkép" },
@@ -38,10 +37,13 @@ export default function MorePrintsScroller({ bleed = false }: { bleed?: boolean 
     <section>
       <div className="mb-4 flex items-end justify-between gap-3 sm:mb-5">
         <div>
-          <h2 className="text-2xl font-extrabold tracking-tight text-charcoal-dark sm:text-[2rem]">
+          <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-extrabold tracking-tight text-charcoal-dark sm:text-[2rem]">
             Mit nyomtatunk még?
+            <SoonBadge className="text-xs sm:text-[13px]" />
           </h2>
-          <p className="mt-1 text-muted">Plakáttól a névjegykártyáig - kérdezz minket bátran.</p>
+          <p className="mt-1 text-muted">
+            Ezek a termékek hamarosan a webshopban is rendelhetők lesznek.
+          </p>
         </div>
         <div className="hidden flex-none gap-2 sm:flex">
           <ArrowButton label="Előző termékek" onClick={() => scrollBy(-1)} flip />
@@ -55,21 +57,31 @@ export default function MorePrintsScroller({ bleed = false }: { bleed?: boolean 
         }`}
       >
         {PRINTS.map((item) => (
-          <Link
+          <div
             key={item.label}
-            href="/products"
-            className={`w-[150px] flex-none snap-start overflow-hidden rounded-[22px] bg-white transition-shadow hover:shadow-[0_8px_28px_rgb(16_24_40/0.09)] sm:w-[190px] 2xl:w-[240px] 2xl:rounded-[26px] ${CARD_SHADOW}`}
+            className={`w-[150px] flex-none snap-start overflow-hidden rounded-[22px] bg-white sm:w-[190px] 2xl:w-[240px] 2xl:rounded-[26px] ${CARD_SHADOW}`}
           >
             <div className="relative aspect-square">
               <Image src={item.src} alt="" fill sizes="(min-width: 1536px) 240px, 190px" className="object-cover" />
+              <SoonBadge className="absolute left-2.5 top-2.5 text-[11px] shadow-[0_2px_8px_rgb(16_24_40/0.15)] 2xl:left-3 2xl:top-3 2xl:text-xs" />
             </div>
             <span className="block px-3.5 pb-3.5 pt-3 text-sm font-bold text-charcoal-dark">
               {item.label}
             </span>
-          </Link>
+          </div>
         ))}
       </div>
     </section>
+  );
+}
+
+function SoonBadge({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full bg-brand-violet px-2.5 py-1 font-bold uppercase leading-none tracking-wide text-white ${className}`}
+    >
+      Hamarosan
+    </span>
   );
 }
 
