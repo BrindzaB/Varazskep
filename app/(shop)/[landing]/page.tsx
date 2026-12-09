@@ -139,9 +139,9 @@ function ArrowCircle({ className }: { className: string }) {
   );
 }
 
-// The pictures float above the page. The first one is large, under the heading; the next
-// two (if any) sit beside the heading on wide screens, beside the large one on laptops and
-// in a row under it on phones. Three tags name what the Tervező can put on a product.
+// The pictures float above the page, under the heading: the first one large in front, the
+// next two (if any) smaller behind it on either side. Three tags name what the Tervező can
+// put on a product.
 const PHOTO_SHADOW =
   "shadow-[0_30px_54px_-24px_rgb(16_24_40/0.42),0_10px_22px_-10px_rgb(16_24_40/0.2)]";
 const SIDE_CAPTION = "bottom-2.5 left-2.5 px-3 py-1.5 text-xs";
@@ -180,20 +180,31 @@ function Photo({
   );
 }
 
+// The two smaller pictures stand behind the large one, turned in towards it and a little
+// dimmer, so they read as further back. On phones they run off the screen edges; on wide
+// screens they overlap the large one less.
+const SIDE_PLACE = [
+  // Left: a little higher, its right edge tucked behind the large picture.
+  "-mr-[14%] mt-14 sm:-mr-14 sm:mt-20 lg:-mr-12 lg:mt-[120px] xl:-mr-9 2xl:-mr-5 2xl:mt-[140px]",
+  // Right: a little lower, its left edge tucked behind.
+  "-ml-[14%] mt-20 sm:-ml-14 sm:mt-28 lg:-ml-12 lg:mt-[160px] xl:-ml-9 2xl:-ml-5 2xl:mt-[190px]",
+];
+const SIDE_TURN = [
+  "[transform:perspective(1400px)_rotateY(16deg)_scale(.96)] origin-right",
+  "[transform:perspective(1400px)_rotateY(-16deg)_scale(.96)] origin-left",
+];
+
+const SIDE_WIDTH =
+  "w-[42%] flex-none sm:w-[240px] md:w-[270px] lg:w-[310px] xl:w-[340px] 2xl:w-[380px]";
+
 function SidePhoto({ image, alt, side }: { image: LandingHeroImage; alt: string; side: 0 | 1 }) {
-  // Laptops: beside the large picture, one higher, one lower. Wide screens: beside the
-  // heading, against the page edges (positioned on the hero wrapper).
-  const place =
-    side === 0
-      ? "lg:-translate-y-10 xl:left-12 xl:top-[170px] xl:translate-y-0"
-      : "lg:translate-y-12 xl:right-12 xl:top-[250px] xl:translate-y-0";
   return (
-    <div className={`hidden w-[200px] flex-none lg:block xl:absolute xl:w-[230px] ${place}`}>
+    <div className={`relative z-0 ${SIDE_WIDTH} ${SIDE_PLACE[side]}`}>
       <div className={side === 0 ? "lp-float-left" : "lp-float-right"}>
         <Photo
           image={image}
           alt={alt}
-          className={`rounded-3xl ${PHOTO_SHADOW}`}
+          className={`rounded-[20px] brightness-[.95] saturate-[.92] sm:rounded-3xl 2xl:rounded-[28px] ${SIDE_TURN[side]} ${PHOTO_SHADOW}`}
           captionClassName={SIDE_CAPTION}
         />
       </div>
@@ -274,24 +285,24 @@ function PatternsTag({ className }: { className: string }) {
 function FloatingPictures({ images, alt }: { images: LandingHeroImage[]; alt: string }) {
   const [main, ...sides] = images;
   return (
-    <div aria-label="Képek" className="px-4 pb-8 sm:pb-12">
-      <div className="flex items-center justify-center gap-8">
+    // overflow-x-clip: on phones the side pictures run off the screen edges.
+    <div aria-label="Képek" className="overflow-x-clip px-4 pb-8 sm:pb-12">
+      <div className="flex items-start justify-center">
         {sides[0] && <SidePhoto image={sides[0]} alt={alt} side={0} />}
-        <div className="relative w-[78%] max-w-[360px] flex-none sm:w-[400px] sm:max-w-none lg:w-[440px]">
+        <div className="relative z-10 w-[60%] max-w-[300px] flex-none sm:w-[360px] sm:max-w-none md:w-[400px] lg:w-[440px] xl:w-[480px] 2xl:w-[520px]">
           <div className="lp-float-hero">
             <Photo
               image={main}
               alt={alt}
               eager
-              className="rounded-[28px] shadow-[0_56px_90px_-34px_rgb(16_24_40/0.5),0_18px_34px_-16px_rgb(16_24_40/0.22)] sm:rounded-[32px]"
+              className="rounded-[26px] shadow-[0_56px_90px_-34px_rgb(16_24_40/0.5),0_18px_34px_-16px_rgb(16_24_40/0.22)] sm:rounded-[32px]"
               captionClassName="bottom-3.5 left-3.5 px-3.5 py-1.5 text-[13px]"
             />
           </div>
-          {/* Up to laptops the tags sit on the edges of the large picture; on wide screens they
-              float in the free space beside it. */}
+          {/* The tags sit on the large picture's corners and above the right-hand one. */}
           <div aria-hidden="true">
             <Tag
-              className="lp-tag-1 -left-3 top-[6%] sm:-left-11 sm:top-[7%] lg:-left-4 xl:left-auto xl:right-full xl:top-[90px] xl:mr-10"
+              className="lp-tag-1 -left-[10%] top-[6%] sm:-left-16 lg:-left-24 lg:top-[8%]"
               tone="light"
               title="Saját fotó"
               text="tölts fel egy képet"
@@ -319,44 +330,25 @@ function FloatingPictures({ images, alt }: { images: LandingHeroImage[]; alt: st
               }
             />
             <Tag
-              className="lp-tag-2 -right-3 top-[36%] sm:-right-12 sm:top-[40%] xl:right-auto xl:left-full xl:top-[40px] xl:ml-8"
+              className={`lp-tag-2 top-[30%] ${
+                sides[1]
+                  ? "-right-[22%] sm:-right-24 lg:left-full lg:right-auto lg:top-[16%] lg:ml-8"
+                  : "-right-[8%] sm:-right-12"
+              }`}
               tone="pink"
               title="Felirat"
               text="név, idézet, dátum"
               icon={<span className="text-[11px] font-black sm:text-lg">Aa</span>}
             />
-            <PatternsTag
-              className={`-left-2 bottom-[38%] sm:-left-8 sm:bottom-[16%] xl:bottom-auto xl:left-full xl:top-[290px] xl:ml-14 ${
-                sides.length > 0 ? "hidden lg:flex" : ""
-              }`}
-            />
+            <PatternsTag className="-right-[8%] bottom-[8%] sm:-right-14 lg:-right-20 lg:bottom-[7%]" />
           </div>
         </div>
         {sides[1] && <SidePhoto image={sides[1]} alt={alt} side={1} />}
+        {/* One side picture: an empty slot on the right keeps the large one centred. */}
+        {sides.length === 1 && (
+          <div aria-hidden="true" className={`invisible ${SIDE_WIDTH} ${SIDE_PLACE[1]}`} />
+        )}
       </div>
-
-      {sides.length > 0 && (
-        <div
-          className={`relative mx-auto mt-6 grid gap-2.5 lg:hidden ${
-            sides.length > 1
-              ? "max-w-[360px] grid-cols-2 sm:max-w-[400px]"
-              : "max-w-[220px] grid-cols-1 sm:max-w-[240px]"
-          }`}
-        >
-          {sides.map((image, i) => (
-            <Photo
-              key={`${image.url}-${i}`}
-              image={image}
-              alt={alt}
-              className={`rounded-3xl ${PHOTO_SHADOW}`}
-              captionClassName={SIDE_CAPTION}
-            />
-          ))}
-          <div aria-hidden="true">
-            <PatternsTag className="-left-3 top-[12%] sm:-left-8" />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

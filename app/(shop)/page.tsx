@@ -41,6 +41,9 @@ const DESIGNER_ICONS = [
   "M5 5h14M12 5v14",
   "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
 ];
+// Photos ease in slowly on hover, and ease back out just as slowly.
+const PHOTO_ZOOM =
+  "transition-transform duration-[900ms] ease-[cubic-bezier(.22,.61,.36,1)] group-hover:scale-[1.045] motion-reduce:transition-none";
 const LIFT = "transition-transform duration-200 hover:-translate-y-[3px] motion-reduce:transition-none";
 
 // The category tiles open the category's landing page (Admin → Céloldalak) once one is
@@ -98,20 +101,21 @@ export default async function HomePage() {
       </section>
 
       <section className="mx-auto mt-9 grid max-w-wide grid-cols-2 gap-2.5 px-4 sm:mt-14 sm:gap-4 lg:grid-cols-12 2xl:gap-5">
-        {/* Media tile: today the group photo, later a campaign banner or a video. */}
-        <div className={`${TILE} col-span-2 aspect-[16/10] bg-[#e7e7e7] lg:col-span-8 lg:row-span-2 lg:aspect-auto lg:min-h-[440px] xl:min-h-[480px] 2xl:min-h-[520px] 2xl:rounded-[32px]`}>
+        {/* Media tile: today the group photo, later a campaign banner or a video. The whole
+            tile leads to Termékek. */}
+        <Link
+          href="/products"
+          className={`${TILE} ${LIFT} group col-span-2 aspect-[16/10] bg-[#e7e7e7] lg:col-span-8 lg:row-span-2 lg:aspect-auto lg:min-h-[440px] xl:min-h-[480px] 2xl:min-h-[520px] 2xl:rounded-[32px]`}
+        >
           <Image
-            src="/images/home/hero-products.jpg"
-            alt="Egyedi mintás póló, bögre, vászontáska és párna egy asztalon"
+            src="/images/home/hero-products-v2.jpg"
+            alt="Egyedi mintás póló, vászontáska, bögre és párna egy napfényes szobában"
             fill
             priority
             sizes="(min-width: 1536px) 1060px, (min-width: 1024px) 66vw, 100vw"
-            className="object-cover"
+            className={`object-cover ${PHOTO_ZOOM}`}
           />
-          <Link
-            href="/products"
-            className="absolute inset-x-3 bottom-3 flex items-center gap-3.5 rounded-[22px] bg-white/95 py-3 pl-4 pr-3 shadow-[0_8px_28px_rgb(16_24_40/0.09)] backdrop-blur sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-[440px] sm:py-3.5 sm:pl-5 2xl:bottom-7 2xl:left-7"
-          >
+          <span className="absolute inset-x-3 bottom-3 flex items-center gap-3.5 rounded-[22px] bg-white/95 py-3 pl-4 pr-3 shadow-[0_8px_28px_rgb(16_24_40/0.09)] backdrop-blur sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-[440px] sm:py-3.5 sm:pl-5 2xl:bottom-7 2xl:left-7">
             <span className="min-w-0 flex-1">
               <span className="block font-bold text-charcoal-dark 2xl:text-lg">Ajándék ötletek egy helyen</span>
               <span className="block text-[13px] leading-snug text-muted 2xl:text-sm">
@@ -119,8 +123,8 @@ export default async function HomePage() {
               </span>
             </span>
             <GoArrow className="bg-brand-blue text-white" />
-          </Link>
-        </div>
+          </span>
+        </Link>
 
         <ColorTile
           href="/designer"
@@ -321,7 +325,7 @@ function PhotoTile({
         alt=""
         fill
         sizes="(min-width: 1536px) 940px, (min-width: 1024px) 60vw, 100vw"
-        className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none"
+        className={`object-cover ${PHOTO_ZOOM}`}
       />
       <span className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-3 rounded-full bg-white/95 py-1.5 pl-3 pr-1.5 text-charcoal-dark backdrop-blur sm:inset-x-3.5 sm:bottom-3.5 sm:py-2 sm:pl-4 sm:pr-2 2xl:inset-x-5 2xl:bottom-5 2xl:py-2.5 2xl:pl-6 2xl:pr-2.5">
         <span className="flex min-w-0 items-baseline gap-3">
