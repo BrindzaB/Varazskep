@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import DesignerLayout from "@/components/designer/DesignerLayout";
 import ProductPickerPanel from "@/components/designer/ProductPickerPanel";
-import { getProductBySlug } from "@/lib/services/product";
+import { getActiveProducts, getProductBySlug } from "@/lib/services/product";
 import { getFeaturedMalfiniCodes } from "@/lib/services/featured";
 import { getMockupConfig } from "@/lib/designer/mockupConfig";
 import { buildAvailabilityMap } from "@/lib/malfini/client";
@@ -62,6 +62,7 @@ export default async function DesignerPage({ searchParams }: Props) {
         return [
           {
             code: p.code,
+            href: `/designer?code=${p.code}`,
             name: p.name,
             categoryName: malfiniCategoryLabel(p),
             imageUrl,
@@ -69,6 +70,24 @@ export default async function DesignerPage({ searchParams }: Props) {
           },
         ];
       });
+
+    // Our own designable products (mugs, pillow, …) follow the Malfini ones: every
+    // active product with a designer template, on its first colour photo.
+    const localPickerProducts = (await getActiveProducts()).flatMap((p) => {
+      if (!getMockupConfig(p.mockupType)) return [];
+      const imageUrl = p.variants.find((v) => v.imageUrl)?.imageUrl ?? p.imageUrl;
+      if (!imageUrl) return [];
+      return [
+        {
+          code: null,
+          href: `/designer?slug=${encodeURIComponent(p.slug)}`,
+          name: p.name,
+          categoryName: p.category ?? "",
+          imageUrl,
+          genderCode: null,
+        },
+      ];
+    });
 
     // Load the first available product as a blurred background designer.
     const bgCode = pickerProducts[0]?.code;
@@ -110,7 +129,7 @@ export default async function DesignerPage({ searchParams }: Props) {
           </div>
         )}
         {/* Product picker overlay */}
-        <ProductPickerPanel products={pickerProducts} />
+        <ProductPickerPanel products={[...pickerProducts, ...localPickerProducts]} />
       </div>
     );
   }

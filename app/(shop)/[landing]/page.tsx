@@ -548,7 +548,7 @@ export default async function LandingPage({ params }: Props) {
                 strokeLinejoin="round"
               />
             </svg>
-            Tervezés megkezdése
+            Tervező megnyitása
           </Link>
         </div>
       </section>

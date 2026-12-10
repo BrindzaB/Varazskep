@@ -8,7 +8,10 @@ import {
 } from "@/components/shop/productCardStyles";
 
 interface PickerProduct {
-  code: string;
+  /** Malfini code, shown under the name; null for our own products. */
+  code: string | null;
+  /** The designer URL for this product. */
+  href: string;
   name: string;
   categoryName: string;
   imageUrl: string;
@@ -94,10 +97,10 @@ export default function ProductPickerPanel({ products }: ProductPickerPanelProps
                   ? (GENDER_LABELS[product.genderCode] ?? product.genderCode)
                   : null;
                 return (
-                  <li key={product.code} className="flex">
+                  <li key={product.href} className="flex">
                     <button
                       type="button"
-                      onClick={() => router.push(`/designer?code=${product.code}`)}
+                      onClick={() => router.push(product.href)}
                       className={`${PRODUCT_CARD_CLASS} text-left`}
                     >
                       <div className="aspect-square w-full overflow-hidden bg-white">
@@ -111,9 +114,11 @@ export default function ProductPickerPanel({ products }: ProductPickerPanelProps
                       <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3.5 pt-3 sm:px-4 sm:pb-4">
                         <h3 className="text-sm font-bold leading-snug text-charcoal-dark sm:text-[15px]">
                           {product.name}
-                          <span className="block text-xs font-normal text-muted">
-                            {product.code}
-                          </span>
+                          {product.code && (
+                            <span className="block text-xs font-normal text-muted">
+                              {product.code}
+                            </span>
+                          )}
                         </h3>
                         <p className="mt-auto text-[13px] text-muted">
                           {product.categoryName}
