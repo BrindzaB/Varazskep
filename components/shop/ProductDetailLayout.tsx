@@ -433,12 +433,40 @@ export function DetailActions({
       )}
     </div>
     {designerHref && motifsHref && (
-      <p className="mt-3 text-center text-sm text-muted sm:text-right">
-        Nincs még ötleted?{" "}
-        <Link href={motifsHref} className="font-semibold text-brand-blue hover:underline">
-          Válassz hozzá kész mintát
-        </Link>
-      </p>
+      // A full-width row under both buttons, white with an edge line so it reads as a
+      // link rather than one of the grey fact boxes further down.
+      <Link
+        href={motifsHref}
+        className="group mt-2.5 flex items-center gap-3 rounded-2xl border border-border-light bg-white px-3.5 py-2.5 transition-colors hover:border-brand-violet/40"
+      >
+        <span
+          aria-hidden="true"
+          className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-brand-violet/10 text-brand-violet"
+        >
+          <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+            <rect x="4" y="4" width="7" height="7" rx="1.5" />
+            <rect x="13" y="4" width="7" height="7" rx="1.5" />
+            <rect x="4" y="13" width="7" height="7" rx="1.5" />
+            <rect x="13" y="13" width="7" height="7" rx="1.5" />
+          </svg>
+        </span>
+        <span className="min-w-0 flex-1 leading-tight">
+          <b className="block text-sm text-charcoal-dark">Nincs még ötleted?</b>
+          <span className="text-[13px] text-muted">Válassz hozzá kész mintát a Minták közül</span>
+        </span>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="h-5 w-5 flex-none text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-violet"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M5 12h14m-5-5 5 5-5 5" />
+        </svg>
+      </Link>
     )}
     </>
   );
