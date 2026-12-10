@@ -264,6 +264,22 @@ function StageSwitches({
 
 const SAVE_ERROR = "Hiba történt a mentés során. Kérem, próbálja újra.";
 
+// A motif chosen on the Minták page (/designer?clipart=<id>): it is on the canvas when the
+// designer opens, and changing the product keeps it chosen.
+export interface InitialClipart {
+  id: string;
+  svgUrl: string;
+  darkSvgUrl: string | null;
+}
+
+// Where "Csere" and the rail's Termék button lead: the product chooser, still carrying the
+// motif the design was started from, so swapping the product does not lose it.
+function productPickerHref(initialClipart: InitialClipart | undefined): string {
+  return initialClipart
+    ? `/designer?clipart=${encodeURIComponent(initialClipart.id)}`
+    : "/designer";
+}
+
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 type LocalProps = {
@@ -274,6 +290,7 @@ type LocalProps = {
   // Per-object print fees from the admin pricing settings. Shown to the customer;
   // the checkout recomputes the charge from the saved design.
   printFees: PrintFees;
+  initialClipart?: InitialClipart;
 };
 
 type MalfiniProps = {
@@ -284,6 +301,7 @@ type MalfiniProps = {
   priceMap: Record<string, number>;
   availabilityMap: Record<string, number>;
   printFees: PrintFees;
+  initialClipart?: InitialClipart;
 };
 
 type DesignerLayoutProps = LocalProps | MalfiniProps;
@@ -339,6 +357,7 @@ function LocalDesignerLayout({
   initialColor,
   initialSize,
   printFees,
+  initialClipart,
 }: LocalProps) {
   const router = useRouter();
   const addItem = useCartStore((state) => state.addItem);
@@ -466,6 +485,7 @@ function LocalDesignerLayout({
     <>
       {upload.fileInput}
       <DesignerWorkbench
+        productPickerHref={productPickerHref(initialClipart)}
         onClipartSelect={(svgUrl, darkSvgUrl) =>
           insertClipart(canvasRef, showDark, svgUrl, darkSvgUrl)
         }
@@ -496,6 +516,11 @@ function LocalDesignerLayout({
               onActiveTextChange={text.handleActiveTextChange}
               onPrintFeeChange={setPrintFee}
               onDarkClipartChange={setHasClipartsWithDark}
+              onReady={() => {
+                if (initialClipart) {
+                  insertClipart(canvasRef, showDark, initialClipart.svgUrl, initialClipart.darkSvgUrl);
+                }
+              }}
               canvasHeight={geometry.canvasHeight}
               mockupSize={mockupConfig.mockupSize}
             />
@@ -517,6 +542,7 @@ function LocalDesignerLayout({
         side={
           <>
             <DesignerProductHeader
+              changeHref={productPickerHref(initialClipart)}
               name={product.name}
               subtitle={product.category ?? ""}
               imageUrl={photo}
@@ -588,6 +614,7 @@ function MalfiniDesignerLayout({
   priceMap,
   availabilityMap,
   printFees,
+  initialClipart,
 }: MalfiniProps) {
   const router = useRouter();
   const addItem = useCartStore((state) => state.addItem);
@@ -688,6 +715,7 @@ function MalfiniDesignerLayout({
     <>
       {upload.fileInput}
       <DesignerWorkbench
+        productPickerHref={productPickerHref(initialClipart)}
         onClipartSelect={(svgUrl, darkSvgUrl) =>
           insertClipart(canvasRef, showDark, svgUrl, darkSvgUrl)
         }
@@ -718,6 +746,11 @@ function MalfiniDesignerLayout({
               onActiveTextChange={text.handleActiveTextChange}
               onPrintFeeChange={setPrintFee}
               onDarkClipartChange={setHasClipartsWithDark}
+              onReady={() => {
+                if (initialClipart) {
+                  insertClipart(canvasRef, showDark, initialClipart.svgUrl, initialClipart.darkSvgUrl);
+                }
+              }}
               canvasHeight={geometry.canvasHeight}
               mockupSize={template.mockupSize}
             />
@@ -727,6 +760,7 @@ function MalfiniDesignerLayout({
         side={
           <>
             <DesignerProductHeader
+              changeHref={productPickerHref(initialClipart)}
               name={malfiniProduct.name}
               subtitle={subtitle}
               imageUrl={frontImage}

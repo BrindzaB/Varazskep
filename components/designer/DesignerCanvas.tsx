@@ -120,6 +120,9 @@ interface DesignerCanvasProps {
   onPrintFeeChange?: (fee: number) => void;
   // Called when the presence of dark-variant-capable cliparts on canvas changes
   onDarkClipartChange?: (hasDark: boolean) => void;
+  // Called once the canvas can take objects — the designer places a motif opened from the
+  // Minták page here. Called again only if the canvas is rebuilt (its objects are gone then).
+  onReady?: () => void;
   // Override canvas height for landscape products (e.g. mugs). Defaults to CANVAS_HEIGHT.
   canvasHeight?: number;
   // The mockup's natural size the print template was measured on (development warning only).
@@ -137,6 +140,7 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
       onActiveTextChange,
       onPrintFeeChange,
       onDarkClipartChange,
+      onReady,
       canvasHeight,
       mockupSize,
     },
@@ -164,6 +168,11 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
 
     // Red center guide line — shown while an object is snapped to horizontal center
     const [showCenterGuide, setShowCenterGuide] = useState(false);
+
+    const onReadyRef = useRef(onReady);
+    useEffect(() => {
+      onReadyRef.current = onReady;
+    }, [onReady]);
 
     const onActiveTextChangeRef = useRef(onActiveTextChange);
     useEffect(() => {
@@ -769,7 +778,10 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
 
         currentSideRef.current = "front";
         isInitializedRef.current = true;
-        if (isMounted) setIsReady(true);
+        if (isMounted) {
+          setIsReady(true);
+          onReadyRef.current?.();
+        }
       };
 
       init().catch(console.error);

@@ -9,6 +9,7 @@ import { useCartStore } from "@/lib/cart/cartStore";
 const navItems = [
   { label: "Főoldal", href: "/" },
   { label: "Termékek", href: "/products" },
+  { label: "Minták", href: "/mintak" },
   { label: "Tervező", href: "/designer" },
   { label: "Kapcsolat", href: "/contact" },
 ];

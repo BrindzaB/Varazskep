@@ -404,12 +404,17 @@ export function DetailActions({
   onAddToCart,
   addDisabled,
   designerHref,
+  motifsHref,
 }: {
   onAddToCart: () => void;
   addDisabled: boolean;
   designerHref: string | null;
+  // The Minták page with this product, colour and size in context: a motif picked there
+  // opens the designer on this product. Only for designable products.
+  motifsHref?: string | null;
 }) {
   return (
+    <>
     <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
       <button
         type="button"
@@ -427,6 +432,15 @@ export function DetailActions({
         </Link>
       )}
     </div>
+    {designerHref && motifsHref && (
+      <p className="mt-3 text-center text-sm text-muted sm:text-right">
+        Nincs még ötleted?{" "}
+        <Link href={motifsHref} className="font-semibold text-brand-blue hover:underline">
+          Válassz hozzá kész mintát
+        </Link>
+      </p>
+    )}
+    </>
   );
 }
 

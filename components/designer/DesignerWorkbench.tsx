@@ -24,6 +24,8 @@ export interface WorkbenchUpload {
 }
 
 interface DesignerWorkbenchProps {
+  // The rail's Termék button: the product chooser (carrying the opening motif, if any).
+  productPickerHref: string;
   onClipartSelect: (svgUrl: string, darkSvgUrl: string | null) => void;
   onAddText: () => void;
   upload: WorkbenchUpload;
@@ -41,6 +43,7 @@ interface DesignerWorkbenchProps {
 const TOOL_TITLES: Record<Tool, string> = { clip: "Minták", img: "Saját kép" };
 
 export default function DesignerWorkbench({
+  productPickerHref,
   onClipartSelect,
   onAddText,
   upload,
@@ -64,7 +67,7 @@ export default function DesignerWorkbench({
           // Phones: a capsule kept in view just under the sticky site header (73px).
           className={`sticky top-[81px] z-20 grid grid-cols-4 gap-1 self-start rounded-full bg-white p-1.5 lg:static lg:h-full lg:grid-cols-1 lg:content-start lg:gap-2 lg:rounded-none lg:border-r lg:border-border-light lg:px-2 lg:py-4 lg:shadow-none ${CARD_SHADOW}`}
         >
-          <RailLink href="/designer" label="Termék" icon={ICONS.bag} />
+          <RailLink href={productPickerHref} label="Termék" icon={ICONS.bag} />
           <RailButton
             label="Minta"
             icon={ICONS.clip}
@@ -255,10 +258,13 @@ function UploadDropzone({ upload, onDone }: { upload: WorkbenchUpload; onDone: (
 
 // The product at the top of the side card, with a link back to the product choice.
 export function DesignerProductHeader({
+  changeHref,
   name,
   subtitle,
   imageUrl,
 }: {
+  // The product chooser, as the rail's Termék button.
+  changeHref: string;
   name: string;
   subtitle: string;
   imageUrl: string | null;
@@ -276,7 +282,7 @@ export function DesignerProductHeader({
         {subtitle && <span className="block truncate text-[13px] text-muted">{subtitle}</span>}
       </span>
       <Link
-        href="/designer"
+        href={changeHref}
         className="ml-auto flex-none text-[13px] font-semibold text-brand-blue hover:underline"
       >
         Csere
