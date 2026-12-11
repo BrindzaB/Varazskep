@@ -1,6 +1,24 @@
 # ARCHITECTURE.md — Varázskép Technical Reference
 
-Full technical reference. Read alongside `CLAUDE.md` (session rules) and `DESIGN.md` (visual system).
+Full technical reference. Read alongside `CLAUDE.md` (session rules). `prisma/schema.prisma`
+is the source of truth for the data model; this document explains how the pieces fit.
+
+---
+
+## Overview
+
+One Next.js 14 App Router application on Vercel (`fra1`), backed by Supabase (Postgres +
+Storage). Customers browse the shop, design a product on a Fabric.js canvas, and pay as
+guests through Stripe. The shop fulfils orders by hand and ships them through Kvikk.
+
+```
+Malfini API ──daily sync──▶ Postgres (Supabase) ◀── Prisma ── lib/services, lib/malfini, lib/pricing
+                                                              │
+Browser ── storefront (ISR) / designer / cart ── API routes ──┤── Stripe (checkout + webhook)
+                                                              ├── Kvikk (shipping quote, shipments, webhook)
+                                                              ├── Supabase Storage (clipart, products, designs, order-files)
+                                                              └── Resend (emails)
+```
 
 ---
 
@@ -9,257 +27,108 @@ Full technical reference. Read alongside `CLAUDE.md` (session rules) and `DESIGN
 ```
 varazskep/
 ├── app/
-│   ├── (shop)/
-│   │   ├── page.tsx                     # Homepage / product listing
+│   ├── (shop)/                          # customer-facing pages (Header + Footer layout)
+│   │   ├── page.tsx                     # Home page
+│   │   ├── [landing]/                   # Admin-editable SEO category pages (/egyedi-polo, …)
 │   │   ├── products/
-│   │   │   ├── [slug]/                  # Local product detail (mugs, etc.)
-│   │   │   └── malfini/[code]/          # Malfini product detail (clothing)
-│   │   ├── designer/                    # Designer page (Fabric.js)
-│   │   ├── cart/
-│   │   ├── checkout/
-│   │   ├── order/[id]/                  # Order confirmation
-│   │   ├── contact/
-│   │   └── privacy/                     # GDPR privacy policy
-│   ├── admin/
-│   │   ├── login/
-│   │   ├── orders/                      # Order management + detail
-│   │   └── products/                    # Local CRUD + read-only Malfini browser
+│   │   │   ├── (list)/                  # Termékek page (categories, search, popular row)
+│   │   │   ├── [slug]/                  # Local product detail (mugs, pillow)
+│   │   │   └── malfini/[code]/          # Malfini product detail (clothing, bags)
+│   │   ├── designer/                    # Designer (Fabric.js)
+│   │   ├── cart/  checkout/  order/[id]/ # Cart, checkout form, order confirmation
+│   │   ├── megrendelo-lap/              # Order form (unpaid bulk request)
+│   │   └── contact/
+│   ├── admin/                           # Admin panel (JWT cookie, see § Admin Panel)
 │   ├── api/
-│   │   ├── stripe/checkout/route.ts     # Create Stripe session
-│   │   ├── stripe/webhook/route.ts      # Handle Stripe events → create order
-│   │   ├── clipart/route.ts             # GET — active clipart items
-│   │   ├── designs/route.ts             # POST — save canvas JSON before cart
-│   │   ├── designs/upload/route.ts      # POST — customer image upload
-│   │   ├── warmup/route.ts              # GET — Malfini catalog warmup (cron)
-│   │   └── admin/                       # Admin-authenticated API routes
-│   ├── layout.tsx
-│   └── globals.css
+│   │   ├── stripe/checkout · stripe/webhook
+│   │   ├── designs (POST: Design + preview PNG) · designs/upload (customer image)
+│   │   ├── clipart (GET, force-dynamic)
+│   │   ├── shipping/quote · kvikk/webhook
+│   │   ├── order-form · order-form/upload-url
+│   │   ├── image-proxy                  # same-origin proxy for Malfini photos (designer)
+│   │   ├── cron/malfini-sync            # Vercel cron, daily 03:00 UTC
+│   │   └── admin/…                      # admin-authenticated routes
+│   ├── sitemap.ts · robots.ts · opengraph-image.png
+│   └── layout.tsx · globals.css
 ├── components/
-│   ├── designer/
-│   │   ├── DesignerCanvas.tsx           # Fabric.js canvas; ref API: addClipart, addImage, addText, getCanvasJson
-│   │   ├── DesignerLayout.tsx           # Designer state, toolbar, panels (local + Malfini modes)
-│   │   ├── ClipartPanel.tsx             # Clipart library modal
-│   │   ├── ColorPicker.tsx              # Color swatches (hex or iconUrl image)
-│   │   ├── TextOptionsBar.tsx           # Font + color bar shown when text selected
-│   │   └── ProductPickerPanel.tsx       # Product picker overlay (no-param designer route)
-│   ├── shop/
-│   │   ├── ProductCard.tsx
-│   │   ├── MalfiniProductDetails.tsx    # Client component for Malfini product detail
-│   │   ├── ProductDetails.tsx           # Client component for local product detail
-│   │   ├── CartItem.tsx
-│   │   ├── CheckoutForm.tsx             # Delivery mode + courier/point selection + address fields
-│   │   └── KvikkMapWidget.tsx           # Kvikk Map widget embed (pickup-point selection)
-│   ├── admin/
-│   │   ├── OrderStatusUpdater.tsx
-│   │   ├── GdprEraseButton.tsx
-│   │   └── ClipartUploadForm.tsx
-│   └── ui/                              # Shared primitives (Button, Input, etc.)
+│   ├── designer/                        # DesignerLayout, DesignerCanvas, DesignerWorkbench,
+│   │                                    # ClipartPicker, TextToolbar, ProductPickerPanel
+│   ├── shop/                            # product cards/grid, detail pages, cart, CheckoutForm,
+│   │                                    # KvikkMapWidget, OrderForm, ProductsPageClient
+│   ├── home/                            # home-page widgets (MorePrintsScroller, RotatingWord)
+│   ├── admin/                           # admin forms and editors
+│   ├── seo/JsonLd.tsx
+│   └── ui/                              # Header, Footer, HideOnDesigner, PageSpinner
 ├── lib/
-│   ├── db.ts                            # Prisma singleton
+│   ├── db.ts                            # Prisma singleton (generated client: lib/generated/prisma)
 │   ├── supabase.ts                      # Supabase admin client + bucket constants
-│   ├── redis.ts                         # Upstash Redis singleton + REDIS_KEY_CATALOG, REDIS_CATALOG_TTL_SECONDS
-│   ├── malfini/
-│   │   ├── types.ts                     # MalfiniProduct, MalfiniVariant, MalfiniNomenclature interfaces
-│   │   ├── auth.ts                      # Bearer token fetch + module-level cache; clearCachedToken()
-│   │   ├── client.ts                    # getProducts(), getProduct(), getAvailabilities(), getRecommendedPrices(),
-│   │   │                                # getMalfiniCostMap(), buildCostMap(), buildPriceMap(),
-│   │   │                                # buildAvailabilityMap(), malfiniProductSkus(), warmup*()
-│   │   ├── pricing.ts                   # eurToHuf(), makeEurToHufConverter()
-│   │   └── categoryConfig.ts            # product → storefront category + print template
-│   ├── pricing/                         # THE source of every product price — see § Pricing
-│   │   ├── compute.ts                   # pure: computeGrossPrice(), roundToEndings(), realisedMarkupPct()
-│   │   ├── printFee.ts                  # pure: computePrintFeeHuf(), printTierOf(), 10×10 / A4 / A3 tiers + A3 cap
-│   │   ├── settings.ts                  # PricingSetting table: árrés %, VAT %, price endings, EUR rate, print fees
-│   │   ├── overrides.ts                 # PriceOverride table: manual per-SKU prices
-│   │   └── resolve.ts                   # getMalfiniPriceMap(), getMalfiniPriceDetails(),
-│   │                                    # resolveLocalVariantPrice(), resolvePrintFeeHuf()
-│   ├── kvikk/                           # Kvikk Shipping API: client, pricing, account, types, deliveryPointMap
-│   ├── shipping/
-│   │   ├── config.ts                    # SHIPPING_LABELS (legacy labels only)
-│   │   └── display.ts                   # describeShipping() — order shipping label (Kvikk + legacy)
-│   ├── services/
-│   │   ├── order.ts                     # Order business logic
-│   │   ├── product.ts                   # Local product queries
-│   │   ├── design.ts                    # Design serialization + SVG export
-│   │   ├── clipart.ts                   # getActiveClipart(), getClipartCategories(), createClipartRecord()
-│   │   ├── shopSettings.ts              # ShopSetting table: order notification address
-│   │   └── email.ts                     # Resend integration
-│   ├── designer/
-│   │   ├── templates.ts                 # PrintTemplate type, templateGeometry(), canvas size
-│   │   ├── mockupConfig.ts              # print templates for local products (by mockupType)
-│   │   └── colorUtils.ts               # buildColoredDataUrl(), darkenHex(), isNearWhite()
-│   ├── auth/jwt.ts                      # JWT admin auth helpers
-│   ├── cart/cartStore.ts               # Zustand cart state
-│   └── utils/
-│       ├── colors.ts                    # COLOR_MAP (color name → hex)
-│       └── format.ts                    # formatHuf()
-├── prisma/schema.prisma
+│   ├── services/                        # DB access for pages and routes
+│   ├── malfini/                         # API client, auth, sync, catalogue reads, category config
+│   ├── pricing/                         # every product price + print fee (see § Pricing)
+│   ├── kvikk/                           # Kvikk API client, pricing, account, delivery options, weight
+│   ├── shipping/                        # describeShipping(), legacy labels
+│   ├── checkout/                        # billing validation, Stripe cart metadata codec
+│   ├── orders/                          # order lines (legacy + new), invoice lines, status labels
+│   ├── orderForm/                       # order form types + validation
+│   ├── designer/                        # print templates, local mockup config, colour utils
+│   ├── shop/                            # Termékek list logic, gender filter, icons, store info
+│   ├── cart/cartStore.ts                # Zustand cart
+│   ├── auth/jwt.ts                      # admin JWT helpers
+│   ├── seo.ts · landingPages.ts         # JSON-LD builders · landing page validation/parsing
+│   ├── revalidateStorefront.ts · landingPagesRevalidate.ts
+│   ├── rateLimit.ts                     # Postgres fixed-window rate limit
+│   └── utils/                           # formatHuf, colours, Hungarian phone
 ├── emails/                              # React Email templates (Hungarian)
-├── __tests__/                           # webhook.test.ts, order.test.ts
+├── prisma/schema.prisma · prisma/migrations/
+├── scripts/                             # clipart upload, landing page seed
+├── __tests__/                           # Vitest
 └── public/
-    ├── mug-flat-template.svg · pillow-mockup.png   # local product mockups
+    ├── mug-flat-template.svg · pillow-mockup.png · mugs/   # local product mockups/photos
+    ├── images/                          # home + landing photos
     └── swagger.json                     # Malfini REST API v4 OpenAPI spec
 ```
 
 ---
 
-## Database Schema
+## Data Model
 
-```prisma
-model Product {
-  id          String    @id @default(cuid())
-  name        String
-  slug        String    @unique
-  description String?
-  imageUrl    String?
-  active      Boolean   @default(true)
-  mockupType  String?   // "tshirt" | "mug" | null (null = no designer)
-  variants    Variant[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-}
+Prices are HUF integers. JSON columns are JSONB — never stringify manually.
 
-model Variant {
-  id        String   @id @default(cuid())
-  productId String
-  product   Product  @relation(fields: [productId], references: [id])
-  color     String
-  size      String
-  price     Int      // HUF integer
-  stock     Int      @default(0)
-  orders    Order[]
-}
+| Group | Models | Notes |
+|---|---|---|
+| Local products | `Product`, `Variant` | `Product.category` = storefront tab; `mockupType` = designer template (null = not designable). `Variant.imageUrl` = per-colour photo, `weightGrams` = parcel weight |
+| Malfini copy | `MalfiniProduct`, `MalfiniSku`, `ShownMalfiniProduct`, `MalfiniSyncRun` | See § Malfini catalogue copy |
+| Designs | `Design`, `Clipart` | `Design.canvasJson` + `svgUrl` (print export) + `previewUrl` (PNG snapshot); `Clipart.darkSvgUrl` = optional dark-background variant |
+| Orders | `Order`, `OrderItem`, `OrderAttachment` | See below |
+| Pricing | `PricingSetting`, `PriceOverride` | See § Pricing |
+| Shop curation | `FeaturedMalfiniProduct`, `PopularProduct`, `CategoryIcon`, `LandingPage`, `ShopSetting` | Admin-edited lists and settings |
+| Infra | `RateLimitWindow` | `lib/rateLimit.ts` |
 
-model Clipart {
-  id        String   @id @default(cuid())
-  name      String
-  category  String
-  svgUrl    String   // Supabase `clipart` bucket — permanent
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-}
+**Order.** `channel` is `WEBSHOP` (paid through Stripe) or `ORDER_FORM` (unpaid request).
+Each cart line is an `OrderItem` with its quantity, the gross unit price and per-piece print
+fee actually charged, and an optional `designId`. The order also carries customer info,
+`shippingAddress`, billing (`billingType` PRIVATE/COMPANY, name, tax number, address), the
+total, and the Kvikk shipping fields (`shippingCourier`, `deliveryType`, `deliveryPointType`,
+`deliveryPointId`, `parcelWeightGrams`, `customerPhone`, tracking numbers, `kvikkShipmentId`,
+`deliveryNoteId`).
 
-model Design {
-  id         String   @id @default(cuid())
-  canvasJson Json     // { front: FabricJSON[], back: FabricJSON[], printAreaPx: {...} }
-  svgUrl     String?  // Supabase `designs` bucket — nulled after 45 days
-  createdAt  DateTime @default(now())
-  expiresAt  DateTime // 45 days from createdAt
-  order      Order?
-}
+Legacy fields, read-only and set only on old orders: the single-item fields on `Order`
+(`variantId`, `productSizeCode`, `productCode`, `productName`, `colorName`, `sizeName`,
+`designId`) from before `OrderItem`, and `shippingMethod` / `pickupPointId` from before Kvikk.
+`lib/orders/lines.ts` presents both line shapes as line items; `lib/shipping/display.ts`
+describes both shipping shapes.
 
-model Order {
-  id                 String         @id @default(cuid())
-  stripeSessionId    String         @unique
-  status             OrderStatus    @default(PENDING)
-  items              OrderItem[]    // one row per cart line
-  // LEGACY single-item fields (variantId, productSizeCode, productCode, productName,
-  // colorName, sizeName, designId) — read-only, set only on pre-OrderItem orders
-  customerName       String
-  customerEmail      String
-  shippingAddress    Json           // { address, city, postalCode, country }
-  totalAmount        Int            // HUF integer (includes shipping)
-  gdprConsent        Boolean
-  shippingMethod     ShippingMethod @default(MPL_HOME_DELIVERY)
-  shippingCost       Int            @default(0)  // HUF integer
-  pickupPointId      String?        // Foxpost operator_id (e.g. "hu1175")
-  pickupPointName    String?        // Foxpost locker display name
-  pickupPointAddress String?        // Foxpost locker formatted address
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
-}
+`ORDER_FORM` orders leave `stripeSessionId`, `shippingAddress`, billing, `totalAmount` and
+the line prices null, and carry `customerNote` + attachments.
 
-model OrderItem {
-  id              String   @id @default(cuid())
-  orderId         String   // onDelete: Cascade
-  position        Int      // 0-based cart line order
-  variantId       String?  // local lines only
-  productSizeCode String?  // Malfini lines only — 7-char SKU
-  productCode     String?  // Malfini lines only — 3-char
-  productName     String   // denormalized (8-year retention)
-  colorName       String
-  sizeName        String
-  quantity        Int
-  unitPriceHuf    Int      // gross, as charged
-  printFeeHuf     Int      @default(0)  // gross per piece, as charged
-  designId        String?  @unique
-}
+**OrderStatus:** `REQUESTED` (order form received) · `PENDING` · `PAID` · `IN_PRODUCTION` ·
+`SHIPPED` · `COMPLETE` · `RETURNED` · `CANCELLED`.
 
-enum OrderChannel   { WEBSHOP ORDER_FORM }
-enum OrderStatus    { REQUESTED PENDING PAID IN_PRODUCTION SHIPPED COMPLETE RETURNED CANCELLED }
-                    // REQUESTED = ORDER_FORM order received, not yet processed
-enum ShippingMethod { FOXPOST_LOCKER MPL_HOME_DELIVERY }  // LEGACY — pre-Kvikk orders only
-enum DeliveryType   { HOME_DELIVERY DELIVERY_POINT }       // Kvikk orders
-```
+**Settings tables.** `PricingSetting` and `ShopSetting` are key/value; missing rows fall back
+to code defaults (`PRICING_DEFAULTS`, `SHOP_SETTINGS_DEFAULTS`), so an empty table is valid.
+`ShopSetting.notification_email` is where the shop is notified about every new order.
 
-The `Order` model also carries Kvikk shipping fields: `shippingCourier`, `deliveryType`,
-`deliveryPointType`, `deliveryPointId`, `parcelWeightGrams`, `customerPhone`,
-`kvikkTrackingNumber`, `courierTrackingNumber`, `kvikkShipmentId`, `deliveryNoteId`
-(see `prisma/schema.prisma` — source of truth). Legacy `shippingMethod`/`pickupPointId`
-are retained for historical orders.
-
-```prisma
-model PricingSetting {
-  key       String   @id  // malfini_markup_pct | vat_pct | round_grid_huf | eur_huf_rate
-                          // | print_fee_10x10_huf | print_fee_a4_huf | print_fee_a3_huf
-  value     String        // numeric, stored as text; validated on read
-  updatedAt DateTime @updatedAt
-}
-
-// Non-pricing shop settings, same key/value pattern. notification_email = where the shop
-// is notified about every new order (webshop + order form); edited at /admin/settings.
-// Missing row → info.varazskep@gmail.com.
-model ShopSetting {
-  key       String   @id
-  value     String
-  updatedAt DateTime @updatedAt
-}
-
-// Manual selling price for one Malfini SKU — top of the pricing chain. Sparse:
-// no row means the árrés rule applies, so clearing an override is a delete.
-model PriceOverride {
-  productSizeCode String   @id  // 7-char Malfini SKU
-  productCode     String        // for per-product listing + bulk edits
-  priceHuf        Int           // gross HUF, charged verbatim
-  updatedAt       DateTime @updatedAt
-  @@index([productCode])
-}
-
-// Malfini products offered without browsing: designer picker + order form. Admin-editable.
-model FeaturedMalfiniProduct {
-  productCode String @id
-  position    Int
-}
-
-// "Népszerű termékek" box on the Termékek page (≤ 10). key = "malfini:<code>" | "local:<id>"
-// (lib/shop/popular.ts); a key whose product is no longer listed is skipped.
-model PopularProduct {
-  key      String @id
-  position Int
-}
-
-// Pictogram above a local category tile on the Termékek page (lib/shop/categoryIcons.ts).
-// Malfini categories have fixed icons in code; no row → default "tag" icon.
-model CategoryIcon {
-  category String @id  // = Product.category
-  icon     String
-}
-
-// File uploaded with an ORDER_FORM order — private `order-files` bucket.
-model OrderAttachment {
-  id          String   @id @default(cuid())
-  orderId     String   // onDelete: Cascade
-  storagePath String   @unique
-  fileName    String
-  contentType String?
-  sizeBytes   Int
-}
-```
-
-`ORDER_FORM` orders leave `stripeSessionId`, `shippingAddress`, `totalAmount` and the line
-prices (`OrderItem.unitPriceHuf`/`printFeeHuf`) null, and carry `customerNote` + attachments.
-
-**Key rules:** Prices in HUF integers. Design JSON stored as JSONB — never stringify manually. Webshop orders only created in `stripe/webhook` (order form orders: § Order form). Product prices resolve only through `lib/pricing/` — see § Pricing.
+Deleting an `Order` row does **not** cascade to `Design` or Storage — the FK is on the order side.
 
 ---
 
@@ -267,12 +136,31 @@ prices (`OrderItem.unitPriceHuf`/`printFeeHuf`) null, and carry `customerNote` +
 
 | Bucket | Path | Written by | Expiry |
 |--------|------|-----------|--------|
-| `clipart` | `{uuid}.svg` | Admin upload form | Permanent |
+| `clipart` | SVG + optional dark variant | Admin clipart upload | Permanent |
+| `products` | product / per-colour photos | Admin product upload | Permanent |
 | `designs` | `{designId}.svg` | Stripe webhook (SVG export) | 45 days |
+| `designs` | `{designId}-preview.png` | `POST /api/designs` (canvas snapshot) | 45 days |
 | `designs` | `uploads/{uuid}.{ext}` | `POST /api/designs/upload` | 45 days |
 | `order-files` (private) | `{yyyy-mm}/{uuid}.{ext}` | Browser, via signed upload URL from `POST /api/order-form/upload-url` | None set |
 
-Deleting an `Order` row does **not** cascade to `Design` or Storage — the FK is on `Order`.
+Bucket names come from env vars with these defaults (`lib/supabase.ts`).
+
+---
+
+## Rendering and Caching
+
+There is no Redis: Upstash was dropped when the Malfini catalogue moved into Postgres.
+
+- **Storefront pages** (home, Termékek, product pages, landing pages, sitemap) are ISR,
+  rebuilt on demand. `revalidateStorefront()` runs after the Malfini sync and after any admin
+  change they show (prices, overrides, local products, visibility, popular/featured lists);
+  `revalidateLandingPages()` does the same for landing page edits.
+- **Next data cache** holds external calls that change rarely: Kvikk `account-details` (1 h),
+  Malfini live stock and recommended prices (5 min). A failed call is not cached.
+- **Per-request dedup:** catalogue reads in `lib/malfini/catalog.ts` are wrapped in React `cache()`.
+- `GET /api/clipart` is `force-dynamic` — a cached route handler once served a stale clipart
+  list for weeks.
+- **Rate limiting** (order form) uses the `RateLimitWindow` table: one atomic upsert per call.
 
 ---
 
@@ -287,9 +175,9 @@ Malfini API ──(daily cron + admin button)──▶ MalfiniProduct / MalfiniS
 
 - `lib/malfini/sync.ts` `syncMalfiniCatalog()`: discovers the product codes from the stock
   and price lists, fetches the products 20 codes per call (4 in parallel), stores every
-  product (`data` = full record, `card` = the slice a product card needs) and every SKU
-  (lowest-tier net cost, summed stock). Products Malfini drops are deleted only after a
-  complete run. Measured 2026-12-08: ~30 s for 391 products; the unfiltered
+  product (`data` = full record, `card` = the slice a product card needs, `lib/malfini/card.ts`)
+  and every SKU (lowest-tier net cost, summed stock). Products Malfini drops are deleted only
+  after a complete run. Measured 2026-12-08: ~30 s for 391 products; the unfiltered
   `/api/v4/product` call took 72 s and returns 504 under load, hence the batches.
 - Runs: Vercel cron `/api/cron/malfini-sync` daily at 03:00 UTC (Hobby: once a day, ±59 min),
   and Admin → Termékek → Malfini katalógus → "Szinkronizálás most" (`/api/admin/malfini-sync`).
@@ -298,8 +186,6 @@ Malfini API ──(daily cron + admin button)──▶ MalfiniProduct / MalfiniS
   sold products vs ~6.7 MB of full records): this keeps Supabase egress low.
 - Stock is the exception: product pages and the designer ask Malfini live for one product
   (cached 5 min) and fall back to the synced `stockQty` if Malfini does not answer.
-- Storefront pages are ISR, rebuilt on demand: the sync and the admin's product/price
-  changes call `revalidateStorefront()` (`lib/revalidateStorefront.ts`).
 - Functions run in `fra1` (vercel.json `regions`), next to the Supabase database (eu-central-1).
 - Visibility: the admin switches each sold product on or off (Admin → Malfini katalógus,
   `ShownMalfiniProduct`; no row = hidden, so new Malfini products start hidden). A hidden
@@ -312,13 +198,51 @@ Malfini API ──(daily cron + admin button)──▶ MalfiniProduct / MalfiniS
 
 ## Architectural Decisions
 
-**Orders only via Stripe webhook:** Checkout can be abandoned or fraudulent. The webhook fires only after successful payment — single source of truth. This holds for every *paid* order; the order form below is a separate, unpaid channel.
+**Orders only via Stripe webhook:** Checkout can be abandoned or fraudulent. The webhook fires only after successful payment — single source of truth. This holds for every *paid* order; the order form is a separate, unpaid channel.
 
-**Order form (megrendelő lap):** `/megrendelo-lap` — a quick request for larger, typically
-corporate orders, replacing the old site's `/rendeles` form (permanently redirected). Linked
-only from the Termékek page header, so the designer stays the primary path. No prices, no
-payment, no shipping choice: the shop agrees the price, delivery and payment with the
-customer afterwards.
+**Guest checkout:** Small local business; registration kills conversion. Email order tracking is sufficient.
+
+**Single Next.js app:** No separate backend needed at this scale.
+
+**Design record before payment:** Canvas JSON exceeds Stripe metadata limits (500 chars/value). A `Design` row is created when the customer clicks "Kosárba" — only the `Design`, never the `Order`. The `designId` travels through Stripe metadata and is linked to its `OrderItem` by the webhook.
+
+**Clipart catalog via database:** Admin manages clipart through the admin panel. SVG files live in the Supabase `clipart` bucket (permanent). The `Clipart` table stores metadata + public URLs.
+
+**Malfini catalogue in Postgres:** the live catalogue call is too slow and unreliable to serve pages from — see § Malfini catalogue copy.
+
+---
+
+## Order Flows
+
+### Webshop (paid)
+
+1. **Designer → cart:** "Kosárba" posts the canvas JSON and a PNG snapshot of the canvas to
+   `POST /api/designs`, which creates the `Design` and stores the preview. The Zustand cart
+   (`lib/cart/cartStore.ts`, `source: "local" | "malfini"`) keeps the line with its `designId`.
+2. **Checkout** (`CheckoutForm`): contact + phone (validated as Hungarian), billing data
+   (private person, or company with tax number — `lib/checkout/billing.ts`), shipping choice
+   (§ Shipping). `POST /api/stripe/checkout` re-prices every line server-side
+   (`lib/pricing/resolve.ts`), re-validates the shipping quote and the product's visibility,
+   then creates the Stripe session. Cart lines travel as one `item_<n>` metadata key each plus
+   `itemCount` (`lib/checkout/cartMetadata.ts`) — a single JSON value overflowed Stripe's
+   500-character limit after two or three lines.
+3. **Webhook** (`POST /api/stripe/webhook`): creates the `Order` + `OrderItem`s, exports each
+   design to SVG in the `designs` bucket, then emails the customer a confirmation and the
+   shop a notification — independently, so one failing never blocks the other or fails the
+   webhook.
+4. **Admin** moves the order through production, creates the Kvikk shipment and requests the
+   courier; the Kvikk webhook moves it to shipped/complete (§ Shipping — Kvikk).
+
+**Invoicing** happens in Billingo, by hand for now. `lib/orders/invoiceLines.ts` builds the
+invoice lines (one per cart line, print fee folded into the unit price, shipping as its own
+line) and the admin order page shows them; a later automated Billingo call can reuse it.
+
+### Order form (megrendelő lap)
+
+`/megrendelo-lap` — a quick request for larger, typically corporate orders, replacing the
+old site's `/rendeles` form (permanently redirected). Linked only from the Termékek page
+header, so the designer stays the primary path. No prices, no payment, no shipping choice:
+the shop agrees the price, delivery and payment with the customer afterwards.
 
 - **Catalogue:** the featured Malfini products (`FeaturedMalfiniProduct`, edited at
   `/admin/products/malfini`, shared with the designer picker) + every active local product
@@ -327,7 +251,7 @@ customer afterwards.
   that catalogue — names/colours/sizes are taken from it, never from the request. Creates an
   `ORDER_FORM` order in `REQUESTED` status (→ `IN_PRODUCTION` once agreed), emails the
   customer a confirmation and the shop a notification (Reply-To: customer).
-  Honeypot field + Redis rate limit (5 / 10 min / IP) against bots.
+  Honeypot field + rate limit (5 / 10 min / IP, `lib/rateLimit.ts`) against bots.
 - **Uploads:** PNG/JPG/WebP/PDF/SVG/AI/EPS, ≤ 20 MB, ≤ 10 files. The browser uploads
   straight to the private `order-files` bucket with a signed upload URL — a Vercel function
   cannot accept a body over ~4.5 MB. The bucket's own `fileSizeLimit` enforces the cap (the
@@ -335,17 +259,57 @@ customer afterwards.
   upload route issues and checks each object exists. The admin downloads through
   `/api/admin/orders/[id]/attachments/[attachmentId]` → 60 s signed URL.
 
-**Guest checkout:** Small local business; registration kills conversion. Email order tracking is sufficient.
+### Emails (`emails/`, sent from `lib/services/email.ts`)
 
-**Single Next.js app:** No separate backend needed at this scale. Extract to a separate service if traffic warrants (v2 concern).
+| Template | When |
+|---|---|
+| `OrderConfirmation` / `OrderNotification` | Stripe webhook — customer / shop |
+| `OrderFormReceived` / `OrderFormNotification` | Order form submission — customer / shop |
+| `ShipmentNotification` | Kvikk webhook: home-delivery parcel shipped (tracking link) |
+| `PickupReady` | Kvikk webhook: parcel ready to collect at the pickup point |
 
-**Design record before payment:** Canvas JSON exceeds Stripe metadata limits (500 chars/value). A `Design` row is created when the customer clicks "Kosárba" — only the `Design`, never the `Order`. The `designId` travels through Stripe metadata and is linked to its `OrderItem` by the webhook.
+---
 
-**Clipart catalog via database:** Admin manages clipart through the admin panel. SVG files live in Supabase `clipart` bucket (permanent). The `Clipart` table stores metadata + public URL.
+## Storefront
+
+- **Home** (`app/(shop)/page.tsx`): hero, category tiles (linking to the active landing page
+  where one exists), the print row and the more-prints scroller.
+- **Termékek** (`components/shop/ProductsPageClient.tsx`): both product sources in one grid.
+  Category shelf with duotone icons, gender filter, name search (accent- and
+  case-insensitive, also matches the category), A–Z order (Hungarian collation) or by price,
+  and the popular row — shown only on the unfiltered first page. List logic is pure in
+  `lib/shop/productList.ts`.
+- **Product detail** (`ProductDetailLayout` + `MalfiniProductDetails` / `ProductDetails`):
+  colour and size choice, live stock, "Ehhez hasonlók" similar products (`getSimilarCards`,
+  `lib/shop/similar.ts`), button into the designer.
+- **Landing pages** (`app/(shop)/[landing]`, `LandingPage` model): one admin-edited SEO page
+  per category — heading, lead, up to three mockup photos, intro sections, the category's
+  popular products and an FAQ. `categoryKind` is `malfini` (a storefront category key) or
+  `local` (a `Product.category`); `gender` optionally narrows Malfini products. Slugs that
+  clash with app routes are refused (`RESERVED_SLUGS` in `lib/landingPages.ts`) — add every
+  new top-level route there.
+- **SEO:** per-page metadata + canonical, JSON-LD (`lib/seo.ts`: store, website, product,
+  breadcrumb, collection, FAQ), `sitemap.ts` (products + active landing pages; the designer
+  and the order form are noindex and left out), `robots.ts`, Open Graph image.
 
 ---
 
 ## Designer System
+
+### Components
+
+| File | Role |
+|---|---|
+| `app/(shop)/designer/page.tsx` | Routes `?code` → Malfini, `?slug` → local, no params → product picker; reads print fees from settings |
+| `DesignerLayout.tsx` | Designer state (both modes), sides, colour/size, add to cart |
+| `DesignerWorkbench.tsx` | Stúdió layout: tool rail, canvas card, product card; panels open beside the rail (under the canvas on phones) |
+| `DesignerCanvas.tsx` | Fabric.js canvas; ref API: `addClipart`, `addImage`, `addText`, text styling, `getCanvasJson`, `getPreviewDataUrl` |
+| `ClipartPicker.tsx` | Motif library: category capsules over a grid; light/dark variant toggle |
+| `TextToolbar.tsx` | Font + colour controls for the selected text |
+| `ProductPickerPanel.tsx` | Product chooser (featured Malfini products + designable local products) |
+
+From `lg` up the designer fills the window under the header and the footer is hidden
+(`HideOnDesigner`); phones and tablets scroll it as a page.
 
 ### Print templates
 
@@ -361,9 +325,17 @@ Templates never hold canvas pixels. `templateGeometry()` derives the canvas prin
 
 **Changing a template.** The server re-prices saved designs (in carts) with the *current* geometry. Never make a template map the same canvas pixels to more centimetres, or a saved design may jump a fee tier or fail the A3 check at checkout. The test pins the geometry each template had before the move to mockup coordinates and fails on any such growth.
 
-**Local products** (mugs, pillow): `Product.mockupType` → `lib/designer/mockupConfig.ts`, which adds the label (admin dropdown) and the mockup file (`svgPaths`). `colorReplaceable` SVG mockups are recoloured via `buildColoredDataUrl()`; the current templates are static.
+**Local products:** `Product.mockupType` → `lib/designer/mockupConfig.ts` (`basic_mug`,
+`mug_with_spoon`, `pillow`), which adds the label (admin dropdown) and the mockup file
+(`svgPaths`). The two mugs share one flat wrap template (`/mug-flat-template.svg`, landscape
+canvas). `colorReplaceable` SVG mockups would be recoloured via `buildColoredDataUrl()`; the
+current templates are static.
 
-**Malfini products** (clothing, bags): `lib/malfini/categoryConfig.ts`, one template per storefront category, on the per-colour Malfini photo (400×453). `viewCode "a"` = front, `"b"` = back (falls back to the front photo). A category template is exact for its reference product. Other products in the category photograph slightly differently; hoodies, for example, look smaller because of the hood.
+**Malfini products** (clothing, bags): `lib/malfini/categoryConfig.ts`, one template per storefront category (`t-shirts`, `sweatshirts`, `polo-shirts`, `gym-bags`, `tote-bags`), on the per-colour Malfini photo (400×453). `viewCode "a"` = front, `"b"` = back (falls back to the front photo). A category template is exact for its reference product. Other products in the category photograph slightly differently; hoodies, for example, look smaller because of the hood.
+
+Malfini photos load through `/api/image-proxy` (locked to Malfini's image CDN, so it is not an
+open proxy), which keeps the canvas CORS-clean and exportable as a PNG. If the proxy fails,
+the photo loads directly and only the preview is skipped.
 
 `DesignerCanvas` receives a single `imageUrl: string` prop — the parent (`DesignerLayout`) computes the correct URL regardless of source.
 
@@ -373,59 +345,52 @@ Templates never hold canvas pixels. `templateGeometry()` derives the canvas prin
 |------|-----------|
 | Malfini | `/designer?code=M150&colorCode=01&sizeCode=M` |
 | Local | `/designer?slug=egyedi-bogre&color=Fehér&size=330ml` |
-| No params | Product picker panel (blurred background + `ProductPickerPanel` overlay) |
-
-"Termékek" toolbar button navigates to `/designer` (no params) to reopen the picker.
+| No params | Product picker (`ProductPickerPanel`) |
 
 ### Front/back design
-`DesignerLayout` holds `side: "front" | "back"` state. Off-screen side objects stored in a ref — switching is instant. Canvas JSON saved as `{ front: [...], back: [...], printAreaPx: {...} }`.
+`DesignerLayout` holds `side: "front" | "back"` state. Off-screen side objects are stored in a ref — switching is instant. Canvas JSON is saved as `{ front: [...], back: [...], printAreaPx: {...} }`.
 
-### Canvas ref API (`DesignerCanvasRef`)
-`addClipart(svgUrl)` · `addImage(url)` · `addText()` · `setTextFont(font)` · `setTextColor(color)` · `getCanvasJson()`
+### Saved design artefacts
+- `Design.canvasJson` — the source of truth; the checkout re-prices from it.
+- `Design.previewUrl` — PNG of mockup + design as the customer saw it, captured at add to cart.
+- `Design.svgUrl` — print SVG exported by the webhook (`lib/services/design.ts`).
+- The admin order page shows the preview (with an open-in-new-tab link), the SVG
+  (`/api/admin/orders/[id]/design`) and every customer upload.
 
-### "Open designer" button visibility
-- Local: shown when `product.mockupType !== null`
-- Malfini: shown when `getProductDesignConfig(product) !== null` — the same check gates the storefront, the designer route, the admin pickers, pricing and the sitemap
-
----
-
-## Customer Image Upload
-
-Customers upload PNG/JPG/WebP (≤10MB) via the "Kép" toolbar button in the designer.
-
-**Flow:** File selected → `POST /api/designs/upload` (no auth) → validated (MIME + size) → stored in `designs` Supabase bucket at `uploads/{uuid}.{ext}` → public URL returned → `canvasRef.current.addImage(url)` → URL embedded in Fabric canvas JSON.
-
-**Admin order detail:** Parses `order.design.canvasJson` for image objects whose `src` contains `/uploads/`. Shows thumbnails + download links in "Feltöltött képek" section. Detection: `(o.type ?? "").toLowerCase() === "image"` — required because Fabric v7 serializes as `"Image"` (capital I).
+### Customer image upload
+PNG/JPG/WebP ≤ 10 MB via the designer's image tool → `POST /api/designs/upload` (no auth;
+MIME + size validated) → `designs` bucket `uploads/{uuid}.{ext}` → public URL →
+`addImage(url)`; the URL is embedded in the canvas JSON. The admin order detail finds image
+objects whose `src` contains `/uploads/` and links them. Detection uses
+`(o.type ?? "").toLowerCase() === "image"` — Fabric v7 serializes `"Image"` with a capital I.
 
 ---
 
 ## Malfini API
 
-- **Base URL:** `https://api.malfini.com`
-- **Auth:** `POST /api/v4/api-auth/login` → `{ access_token, expires_in }` — cached until `expires_in - 1min`, auto-refreshed on 401
+- **Base URL:** `https://api.malfini.com` (`MALFINI_API_URL`)
+- **Auth:** `POST /api/v4/api-auth/login` → `{ access_token, expires_in }` — cached until `expires_in - 1min`, auto-refreshed on 401 (`lib/malfini/auth.ts`)
+- Full OpenAPI spec: `public/swagger.json`
 
-### Endpoints
+### Endpoints (`lib/malfini/client.ts`)
 
-| Endpoint | Cache | Notes |
+| Endpoint | Called by | Notes |
 |---|---|---|
-| `GET /api/v4/product?language=hu` | Redis 25h / module 1h | Full catalog ~10MB. No per-product endpoint — filter client-side. |
-| `GET /api/v4/product/recommended-prices?productCodes=...` | ISR 5min | Use for pricing. `productCodes` = 3-char code (e.g. `"M150"`), NOT 7-char SKU. |
-| `GET /api/v4/product/availabilities?productCodes=...&includeFuture=true` | ISR 5min | Stock per SKU. Same `productCodes` rule. |
+| `GET /api/v4/product?language=hu&productCodes=…` | Sync only | 20 codes per call; the unfiltered call takes 70 s+ |
+| `GET /api/v4/product/availabilities?includeFuture=true` | Sync (all) + live stock for one product | Live: 5 min cache, falls back to `MalfiniSku.stockQty` |
+| `GET /api/v4/product/prices` | Sync only | **Our net purchase cost**, quantity tiers (`limit` 1/10/100/1000) |
+| `GET /api/v4/product/recommended-prices?productCodes=…` | Admin SKU price editor | Malfini's suggested retail figure — reference only; 5 min cache |
 
-### Pricing
+`productCodes` is the 3-char product code (e.g. `"M150"`), not the 7-char SKU.
+
+### Pricing facts
 This account returns prices in **HUF** (`currency: "HUF"`), and is invoiced under EU
 reverse charge — **every Malfini figure is NET** (verified on invoice `26F1HU0100027073`:
 `vatRate: 0`, `vatCode: "PEZ00"`). Hungarian VAT is our own liability on the sale.
 
-| Endpoint | What it is | Used for |
-|---|---|---|
-| `/product/prices` | **Our net purchase cost**, with quantity tiers (`limit` 1/10/100/1000) | Drives every selling price |
-| `/product/recommended-prices` | Malfini's suggested retail figure | Admin reference only |
-
-Selling prices are **not** taken from `recommended-prices` any more: measured across all
-11 143 sellable SKUs it yields a ~17.5% median margin, i.e. it is a net figure. Prices now
-come from `lib/pricing/` — net cost × markup × VAT, rounded — with the parameters editable
-at `/admin/pricing`. See "Pricing" below.
+Selling prices are **not** taken from `recommended-prices`: measured across all 11 143
+sellable SKUs it yields a ~17.5% median margin, i.e. it is a net figure. Prices come from
+`lib/pricing/` — see § Pricing.
 
 Cost lookups verified against a real order: KT18039054 bought SKU `1340015` at 10 pieces
 for `unitNetPrice` 1189 HUF, exactly the `limit: 10` tier.
@@ -461,7 +426,7 @@ MalfiniNomenclature {
 }
 ```
 
-### Confirmed field values (from live API — 382 products)
+### Confirmed field values (from live API)
 
 **genderCode → UI filter:**
 `GENTS` → Férfi · `LADIES` → Női · `KIDS` → Gyerek · `UNISEX` → Férfi + Női · `GENTS/KIDS` → Férfi + Gyerek · `UNISEX/KIDS` → Férfi + Női + Gyerek
@@ -474,29 +439,44 @@ MalfiniNomenclature {
 
 Every other bag stays unsold. Bags are one-size (`sizeName` "uni", shown as "Egy méret" via `malfiniSizeLabel`).
 
+`getProductDesignConfig(product) !== null` is the one check for "sold and designable": it
+gates the storefront, the designer route, the admin pickers, pricing and the sitemap.
+
 ### Size ordering
-Sort nomenclatures using `SIZE_ORDER`: `3XS → XXS → XS → S → M → L → XL → XXL → 3XL → 4XL → 5XL → 6XL → 86–170`. Unknown codes fall to end.
+Sort nomenclatures using `SIZE_ORDER` (`lib/malfini/sizeOrder.ts`): `3XS → XXS → XS → S → M → L → XL → XXL → 3XL → 4XL → 5XL → 6XL → 86–170`. Unknown codes fall to the end.
 
 ---
 
 ## Admin Panel
 
 - Single admin user — credentials in env vars; no self-registration
-- Auth: JWT in HTTP-only cookie (24h expiry) — all `/admin/*` routes protected by middleware
-- **Orders:** list + detail with status updater, design SVG preview, coordinate table, customer upload download links, GDPR erasure button
-- **Products:** local product CRUD + Malfini catalog browser with an editable per-SKU price (cost / rule price / árrés / Malfini reference shown alongside). `/admin/products` also edits the Termékek page's popular products and the local categories' icons; `/admin/products/malfini` edits the featured list (designer picker + order form). Both lists use `components/admin/ProductListEditor.tsx`.
-- **Termékek page** (`components/shop/ProductsPageClient.tsx`): categories as magenta underlined tabs with icons on desktop, pill-shaped wrapping tiles (small icon) on mobile, name search (accent- and case-insensitive, also matches the category), default A–Z order (Hungarian collation) or by price, and the blue-framed popular box — shown only on the unfiltered first page. List logic is pure in `lib/shop/productList.ts`. Admin saves call `revalidatePath("/products")`, so the ISR page updates at once.
-- **Pricing:** `/admin/pricing` — árrés, VAT, product + shipping price endings, EUR rate and the three print fees, with live previews on real products and real courier prices
-- **Clipart:** upload SVG to `clipart` bucket, save metadata to `Clipart` table, toggle active/inactive
-- **GDPR erasure:** nulls `customerName`, `customerEmail`, `shippingAddress` — order row retained 8 years
+- Auth: JWT in HTTP-only cookie (24h expiry) — all `/admin/*` routes protected by `middleware.ts`
+- Mobile-responsive; navigation in `components/admin/AdminNav.tsx`
+
+| Menu | Route | What it does |
+|---|---|---|
+| Rendelések | `/admin/orders` | List + detail: status, lines, invoice lines, billing, design preview/SVG/uploads, order-form attachments, shipment actions ("Csomagfeladás", label), recipient phone edit, GDPR erasure |
+| Futárrendelés | `/admin/shipping` | Batch delivery note ("Futár hívása") — requests the courier for created shipments |
+| Termékek | `/admin/products` | Local product CRUD (variants, per-colour photos, category, template); popular products; local category icons |
+| | `/admin/products/malfini` | Malfini catalogue: visibility switch per product, featured list, sync button + recent runs |
+| | `/admin/products/malfini/[code]` | Per-SKU price editor (cost / rule price / árrés / Malfini reference beside the override) |
+| Árazás | `/admin/pricing` | árrés, VAT, product + shipping price endings, EUR rate, print fees — with live previews |
+| Minták | `/admin/clipart` | Upload SVG (+ optional dark variant), edit, toggle active |
+| Céloldalak | `/admin/landing-pages` | SEO landing pages |
+| Beállítások | `/admin/settings` | Order notification email address |
+
+The popular and featured lists share `components/admin/ProductListEditor.tsx`. Admin saves
+revalidate the storefront, so ISR pages update at once.
+
+**GDPR erasure** (`eraseOrderPii`): replaces the customer's name, email, phone and billing
+name with a sentinel and clears the shipping/billing addresses, tax number and order-form
+note; the order row is retained 8 years.
 
 ---
 
 ## Pricing
 
-Every customer-facing product price resolves through `lib/pricing/` — previously five
-call sites each ran `buildPriceMap()` on Malfini's recommended prices, so pricing policy
-could not change without a deploy.
+Every customer-facing product price resolves through `lib/pricing/`.
 
 | File | Role |
 |---|---|
@@ -516,6 +496,8 @@ rule applies — `roundToEndings(netCost × (1 + árrés%) × (1 + VAT%), ending
 árrés **30%**, VAT 27%, endings [90]. Cost is the **lowest** quantity tier, so the realised
 árrés only ever beats the figure shown. `MalfiniPriceDetail.origin` says which branch
 produced the price, and `computedHuf` always carries what the rule would have charged.
+Costs come from `getMalfiniCostMap(skus)`, which reads `MalfiniSku.costPrice` (filled by the
+sync) and converts it to HUF at read time.
 
 **Why overrides exist:** Malfini's implied retail markup is *not* uniform. Measured per
 product across the designer catalog, recommended ÷ cost runs 1.50× (min) – 1.56× (median)
@@ -549,10 +531,7 @@ forints against a variable price. Measured over all 11 141 sellable SKUs at 30%:
 Hence 100. The admin screen warns above grid 400.
 
 **Local products:** `Variant.price` is the admin-entered gross price and is used verbatim —
-no árrés applied. Editable per variant on the product page, as before.
-
-**Source:** costs come from `getMalfiniCostMap(skus)`, which reads `MalfiniSku.costPrice` for
-just the SKUs asked for. The daily Malfini sync fills it (see "Malfini catalogue copy").
+no árrés applied. Editable per variant on the product page.
 
 ### Print fee
 
@@ -570,9 +549,8 @@ are removed and `uniScaleKey: null` disables Shift-to-stretch.
 
 `lib/pricing/printFee.ts` is pure and shared by both sides. The designer computes the fee
 for immediate feedback; the checkout recomputes it via `resolvePrintFeeHuf()` from the
-stored `Design.canvasJson` and charges **that**. The client's `printFee` field is now
-display-only and never read server-side — previously it was trusted subject to a format
-check, so omitting the field bought free printing.
+stored `Design.canvasJson` and charges **that**. The client's `printFee` field is
+display-only and never read server-side.
 
 Two details make the recomputation hard to game:
 
@@ -581,7 +559,7 @@ Two details make the recomputation hard to game:
   buy the cheap tier while leaving the print large; shrinking the real scale shrinks the
   delivered artwork too, so there is nothing to gain.
 - **The print area comes from server config**, never the request. For Malfini the product is
-  found by scanning the cached catalog for the SKU (`findMalfiniProductBySku()`), because the
+  looked up from the SKU (`findMalfiniProductBySku()`, via `MalfiniSku`), because the
   `productCode` a client sends is a separate field — trusting it would let a request pair an
   expensive garment with a mug's much smaller print area.
 
@@ -601,7 +579,7 @@ roundToEndings(kvikkNetCost × (1 + VAT%), shippingPriceEndings, "up")
 ```
 
 The VAT rate is the **same admin setting** the product prices use, so the two can never drift
-apart (it used to be a hardcoded `VAT_RATE = 0.27` here).
+apart.
 
 **Rounded up, not to the nearest.** With no markup to absorb it, the nearest permitted ending
 usually lands below cost: over the 80 weight bands we offer, rounding to the nearest …50/…90
@@ -610,48 +588,47 @@ customer 2–46 Ft more and never ships at a loss. The admin preview shows what 
 option, in red if it ever goes negative.
 
 **Monthly Kvikk revisions need no work.** The tables come live from `GET /account-details`,
-cached 1h (module + Redis), so a new list takes effect within the hour with no deploy and no
-manual entry. `docs/kvikk-arlista-*.pdf` is a reference document only — no code reads it.
-What *is* code-side is which options we offer (`lib/kvikk/deliveryOptions.ts`).
+held 1 h in the Next data cache, so a new list takes effect within the hour with no deploy
+and no manual entry. What *is* code-side is which options we offer
+(`lib/kvikk/deliveryOptions.ts`).
 
-**Order lines:** each cart line is an `OrderItem` with its quantity and the unit price +
-per-piece print fee actually charged. The lines travel through Stripe metadata as one
-`item_<n>` key each plus `itemCount` (`lib/checkout/cartMetadata.ts`) — a single JSON value
-for the whole cart overflowed Stripe's 500-character limit after two or three lines. Orders
-created before this kept only the first cart line on the `Order` row and no quantity;
-`lib/orders/lines.ts` shows them as one line with an unknown quantity.
+### Known gaps
 
-**Not yet unified:** the denormalized `productName`/`colorName`/`sizeName` on a line are
-still taken from the request rather than derived from the variant/SKU, so they can disagree
-with what was actually paid for. The purchase cost is not snapshotted.
+The denormalized `productName`/`colorName`/`sizeName` on a line are still taken from the
+checkout request rather than derived from the variant/SKU, so they can disagree with what
+was actually paid for. The purchase cost is not snapshotted on the order.
 
 ---
 
 ## Shipping — Kvikk
 
 Full **Kvikk Shipping API** integration (multi-courier aggregator: MPL, GLS, Foxpost,
-Packeta, DPD). API reference: `docs/kvikk-api.md`; migration history: `docs/kvikk-migration-plan.md`.
+Packeta, DPD). API reference: `docs/kvikk-api.md`.
 
 **Flow:**
 1. **Checkout** (`CheckoutForm` + `KvikkMapWidget`): the customer chooses home delivery
    (MPL/GLS) or a pickup point (Kvikk Map widget). Prices come from `POST /api/shipping/quote`
-   (server-side parcel weight × qty → `getShippingQuote`; net cost + 27% VAT). The cost is
-   re-validated in `stripe/checkout` against live Kvikk pricing (anti-tamper). Shipping is a
-   separate Stripe line item.
-2. **Payment → order** (`stripe/webhook`): stores the order + shipping choice + parcel weight,
-   then emails the customer a confirmation and the shop a notification (independently —
-   one failing never blocks the other or fails the webhook).
+   (server-side parcel weight × qty → `getShippingQuote`). The cost is re-validated in
+   `stripe/checkout` against live Kvikk pricing (anti-tamper). Shipping is a separate Stripe
+   line item.
+2. **Payment → order** (`stripe/webhook`): stores the order + shipping choice + parcel weight.
    **No Kvikk call here** — the shipment is created manually when the product is ready.
 3. **Admin** (`/admin/orders/[id]` + `/admin/shipping`): "Csomagfeladás" creates the Kvikk
    shipment + label (`POST /shipment`); the batch "Futárrendelés" screen creates a delivery
    note (`POST /delivery-note`) — the step that actually requests the courier. Both gated by
    `KVIKK_LIVE`. Labels are re-fetched on demand (`GET /shipment/:tn/label`), never stored.
 4. **Status** (`app/api/kvikk/webhook`): HMAC-verified Kvikk push advances the order status
-   (shipped → SHIPPED, delivered → COMPLETE, returned → RETURNED, monotonic) and sends the
-   "on its way" email (`emails/ShipmentNotification.tsx`) with the tracking link.
+   (shipped → SHIPPED, delivered → COMPLETE, returned → RETURNED, monotonic). The customer
+   gets one email per order: home delivery → `ShipmentNotification` with the tracking link
+   once shipped; pickup point → `PickupReady` once the parcel arrives at the point
+   (`ready_for_pickup`).
 
-**Pricing** is dynamic from `GET /account-details` (cached 1h), keyed by a *price key* + country:
-the bare courier slug for home delivery (e.g. `mpl`) or a `deliveryPointType` slug for a point
+**Parcel weight:** Malfini gross weight per nomenclature, `Variant.weightGrams` for local
+products, `DEFAULT_PARCEL_WEIGHT_GRAMS` as fallback (`lib/kvikk/weight.ts`,
+`lib/services/shipping.ts`).
+
+**Pricing** is dynamic from `GET /account-details`, keyed by a *price key* + country: the bare
+courier slug for home delivery (e.g. `mpl`) or a `deliveryPointType` slug for a point
 (e.g. `mpl_automata`). Never hardcoded.
 
 **Keys / env:** `KVIKK_API_KEY` (secret, server-only), `NEXT_PUBLIC_KVIKK_MAP_API_KEY`
@@ -663,8 +640,17 @@ create-shipment endpoint wants LONG `{courier}_{type}` codes (`packeta_zbox`, `m
 `lib/kvikk/deliveryPointMap.ts` bridges the two (verified against `account-details`).
 
 **Legacy:** pre-Kvikk orders keep `shippingMethod` (`ShippingMethod` enum) + `pickupPointId`;
-`describeShipping()` (`lib/shipping/display.ts`) renders both old and new orders, and both the
+`describeShipping()` (`lib/shipping/display.ts`) renders both old and new orders, and the
 confirmation email and the admin/success displays go through it.
+
+---
+
+## Testing
+
+Vitest (`npm test`), tests in `__tests__/`. Required for the Stripe webhook,
+`lib/services/order.ts` and `lib/services/design.ts`; the pure modules (pricing, print fee,
+templates, billing, cart metadata, invoice lines, order form validation, landing pages,
+product list, phone, Kvikk webhook) are covered as well.
 
 ---
 
@@ -672,5 +658,5 @@ confirmation email and the admin/success displays go through it.
 
 - SimplePay payment option (Hungarian local payment provider)
 - User accounts with saved designs
+- Automated Billingo invoicing
 - Separate backend service extraction
-- Frontend UI Redesign (Phase 7 — on hold, awaiting client brand assets)

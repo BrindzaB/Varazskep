@@ -5,7 +5,7 @@ Consolidated reference for the **Kvikk Shipping API**, captured from the officia
 for the Kvikk integration — keep it in sync as the API evolves.
 
 > Scope: this file documents *what the API offers*. For *how we integrate it into
-> Varázskép*, see `docs/kvikk-migration-plan.md`.
+> Varázskép*, see `docs/ARCHITECTURE.md` § Shipping — Kvikk.
 
 ---
 

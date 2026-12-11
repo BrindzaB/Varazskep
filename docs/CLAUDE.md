@@ -4,7 +4,6 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 
 **Companion documents — read these for detail:**
 - `docs/ARCHITECTURE.md` — project structure, schema, architectural decisions, designer system, Malfini API facts
-- `docs/PLAN.md` — workflow rules, approval protocol, phase history, current status
 - `public/swagger.json` — full Malfini REST API v4 OpenAPI spec (use this; docs site requires JS rendering)
 
 ---
