@@ -33,6 +33,12 @@ export async function getActiveClipart(): Promise<Clipart[]> {
   });
 }
 
+// The motif a storefront link names (?clipart=<id> on /designer), or null when there is
+// no such motif or it is switched off — the link then opens without it.
+export async function getActiveClipartById(id: string): Promise<Clipart | null> {
+  return prisma.clipart.findFirst({ where: { id, active: true } });
+}
+
 // Returns the distinct category names for active clipart, sorted alphabetically.
 export async function getClipartCategories(): Promise<string[]> {
   const rows = await prisma.clipart.findMany({

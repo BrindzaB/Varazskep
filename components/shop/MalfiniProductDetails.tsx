@@ -117,7 +117,10 @@ export default function MalfiniProductDetails({
   }
 
   const hasDesigner = getProductDesignConfig(product) !== null;
-  const designerUrl = `/designer?code=${product.code}&colorCode=${encodeURIComponent(selectedVariant.code)}&sizeCode=${encodeURIComponent(selectedNomenclature?.sizeCode ?? "")}`;
+  // The designer and the Minták page take the same product parameters.
+  const productQuery = `code=${product.code}&colorCode=${encodeURIComponent(selectedVariant.code)}&sizeCode=${encodeURIComponent(selectedNomenclature?.sizeCode ?? "")}`;
+  const designerUrl = `/designer?${productQuery}`;
+  const motifsUrl = `/mintak?${productQuery}`;
 
   const categoryLabel = malfiniCategoryLabel(product);
   const genderLabel = product.genderCode ? GENDER_LABELS[product.genderCode] : undefined;
@@ -239,6 +242,7 @@ export default function MalfiniProductDetails({
           router.push("/cart");
         }}
         designerHref={hasDesigner ? designerUrl : null}
+        motifsHref={motifsUrl}
       />
     </ProductDetailLayout>
   );

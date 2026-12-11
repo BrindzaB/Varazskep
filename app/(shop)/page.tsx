@@ -313,8 +313,12 @@ function ColorTile({
         <span className="mt-1.5 block text-sm text-white/90 2xl:text-base">{text}</span>
       </span>
       <span className="relative mt-4 flex items-end justify-between gap-2.5">
-        {extra ?? <span />}
-        <GoArrow />
+        {/* Phones: two tiles share a row, and the extra (the Tervező tile's three tool
+            icons) would push the arrow out of the tile — the text says it already. */}
+        {extra ? <span className="hidden sm:block">{extra}</span> : <span />}
+        <span className="ml-auto">
+          <GoArrow />
+        </span>
       </span>
     </Link>
   );

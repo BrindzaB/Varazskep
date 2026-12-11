@@ -86,7 +86,10 @@ export default function ProductDetails({
   const sizeLabel = sizesForColor.length > 1 ? selectedSize : "";
 
   // URL for the designer with product context pre-loaded
-  const designerUrl = `/designer?slug=${product.slug}&color=${encodeURIComponent(selectedColor)}&size=${encodeURIComponent(selectedSize)}`;
+  // The designer and the Minták page take the same product parameters.
+  const productQuery = `slug=${product.slug}&color=${encodeURIComponent(selectedColor)}&size=${encodeURIComponent(selectedSize)}`;
+  const designerUrl = `/designer?${productQuery}`;
+  const motifsUrl = `/mintak?${productQuery}`;
 
   const features = (product.description ?? "")
     .split(",")
@@ -197,6 +200,7 @@ export default function ProductDetails({
         }}
         // Only for products that have a designer mockup
         designerHref={product.mockupType ? designerUrl : null}
+        motifsHref={motifsUrl}
       />
     </ProductDetailLayout>
   );

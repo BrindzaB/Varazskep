@@ -1,21 +1,18 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import DesignerLayout from "@/components/designer/DesignerLayout";
+import DesignerLayout, { type InitialClipart } from "@/components/designer/DesignerLayout";
 import ProductPickerPanel from "@/components/designer/ProductPickerPanel";
-import { getActiveProducts, getProductBySlug } from "@/lib/services/product";
-import { getFeaturedMalfiniCodes } from "@/lib/services/featured";
+import { getProductBySlug } from "@/lib/services/product";
+import { getActiveClipartById } from "@/lib/services/clipart";
 import { getMockupConfig } from "@/lib/designer/mockupConfig";
+import { getPickerProducts } from "@/lib/designer/pickerProducts";
 import { buildAvailabilityMap } from "@/lib/malfini/client";
 import {
   getShownProduct,
-  getShownProductsByCodes,
   getAvailabilities,
   malfiniProductSkus,
 } from "@/lib/malfini/catalog";
-import {
-  getProductDesignConfig,
-  malfiniCategoryLabel,
-} from "@/lib/malfini/categoryConfig";
+import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
 import { getMalfiniPriceMap } from "@/lib/pricing/resolve";
 import {
   getPricingSettings,
@@ -40,59 +37,31 @@ interface Props {
     slug?: string;
     color?: string;
     size?: string;
+    // A motif from the Minták page, placed on the canvas when the designer opens. Without
+    // a product it opens the product chooser as "Mire tegyük?".
+    clipart?: string;
   };
 }
 
 export default async function DesignerPage({ searchParams }: Props) {
   // Print fees are admin-editable, so the designer must read them rather than
   // hardcode them — otherwise it quotes a fee the checkout will not charge.
-  const printFees = printFeesFromSettings(await getPricingSettings());
+  const [printFees, clipart] = await Promise.all([
+    getPricingSettings().then(printFeesFromSettings),
+    searchParams.clipart ? getActiveClipartById(searchParams.clipart) : null,
+  ]);
+  const initialClipart: InitialClipart | undefined = clipart
+    ? { id: clipart.id, svgUrl: clipart.svgUrl, darkSvgUrl: clipart.darkSvgUrl }
+    : undefined;
 
   // ── Empty state: no URL params — show product picker ──────────────────────
   if (!searchParams.code && !searchParams.slug) {
-    // Products shown in the picker — the admin-editable featured list.
-    const settled = await getShownProductsByCodes(await getFeaturedMalfiniCodes());
-
-    const pickerProducts = settled.flatMap((p) => {
-        const variant = p.variants.find((v) =>
-          v.images.some((i) => i.viewCode === "a")
-        );
-        const imageUrl = variant?.images.find((i) => i.viewCode === "a")?.link;
-        if (!imageUrl) return [];
-        return [
-          {
-            code: p.code,
-            href: `/designer?code=${p.code}`,
-            name: p.name,
-            categoryName: malfiniCategoryLabel(p),
-            imageUrl,
-            genderCode: p.genderCode ?? null,
-          },
-        ];
-      });
-
-    // Our own designable products (mugs, pillow, …) follow the Malfini ones: every
-    // active product with a designer template, on its first colour photo.
-    const localPickerProducts = (await getActiveProducts()).flatMap((p) => {
-      if (!getMockupConfig(p.mockupType)) return [];
-      const imageUrl = p.variants.find((v) => v.imageUrl)?.imageUrl ?? p.imageUrl;
-      if (!imageUrl) return [];
-      return [
-        {
-          code: null,
-          href: `/designer?slug=${encodeURIComponent(p.slug)}`,
-          name: p.name,
-          categoryName: p.category ?? "",
-          imageUrl,
-          genderCode: null,
-        },
-      ];
-    });
+    const { products, malfiniProducts } = await getPickerProducts();
 
     // Load the first available product as a blurred background designer.
-    const bgCode = pickerProducts[0]?.code;
+    const bgCode = products[0]?.code;
     const bgProduct = bgCode
-      ? (settled.find((p) => p.code === bgCode) ?? null)
+      ? (malfiniProducts.find((p) => p.code === bgCode) ?? null)
       : null;
     const bgVariant =
       bgProduct?.variants.find((v) =>
@@ -129,7 +98,10 @@ export default async function DesignerPage({ searchParams }: Props) {
           </div>
         )}
         {/* Product picker overlay */}
-        <ProductPickerPanel products={[...pickerProducts, ...localPickerProducts]} />
+        <ProductPickerPanel
+          products={products}
+          motif={clipart ? { id: clipart.id, name: clipart.name, svgUrl: clipart.svgUrl } : null}
+        />
       </div>
     );
   }
@@ -170,6 +142,7 @@ export default async function DesignerPage({ searchParams }: Props) {
         priceMap={priceMap}
         availabilityMap={availabilityMap}
         printFees={printFees}
+        initialClipart={initialClipart}
       />
     );
   }
@@ -208,6 +181,7 @@ export default async function DesignerPage({ searchParams }: Props) {
       initialColor={initialColor}
       initialSize={initialSize}
       printFees={printFees}
+      initialClipart={initialClipart}
     />
   );
 }
