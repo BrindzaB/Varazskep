@@ -19,6 +19,10 @@ export interface CartItem {
   quantity: number;
   imageUrl: string | null;
   designId?: string; // set when the item was created in the designer
+  // The designed product as the customer saw it (mockup + design, PNG in the designs
+  // bucket). Shown instead of imageUrl; imageUrl stays the fallback if it is missing
+  // or no longer loads (the bucket expires files after 45 days).
+  previewUrl?: string;
   printFee?: number; // total print fee in HUF (sum of per-object fees); added on top of price
 }
 

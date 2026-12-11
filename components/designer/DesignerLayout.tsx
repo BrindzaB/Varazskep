@@ -17,6 +17,7 @@ import DesignerCanvas, {
 import DesignerWorkbench, {
   DesignerCheckout,
   DesignerProductHeader,
+  PreviewToggle,
   SegmentedSwitch,
   type WorkbenchUpload,
 } from "./DesignerWorkbench";
@@ -183,23 +184,26 @@ function useImageUpload(
   };
 }
 
-// Saves the canvas (both sides + preview image) and returns the new design id.
+// Saves the canvas (both sides + preview image) and returns the new design's id and the
+// URL of its preview image — the picture the cart shows (null if none could be made).
+// `mockups` is each side's mockup image, for drawing the side that is not on screen.
 async function saveDesign(
-  canvasRef: RefObject<DesignerCanvasRef | null>
-): Promise<string> {
+  canvasRef: RefObject<DesignerCanvasRef | null>,
+  mockups: Record<"front" | "back", string>
+): Promise<{ id: string; previewUrl: string | null }> {
   const canvasData = canvasRef.current?.getCanvasJson() ?? {
     front: [],
     back: [],
   };
-  const previewDataUrl = canvasRef.current?.getPreviewDataUrl() ?? null;
+  const previewDataUrl =
+    (await canvasRef.current?.getPreviewDataUrl(mockups)) ?? null;
   const res = await fetch("/api/designs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ canvasJson: canvasData, previewDataUrl }),
   });
   if (!res.ok) throw new Error("Design save failed");
-  const { id } = (await res.json()) as { id: string };
-  return id;
+  return (await res.json()) as { id: string; previewUrl: string | null };
 }
 
 // Inserts a clipart in whichever variant the light/dark toggle currently shows, so a newly
@@ -216,7 +220,8 @@ function insertClipart(
 }
 
 // The switches above the canvas: Elöl / Hátul where the product has two printable
-// sides, and Világos / Sötét alap once a motif with a dark variant is on the design.
+// sides, Világos / Sötét alap once a motif with a dark variant is on the design, and the
+// Előnézet toggle.
 function StageSwitches({
   hasSides,
   side,
@@ -224,6 +229,8 @@ function StageSwitches({
   hasDarkCliparts,
   showDark,
   onDarkChange,
+  preview,
+  onPreviewChange,
 }: {
   hasSides: boolean;
   side: "front" | "back";
@@ -231,6 +238,8 @@ function StageSwitches({
   hasDarkCliparts: boolean;
   showDark: boolean;
   onDarkChange: (dark: boolean) => void;
+  preview: boolean;
+  onPreviewChange: (preview: boolean) => void;
 }) {
   return (
     <>
@@ -247,17 +256,20 @@ function StageSwitches({
       ) : (
         <span />
       )}
-      {hasDarkCliparts && (
-        <SegmentedSwitch
-          label="Minták változata"
-          value={showDark ? "dark" : "light"}
-          onChange={(v) => onDarkChange(v === "dark")}
-          options={[
-            { value: "light", label: "Világos alap" },
-            { value: "dark", label: "Sötét alap" },
-          ]}
-        />
-      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {hasDarkCliparts && (
+          <SegmentedSwitch
+            label="Minták változata"
+            value={showDark ? "dark" : "light"}
+            onChange={(v) => onDarkChange(v === "dark")}
+            options={[
+              { value: "light", label: "Világos alap" },
+              { value: "dark", label: "Sötét alap" },
+            ]}
+          />
+        )}
+        <PreviewToggle on={preview} onChange={onPreviewChange} />
+      </div>
     </>
   );
 }
@@ -384,6 +396,7 @@ function LocalDesignerLayout({
   const [side, setSide] = useState<"front" | "back">("front");
   const [hasClipartsWithDark, setHasClipartsWithDark] = useState(false);
   const [showDark, setShowDark] = useState(false);
+  const [preview, setPreview] = useState(false);
 
   const sizesForColor = product.variants
     .filter((v) => v.color === shirtColorName)
@@ -455,7 +468,15 @@ function LocalDesignerLayout({
     setAddToCartError(null);
 
     try {
-      const designId = await saveDesign(canvasRef);
+      // The side on screen uses the mockup as shown; the other side its template file.
+      // (Local templates are single-sided today, so the other side is never drawn.)
+      const design = await saveDesign(canvasRef, {
+        front: side === "front" ? imageUrl : mockupConfig.svgPaths.front,
+        back:
+          side === "back"
+            ? imageUrl
+            : (mockupConfig.svgPaths.back ?? mockupConfig.svgPaths.front),
+      });
       addItem({
         source: "local",
         variantId: selectedVariant.id,
@@ -466,7 +487,8 @@ function LocalDesignerLayout({
         price: selectedVariant.price,
         printFee: printFee > 0 ? printFee : undefined,
         imageUrl: product.imageUrl ?? null,
-        designId,
+        previewUrl: design.previewUrl ?? undefined,
+        designId: design.id,
       });
 
       router.push("/cart");
@@ -491,6 +513,7 @@ function LocalDesignerLayout({
         }
         onAddText={() => canvasRef.current?.addText()}
         upload={upload}
+        onToolUse={() => setPreview(false)}
         stageTop={
           <StageSwitches
             hasSides={Boolean(mockupConfig.hasSides)}
@@ -502,6 +525,8 @@ function LocalDesignerLayout({
               setShowDark(dark);
               canvasRef.current?.swapClipartVariants(dark);
             }}
+            preview={preview}
+            onPreviewChange={setPreview}
           />
         }
         canvas={
@@ -516,6 +541,7 @@ function LocalDesignerLayout({
               onActiveTextChange={text.handleActiveTextChange}
               onPrintFeeChange={setPrintFee}
               onDarkClipartChange={setHasClipartsWithDark}
+              preview={preview}
               onReady={() => {
                 if (initialClipart) {
                   insertClipart(canvasRef, showDark, initialClipart.svgUrl, initialClipart.darkSvgUrl);
@@ -631,6 +657,7 @@ function MalfiniDesignerLayout({
   const [side, setSide] = useState<"front" | "back">("front");
   const [hasClipartsWithDark, setHasClipartsWithDark] = useState(false);
   const [showDark, setShowDark] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [printFee, setPrintFee] = useState(0);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [addToCartError, setAddToCartError] = useState<string | null>(null);
@@ -648,6 +675,8 @@ function MalfiniDesignerLayout({
     "";
   const frontImage =
     selectedVariant.images.find((i) => i.viewCode === "a")?.link ?? null;
+  const backImage =
+    selectedVariant.images.find((i) => i.viewCode === "b")?.link ?? frontImage;
 
   // Only variants with a front image are offered.
   const colorVariants = malfiniProduct.variants.filter((v) =>
@@ -681,7 +710,10 @@ function MalfiniDesignerLayout({
     setAddToCartError(null);
 
     try {
-      const designId = await saveDesign(canvasRef);
+      const design = await saveDesign(canvasRef, {
+        front: frontImage ?? "",
+        back: backImage ?? "",
+      });
       addItem({
         source: "malfini",
         productSizeCode: selectedNomenclature.productSizeCode,
@@ -691,8 +723,11 @@ function MalfiniDesignerLayout({
         sizeName: malfiniSizeLabel(selectedNomenclature.sizeName),
         price,
         printFee: printFee > 0 ? printFee : undefined,
-        imageUrl,
-        designId,
+        // The front photo, whichever side is on screen: the fallback when there is no
+        // preview picture.
+        imageUrl: frontImage,
+        previewUrl: design.previewUrl ?? undefined,
+        designId: design.id,
       });
 
       router.push("/cart");
@@ -721,6 +756,7 @@ function MalfiniDesignerLayout({
         }
         onAddText={() => canvasRef.current?.addText()}
         upload={upload}
+        onToolUse={() => setPreview(false)}
         stageTop={
           <StageSwitches
             hasSides={Boolean(template.hasSides)}
@@ -732,6 +768,8 @@ function MalfiniDesignerLayout({
               setShowDark(dark);
               canvasRef.current?.swapClipartVariants(dark);
             }}
+            preview={preview}
+            onPreviewChange={setPreview}
           />
         }
         canvas={
@@ -746,6 +784,7 @@ function MalfiniDesignerLayout({
               onActiveTextChange={text.handleActiveTextChange}
               onPrintFeeChange={setPrintFee}
               onDarkClipartChange={setHasClipartsWithDark}
+              preview={preview}
               onReady={() => {
                 if (initialClipart) {
                   insertClipart(canvasRef, showDark, initialClipart.svgUrl, initialClipart.darkSvgUrl);

@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Canvas, FabricImage, FabricObject, IText } from "fabric";
+import type { Canvas, FabricImage, FabricObject, IText, StaticCanvas } from "fabric";
 import { DEFAULT_TEXT_FONT, DEFAULT_TEXT_COLOR } from "./TextToolbar";
 import {
   CANVAS_HEIGHT,
@@ -47,7 +47,7 @@ interface ClipartFabricImage extends FabricImage {
 // print area off the product, so say so loudly during development.
 function applyMockupLayout(
   img: FabricImage,
-  canvas: Canvas,
+  canvas: StaticCanvas,
   canvasWidth: number,
   canvasHeight: number,
   expectedSize?: ImageSize
@@ -79,6 +79,25 @@ function applyMockupLayout(
   canvas.sendObjectToBack(img);
 }
 
+// Loads a mockup so the canvas stays CORS-clean, which lets us export a PNG preview
+// (canvas.toDataURL) for the cart and the order detail. Remote mockups (Malfini CDN, which
+// sends no CORS headers) go through our same-origin image proxy with crossOrigin set;
+// data-URL/local mockups load directly. On any proxy failure we fall back to a direct load,
+// so the designer keeps working (only the preview is skipped: the canvas is tainted).
+async function loadMockup(url: string): Promise<FabricImage> {
+  const { FabricImage } = await import("fabric");
+  if (!/^https?:\/\//i.test(url)) {
+    return FabricImage.fromURL(url, { crossOrigin: "anonymous" });
+  }
+  try {
+    return await FabricImage.fromURL(`/api/image-proxy?url=${encodeURIComponent(url)}`, {
+      crossOrigin: "anonymous",
+    });
+  } catch {
+    return FabricImage.fromURL(url);
+  }
+}
+
 // Public API exposed to DesignerLayout via ref
 export interface DesignerCanvasRef {
   addClipart: (
@@ -95,9 +114,11 @@ export interface DesignerCanvasRef {
   deleteActive: () => void;
   // Returns serialized user objects (no mockup layer) for both sides
   getCanvasJson: () => { front: object[]; back: object[] };
-  // PNG data URL of the current canvas (mockup + design) for the order preview.
-  // Returns null if the canvas is tainted (e.g. a cross-origin mockup) or absent.
-  getPreviewDataUrl: () => string | null;
+  // PNG data URL of the product as the customer designed it (mockup + design, no guides),
+  // for the cart and the order page. Shows the front when it carries a design, else the
+  // back — whichever side is on screen; `mockups` gives each side's mockup image for the
+  // side that is not. Null if the canvas is tainted (a cross-origin mockup) or absent.
+  getPreviewDataUrl: (mockups: Record<"front" | "back", string>) => Promise<string | null>;
 }
 
 interface DesignerCanvasProps {
@@ -127,6 +148,9 @@ interface DesignerCanvasProps {
   canvasHeight?: number;
   // The mockup's natural size the print template was measured on (development warning only).
   mockupSize?: ImageSize;
+  // Preview mode: the product as it will look — no print area guide, no selection, and the
+  // objects cannot be picked up (so a touch anywhere on the canvas scrolls the page).
+  preview?: boolean;
 }
 
 const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
@@ -143,16 +167,21 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
       onReady,
       canvasHeight,
       mockupSize,
+      preview = false,
     },
     ref
   ) {
     const actualCanvasHeight = canvasHeight ?? CANVAS_HEIGHT;
     const canvasElRef = useRef<HTMLCanvasElement>(null);
+    const wrapperRef = useRef<HTMLDivElement>(null);
+    // Read by getPreviewDataUrl, which must leave the guide hidden while previewing.
+    const previewRef = useRef(preview);
     const fabricRef = useRef<Canvas | null>(null);
     const shirtImageRef = useRef<FabricImage | null>(null);
     const printAreaRectRef = useRef<FabricObject | null>(null);
     const isInitializedRef = useRef(false);
     const keyDownHandlerRef = useRef<((e: KeyboardEvent) => void) | null>(null);
+    const touchStartHandlerRef = useRef<((e: TouchEvent) => void) | null>(null);
 
     // Tracks which side is currently rendered on the canvas
     const currentSideRef = useRef<"front" | "back">("front");
@@ -499,22 +528,58 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
         } as unknown as { front: object[]; back: object[] };
       },
 
-      getPreviewDataUrl() {
+      async getPreviewDataUrl(mockups) {
         const canvas = fabricRef.current;
         if (!canvas) return null;
-        const rect = printAreaRectRef.current;
+
+        const current = currentSideRef.current;
+        const objectsOn = (s: "front" | "back") =>
+          s === current
+            ? canvas.getObjects().filter(isDesignObject)
+            : sideObjectsRef.current[s];
+        const target: "front" | "back" =
+          objectsOn("front").length > 0 || objectsOn("back").length === 0
+            ? "front"
+            : "back";
+
+        if (target === current) {
+          const rect = printAreaRectRef.current;
+          try {
+            // Clean snapshot: drop any selection handles + hide the dashed guide.
+            canvas.discardActiveObject();
+            if (rect) rect.set({ visible: false });
+            canvas.renderAll();
+            return canvas.toDataURL({ format: "png", multiplier: 2 });
+          } catch {
+            // Tainted canvas (cross-origin mockup without CORS) — no preview.
+            return null;
+          } finally {
+            if (rect) rect.set({ visible: !previewRef.current });
+            canvas.renderAll();
+          }
+        }
+
+        // The side to show is off screen: draw it on a throwaway canvas from its mockup
+        // and copies of its objects, laid out exactly as the designer lays it out.
+        const { StaticCanvas } = await import("fabric");
+        const offscreen = new StaticCanvas(undefined, {
+          width: CANVAS_WIDTH,
+          height: actualCanvasHeight,
+          backgroundColor: "#ffffff",
+          enableRetinaScaling: false,
+        });
         try {
-          // Clean snapshot: drop any selection handles + hide the dashed guide.
-          canvas.discardActiveObject();
-          if (rect) rect.set({ visible: false });
-          canvas.renderAll();
-          return canvas.toDataURL({ format: "png", multiplier: 2 });
+          const mockup = await loadMockup(mockups[target]);
+          applyMockupLayout(mockup, offscreen, CANVAS_WIDTH, actualCanvasHeight);
+          for (const obj of sideObjectsRef.current[target]) {
+            offscreen.add(await obj.clone());
+          }
+          offscreen.renderAll();
+          return offscreen.toDataURL({ format: "png", multiplier: 2 });
         } catch {
-          // Tainted canvas (cross-origin mockup without CORS) — no preview.
           return null;
         } finally {
-          if (rect) rect.set({ visible: true });
-          canvas.renderAll();
+          offscreen.dispose();
         }
       },
     }));
@@ -525,6 +590,7 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
       if (!canvasElRef.current || fabricRef.current) return;
 
       let isMounted = true;
+      const wrapper = wrapperRef.current;
 
       const init = async () => {
         const { Canvas, IText, Rect, config } = await import("fabric");
@@ -545,8 +611,24 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
           // that would otherwise switch to free (distorting) scaling.
           uniformScaling: true,
           uniScaleKey: null,
+          // A swipe that starts on the mockup scrolls the page (phones), instead of the
+          // canvas swallowing it. Turned off per touch below when it lands on an object.
+          allowTouchScrolling: true,
         });
         fabricRef.current = canvas;
+
+        // A touch on a design object (or its handles) must move that object, not scroll
+        // the page. Fabric decides on its own touchstart whether to block scrolling — and
+        // only then follows the finger — so this capture-phase listener on the wrapper
+        // runs first and sets the switch for this touch.
+        const decideTouchScrolling = (e: TouchEvent) => {
+          canvas.allowTouchScrolling = !canvas.findTarget(e).target;
+        };
+        wrapper?.addEventListener("touchstart", decideTouchScrolling, {
+          capture: true,
+          passive: true,
+        });
+        touchStartHandlerRef.current = decideTouchScrolling;
 
         // Delete selected object on Delete/Backspace
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -792,6 +874,12 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
           window.removeEventListener("keydown", keyDownHandlerRef.current);
           keyDownHandlerRef.current = null;
         }
+        if (touchStartHandlerRef.current) {
+          wrapper?.removeEventListener("touchstart", touchStartHandlerRef.current, {
+            capture: true,
+          });
+          touchStartHandlerRef.current = null;
+        }
         fabricRef.current?.dispose();
         fabricRef.current = null;
         isInitializedRef.current = false;
@@ -814,8 +902,6 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
       let cancelled = false;
 
       const update = async () => {
-        const { FabricImage } = await import("fabric");
-
         if (sideChanged) {
           // Stash current side's user objects off-canvas
           const userObjects = canvas
@@ -825,28 +911,7 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
           userObjects.forEach((o) => canvas.remove(o));
         }
 
-        // Load the mockup so the canvas stays CORS-clean, which lets us export a
-        // PNG preview (canvas.toDataURL) for the order detail. Remote mockups
-        // (Malfini CDN, which sends no CORS headers) go through our same-origin
-        // image proxy with crossOrigin set; data-URL/local mockups load directly.
-        // On any proxy failure we fall back to a direct load, so the designer
-        // keeps working exactly as before (only the composite preview is skipped).
-        const isRemote = /^https?:\/\//i.test(imageUrl);
-        let newImg: FabricImage;
-        if (isRemote) {
-          const proxied = `/api/image-proxy?url=${encodeURIComponent(imageUrl)}`;
-          try {
-            newImg = await FabricImage.fromURL(proxied, {
-              crossOrigin: "anonymous",
-            });
-          } catch {
-            newImg = await FabricImage.fromURL(imageUrl);
-          }
-        } else {
-          newImg = await FabricImage.fromURL(imageUrl, {
-            crossOrigin: "anonymous",
-          });
-        }
+        const newImg = await loadMockup(imageUrl);
         if (cancelled) return;
 
         if (shirtImageRef.current) canvas.remove(shirtImageRef.current);
@@ -876,10 +941,27 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
       };
     }, [isReady, imageUrl, side]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // ── Preview mode ──────────────────────────────────────────────────────────
+    // Hides the print area guide and the selection, and stops objects from being picked
+    // up. Nothing about the design changes; switching back restores the editing view.
+    useEffect(() => {
+      previewRef.current = preview;
+      const canvas = fabricRef.current;
+      if (!isReady || !canvas) return;
+      if (preview) {
+        canvas.discardActiveObject();
+        setShowCenterGuide(false);
+      }
+      canvas.selection = !preview;
+      canvas.skipTargetFind = preview;
+      printAreaRectRef.current?.set({ visible: !preview });
+      canvas.requestRenderAll();
+    }, [isReady, preview]);
+
     const printTop = printArea.centerY - printArea.height / 2;
 
     return (
-      <div className="relative bg-white">
+      <div ref={wrapperRef} className="relative bg-white">
         <canvas ref={canvasElRef} />
         {showCenterGuide && (
           <div
