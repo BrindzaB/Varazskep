@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCartStore, itemKey } from "@/lib/cart/cartStore";
 import { formatHuf } from "@/lib/utils/format";
+import CartItemImage from "@/components/shop/CartItemImage";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { isValidHungarianPhone } from "@/lib/utils/phone";
 import KvikkMapWidget, {
@@ -666,10 +667,7 @@ export default function CheckoutForm() {
             {items.map((item) => (
               <li key={itemKey(item)} className="flex items-center gap-3">
                 <span className="relative h-12 w-12 flex-none overflow-hidden rounded-xl bg-white">
-                  {item.imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.imageUrl} alt="" className="h-full w-full object-contain" />
-                  )}
+                  <CartItemImage item={item} alt="" />
                   {item.quantity > 1 && (
                     <span className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-charcoal-dark px-1 text-[10px] font-bold text-white">
                       {item.quantity}

@@ -273,15 +273,16 @@ export async function createDesign(canvasJson: CanvasJson) {
 
 /**
  * Uploads a client-captured PNG preview (product mockup + design, as the customer
- * saw it) to Supabase Storage and stores its URL on the Design. Best-effort: the
+ * saw it) to Supabase Storage and stores its URL on the Design. Returns that public URL
+ * (the cart shows it), or null for a value that is not a PNG data URL. Best-effort: the
  * caller should catch and log without failing the design save.
  */
 export async function saveDesignPreview(
   designId: string,
   dataUrl: string,
-): Promise<void> {
+): Promise<string | null> {
   const match = /^data:image\/png;base64,([\s\S]+)$/.exec(dataUrl);
-  if (!match) return; // not a PNG data URL — ignore
+  if (!match) return null; // not a PNG data URL — ignore
   const buffer = Buffer.from(match[1], "base64");
 
   const supabase = createSupabaseAdmin();
@@ -302,6 +303,7 @@ export async function saveDesignPreview(
     where: { id: designId },
     data: { previewUrl: urlData.publicUrl },
   });
+  return urlData.publicUrl;
 }
 
 /**

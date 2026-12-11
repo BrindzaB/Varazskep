@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   headingParts,
@@ -5,6 +7,7 @@ import {
   parseHeroImages,
   parseIntro,
   plainHeading,
+  RESERVED_SLUGS,
   validateLandingPageInput,
 } from "@/lib/landingPages";
 
@@ -39,6 +42,19 @@ describe("validateLandingPageInput", () => {
   it("refuses slugs with accents, spaces or reserved names", () => {
     for (const slug of ["egyedi-póló", "egyedi polo", "-polo", "polo-", "products", "admin", ""]) {
       expect(validateLandingPageInput({ ...valid, slug }, LOCAL).ok).toBe(false);
+    }
+  });
+
+  // A landing page at the same first path segment as a real route would be shadowed by
+  // it, so every top-level route folder must be reserved — including ones added later.
+  it("reserves every top-level route of the app", () => {
+    const routeDirs = (dir: string) =>
+      readdirSync(dir, { withFileTypes: true })
+        .filter((e) => e.isDirectory() && !/^[([]/.test(e.name))
+        .map((e) => e.name);
+    const app = join(__dirname, "..", "app");
+    for (const route of [...routeDirs(app), ...routeDirs(join(app, "(shop)"))]) {
+      expect(RESERVED_SLUGS.has(route), `"${route}" missing from RESERVED_SLUGS`).toBe(true);
     }
   });
 

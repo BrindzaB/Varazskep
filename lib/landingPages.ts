@@ -58,8 +58,8 @@ export const LANDING_LIMITS = {
 // First path segments the site already uses. A landing page there would be shadowed by
 // the existing route (or shadow a future one), so these slugs are refused.
 export const RESERVED_SLUGS = new Set([
-  "admin", "api", "cart", "checkout", "contact", "designer", "megrendelo-lap", "order",
-  "products", "rendeles", "sitemap.xml", "robots.txt", "favicon.ico", "opengraph-image",
+  "admin", "api", "cart", "checkout", "contact", "designer", "megrendelo-lap", "mintak",
+  "order", "products", "rendeles", "sitemap.xml", "robots.txt", "favicon.ico", "opengraph-image",
   "mugs", "images", "_next",
 ]);
 

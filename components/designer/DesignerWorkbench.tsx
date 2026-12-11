@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type DragEvent, type ReactNode, useState } from "react";
+import { type DragEvent, type ReactNode, useRef, useState } from "react";
 import ClipartPicker from "./ClipartPicker";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { formatHuf } from "@/lib/utils/format";
@@ -29,6 +29,8 @@ interface DesignerWorkbenchProps {
   onClipartSelect: (svgUrl: string, darkSvgUrl: string | null) => void;
   onAddText: () => void;
   upload: WorkbenchUpload;
+  // Called when a tool is chosen (Minta, Kép, Szöveg) — the designer leaves preview mode.
+  onToolUse?: () => void;
   // Above the canvas: the side switch and the light/dark motif switch.
   stageTop: ReactNode;
   canvas: ReactNode;
@@ -47,6 +49,7 @@ export default function DesignerWorkbench({
   onClipartSelect,
   onAddText,
   upload,
+  onToolUse,
   stageTop,
   canvas,
   textToolbar,
@@ -54,8 +57,12 @@ export default function DesignerWorkbench({
   side,
 }: DesignerWorkbenchProps) {
   const [tool, setTool] = useState<Tool | null>(null);
+  const asideRef = useRef<HTMLElement>(null);
 
-  const toggle = (next: Tool) => setTool((current) => (current === next ? null : next));
+  const toggle = (next: Tool) => {
+    onToolUse?.();
+    setTool((current) => (current === next ? null : next));
+  };
 
   return (
     // From lg up the workbench fills the window under the site header (73px): the rail and
@@ -85,6 +92,7 @@ export default function DesignerWorkbench({
             icon={ICONS.txt}
             active={false}
             onClick={() => {
+              onToolUse?.();
               setTool(null);
               onAddText();
             }}
@@ -93,6 +101,13 @@ export default function DesignerWorkbench({
 
         <section
           aria-label="Vászon"
+          // Desktop: the stage itself never scrolls, so a mouse wheel over it scrolls the
+          // product panel instead — in a short window that is where the options and the
+          // cart button are. Not while a tool panel is open: the motif grid scrolls itself.
+          // (Below lg the panel does not scroll and the page scrolls as usual.)
+          onWheel={(e) => {
+            if (tool === null) asideRef.current?.scrollBy({ top: e.deltaY });
+          }}
           // Desktop: a flush white stage instead of the card (the product photos have a white
           // ground, so they blend in); the canvas grows to fill it.
           className={`relative flex min-w-0 flex-col rounded-3xl bg-white p-4 sm:p-5 lg:h-full lg:min-h-0 lg:rounded-none lg:shadow-none xl:p-6 ${CARD_SHADOW}`}
@@ -148,6 +163,7 @@ export default function DesignerWorkbench({
         </section>
 
         <aside
+          ref={asideRef}
           className={`flex min-w-0 flex-col gap-5 rounded-3xl bg-white p-5 lg:h-full lg:overflow-y-auto lg:rounded-none lg:border-l lg:border-border-light lg:p-6 lg:shadow-none ${CARD_SHADOW}`}
         >
           {side}
@@ -292,7 +308,8 @@ export function DesignerProductHeader({
 }
 
 // Price breakdown and the cart button, pushed to the bottom of the side card so it ends
-// level with the canvas card.
+// level with the canvas card. On desktop the side card scrolls in a short window; this
+// block then stays pinned to its bottom, so the cart button is always in view.
 export function DesignerCheckout({
   productLabel,
   price,
@@ -311,7 +328,7 @@ export function DesignerCheckout({
   onAddToCart: () => void;
 }) {
   return (
-    <div className="mt-auto grid gap-3">
+    <div className="mt-auto grid gap-3 lg:sticky lg:-bottom-6 lg:-mx-6 lg:-mb-6 lg:bg-white lg:px-6 lg:pb-6 lg:pt-3">
       {price !== null && price > 0 && (
         <div className="grid gap-1.5 rounded-[18px] bg-surface px-4 py-3.5 text-[13px] text-muted">
           <div className="flex justify-between gap-3">
@@ -339,6 +356,33 @@ export function DesignerCheckout({
         {isSaving ? "Mentés…" : "Kosárba"}
       </button>
     </div>
+  );
+}
+
+// The preview switch above the canvas. Off: "Előnézet" — show the product without the
+// print area guide and the selection. On: a filled "Szerkesztés" button that goes back.
+export function PreviewToggle({
+  on,
+  onChange,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!on)}
+      aria-pressed={on}
+      title={on ? "Vissza a szerkesztéshez" : "A termék megtekintése segédvonalak nélkül"}
+      className={`inline-flex h-[42px] items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors ${
+        on
+          ? "bg-brand-blue text-white hover:brightness-95"
+          : "bg-surface text-charcoal-dark hover:bg-border-light"
+      }`}
+    >
+      {on ? ICONS.pencil : ICONS.eye}
+      {on ? "Szerkesztés" : "Előnézet"}
+    </button>
   );
 }
 
@@ -415,6 +459,20 @@ const ICONS = {
   spinner: (
     <svg viewBox="0 0 24 24" className={`${iconClass} animate-spin`} aria-hidden="true">
       <path d="M21 12a9 9 0 1 1-6.2-8.6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  ),
+  eye: (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] flex-none" aria-hidden="true">
+      <path
+        d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7Zm0 3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"
+        fill="currentColor"
+        fillRule="evenodd"
+      />
+    </svg>
+  ),
+  pencil: (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] flex-none" aria-hidden="true">
+      <path d="M15.5 4.5 19.5 8.5 9 19H5v-4Zm2-2 4 4-1.5 1.5-4-4Z" fill="currentColor" />
     </svg>
   ),
   cart: (

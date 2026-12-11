@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import CartItemImage from "@/components/shop/CartItemImage";
 import { useCartStore, itemKey, type CartItem } from "@/lib/cart/cartStore";
 import { formatHuf } from "@/lib/utils/format";
 
@@ -28,18 +29,19 @@ export default function CartItemRow({ item }: CartItemProps) {
     <li className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-border-light py-5 last:border-0 sm:grid-cols-[88px_minmax(0,1fr)_auto] sm:items-center">
       {/* White tile: the garment photos have a white ground of their own. */}
       <div className="aspect-square overflow-hidden rounded-2xl bg-white">
-        {item.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt={item.productName} className="h-full w-full object-contain" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-border-medium">
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <path d="M21 15l-5-5L5 21" />
-            </svg>
-          </div>
-        )}
+        <CartItemImage
+          item={item}
+          alt={item.productName}
+          fallback={
+            <div className="flex h-full w-full items-center justify-center text-border-medium">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <path d="M21 15l-5-5L5 21" />
+              </svg>
+            </div>
+          }
+        />
       </div>
 
       <div className="min-w-0">

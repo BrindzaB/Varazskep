@@ -29,19 +29,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const design = await createDesign(canvasJson);
 
     // Best-effort: store the client-captured composite preview. A failure here
-    // must not fail the design save (the design-only preview still works).
+    // must not fail the design save (the design-only preview still works), and the
+    // cart then shows the plain product photo.
+    let previewUrl: string | null = null;
     if (
       typeof parsed.previewDataUrl === "string" &&
       parsed.previewDataUrl.startsWith("data:image/png;base64,")
     ) {
       try {
-        await saveDesignPreview(design.id, parsed.previewDataUrl);
+        previewUrl = await saveDesignPreview(design.id, parsed.previewDataUrl);
       } catch (err) {
         console.error("[POST /api/designs] preview upload failed:", err);
       }
     }
 
-    return NextResponse.json({ id: design.id });
+    return NextResponse.json({ id: design.id, previewUrl });
   } catch (err) {
     console.error("[POST /api/designs] createDesign failed:", err);
     return NextResponse.json({ error: "Failed to save design" }, { status: 500 });
