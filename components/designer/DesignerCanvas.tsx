@@ -119,7 +119,22 @@ export interface DesignerCanvasRef {
   // back — whichever side is on screen; `mockups` gives each side's mockup image for the
   // side that is not. Null if the canvas is tainted (a cross-origin mockup) or absent.
   getPreviewDataUrl: (mockups: Record<"front" | "back", string>) => Promise<string | null>;
+  // Puts a saved design (getCanvasJson's output, read back from the server) on the canvas,
+  // both sides: a cart line reopened for editing. Call once the canvas is ready, before the
+  // customer has placed anything. Resolves to whether a motif is shown in its dark variant,
+  // so the light/dark switch can start in the matching position.
+  loadDesign: (json: SavedDesign) => Promise<{ showsDark: boolean }>;
 }
+
+// A saved design as getCanvasJson writes it: Fabric objects per side, each with the
+// production coordinates (_xCm…) and, on a motif, its light/dark variant URLs.
+export interface SavedDesign {
+  front?: unknown[];
+  back?: unknown[];
+}
+
+// Keys getCanvasJson adds to Fabric's own object data; they are not Fabric properties.
+const SAVED_EXTRA_KEYS = ["_xCm", "_yCm", "_wCm", "_hCm", "_clipartLight", "_clipartDark"];
 
 interface DesignerCanvasProps {
   // Pre-computed background image URL — can be a data URL (local SVG) or a remote URL (Malfini photo).
@@ -218,8 +233,9 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
       onDarkClipartChangeRef.current = onDarkClipartChange;
     }, [onDarkClipartChange]);
 
-    // Stable ref to the recalc function — set once the canvas is initialised.
+    // Stable refs to the recalc functions — set once the canvas is initialised.
     const recalcPrintFeeRef = useRef<(() => void) | null>(null);
+    const recalcDarkClipartRef = useRef<(() => void) | null>(null);
 
     // Read through a ref: the fee recalc closure is created once at canvas init, so it
     // must not capture the fees by value. Recalculate when the fees change.
@@ -491,8 +507,18 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
         const withCoords = (obj: FabricObject): object => {
           obj.setCoords();
           const br = obj.getBoundingRect();
+          // A motif's light and dark variant URLs are not Fabric properties, so toObject()
+          // drops them; they are saved alongside, so a design reopened from the cart can
+          // still switch between the variants.
+          const clipart = obj as FabricObject & Partial<Pick<ClipartFabricImage, "_clipartLight" | "_clipartDark">>;
           return {
             ...obj.toObject(),
+            ...(clipart._clipartLight
+              ? {
+                  _clipartLight: clipart._clipartLight,
+                  _clipartDark: clipart._clipartDark ?? null,
+                }
+              : {}),
             _xCm: Math.max(
               0,
               (br.left - printLeft) * (printAreaCm.width / printArea.width)
@@ -581,6 +607,57 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
         } finally {
           offscreen.dispose();
         }
+      },
+
+      async loadDesign(json: SavedDesign) {
+        const canvas = fabricRef.current;
+        if (!canvas) return { showsDark: false };
+        const { util, Control } = await import("fabric");
+
+        // Rebuilds one side's objects as the designer creates them: the trimmed handle set
+        // and, on a motif, its light/dark URLs (which Fabric itself does not restore).
+        const rebuild = async (saved: unknown[] | undefined) => {
+          const items = (Array.isArray(saved) ? saved : []).filter(
+            (o): o is Record<string, unknown> => Boolean(o) && typeof o === "object"
+          );
+          const fabricData = items.map((o) =>
+            Object.fromEntries(
+              Object.entries(o).filter(([key]) => !SAVED_EXTRA_KEYS.includes(key))
+            )
+          );
+          const objects = await util.enlivenObjects<FabricObject>(fabricData);
+          objects.forEach((obj, i) => {
+            const light = items[i]._clipartLight;
+            const dark = items[i]._clipartDark;
+            if (typeof light === "string") {
+              (obj as ClipartFabricImage)._clipartLight = light;
+              (obj as ClipartFabricImage)._clipartDark = typeof dark === "string" ? dark : null;
+            }
+            obj.controls = buildObjectControls(obj.controls, Control);
+          });
+          return objects;
+        };
+
+        const [front, back] = await Promise.all([rebuild(json.front), rebuild(json.back)]);
+        if (fabricRef.current !== canvas) return { showsDark: false };
+
+        // The side on screen gets its objects on the canvas (object:added fits each into
+        // the print area and recalculates the fee); the other side's wait off-canvas, as
+        // they do after a side switch.
+        const onScreen = currentSideRef.current;
+        const offScreen = onScreen === "front" ? "back" : "front";
+        const bySide = { front, back };
+        bySide[onScreen].forEach((obj) => canvas.add(obj));
+        sideObjectsRef.current[offScreen] = bySide[offScreen];
+        recalcPrintFeeRef.current?.();
+        recalcDarkClipartRef.current?.();
+        canvas.requestRenderAll();
+
+        const showsDark = [...front, ...back].some((obj) => {
+          const clip = obj as ClipartFabricImage;
+          return Boolean(clip._clipartDark) && clip.getSrc() === clip._clipartDark;
+        });
+        return { showsDark };
       },
     }));
 
@@ -729,6 +806,7 @@ const DesignerCanvas = forwardRef<DesignerCanvasRef, DesignerCanvasProps>(
           );
           onDarkClipartChangeRef.current?.(currentHas || otherHas);
         };
+        recalcDarkClipartRef.current = recalcDarkClipart;
 
         const lastGoodState = new WeakMap<
           FabricObject,

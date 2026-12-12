@@ -29,6 +29,9 @@ export interface CartItem {
 interface CartState {
   items: CartItem[];
   addItem: (item: Omit<CartItem, "quantity">) => void;
+  // Puts an edited design in place of the line it was opened from (keyed by its old
+  // design id), keeping the line's position and quantity.
+  replaceItem: (key: string, item: Omit<CartItem, "quantity">) => void;
   removeItem: (key: string) => void;
   updateQuantity: (key: string, quantity: number) => void;
   clearCart: () => void;
@@ -70,6 +73,14 @@ export const useCartStore = create<CartState>()(
           }
           return { items: [...state.items, { ...incoming, quantity: 1 }] };
         });
+      },
+
+      replaceItem: (key, incoming) => {
+        set((state) => ({
+          items: state.items.map((i) =>
+            itemKey(i) === key ? { ...incoming, quantity: i.quantity } : i
+          ),
+        }));
       },
 
       removeItem: (key) => {
