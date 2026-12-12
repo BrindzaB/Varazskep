@@ -318,6 +318,8 @@ export function DesignerCheckout({
   disabled,
   isSaving,
   onAddToCart,
+  isEditing = false,
+  notice = null,
 }: {
   productLabel: string;
   price: number | null;
@@ -326,6 +328,10 @@ export function DesignerCheckout({
   disabled: boolean;
   isSaving: boolean;
   onAddToCart: () => void;
+  // A cart line is being edited: the button updates that line instead of adding one.
+  isEditing?: boolean;
+  // A note about the edit (the saved design could not be loaded).
+  notice?: string | null;
 }) {
   return (
     <div className="mt-auto grid gap-3 lg:sticky lg:-bottom-6 lg:-mx-6 lg:-mb-6 lg:bg-white lg:px-6 lg:pb-6 lg:pt-3">
@@ -345,6 +351,7 @@ export function DesignerCheckout({
           </div>
         </div>
       )}
+      {notice && <p className="text-sm text-muted">{notice}</p>}
       {error && <p className="text-sm text-error">{error}</p>}
       <button
         type="button"
@@ -353,7 +360,7 @@ export function DesignerCheckout({
         className="inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-brand-blue px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:brightness-100"
       >
         {ICONS.cart}
-        {isSaving ? "Mentés…" : "Kosárba"}
+        {isSaving ? "Mentés…" : isEditing ? "Kosár frissítése" : "Kosárba"}
       </button>
     </div>
   );

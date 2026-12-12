@@ -40,10 +40,21 @@ interface Props {
     // A motif from the Minták page, placed on the canvas when the designer opens. Without
     // a product it opens the product chooser as "Mire tegyük?".
     clipart?: string;
+    // Editing a cart line: the saved design to load, and (Malfini) the line's SKU, which
+    // gives its colour and size.
+    design?: string;
+    sku?: string;
   };
 }
 
+// Design ids are cuids; anything else in ?design= is ignored rather than sent on.
+function editDesignIdOf(value: string | undefined): string | undefined {
+  return value && /^[a-z0-9]{1,64}$/i.test(value) ? value : undefined;
+}
+
 export default async function DesignerPage({ searchParams }: Props) {
+  const editDesignId = editDesignIdOf(searchParams.design);
+
   // Print fees are admin-editable, so the designer must read them rather than
   // hardcode them — otherwise it quotes a fee the checkout will not charge.
   const [printFees, clipart] = await Promise.all([
@@ -112,8 +123,16 @@ export default async function DesignerPage({ searchParams }: Props) {
     // Only products with a designer config are designable (and sold).
     if (!product || !getProductDesignConfig(product)) redirect("/products");
 
-    // Resolve variant: match by colorCode, fall back to first with a front image
+    // A cart line's SKU names its exact colour and size.
+    const skuVariant = searchParams.sku
+      ? product.variants.find((v) =>
+          v.nomenclatures.some((n) => n.productSizeCode === searchParams.sku)
+        )
+      : undefined;
+
+    // Resolve variant: match by SKU or colorCode, fall back to first with a front image
     const variant =
+      skuVariant ??
       product.variants.find((v) => v.code === searchParams.colorCode) ??
       product.variants.find((v) => v.images.some((i) => i.viewCode === "a")) ??
       product.variants[0];
@@ -122,6 +141,7 @@ export default async function DesignerPage({ searchParams }: Props) {
 
     // Resolve nomenclature: match by sizeCode, fall back to first
     const nomenclature =
+      variant.nomenclatures.find((n) => n.productSizeCode === searchParams.sku) ??
       variant.nomenclatures.find((n) => n.sizeCode === searchParams.sizeCode) ??
       variant.nomenclatures[0];
 
@@ -143,6 +163,7 @@ export default async function DesignerPage({ searchParams }: Props) {
         availabilityMap={availabilityMap}
         printFees={printFees}
         initialClipart={initialClipart}
+        editDesignId={editDesignId}
       />
     );
   }
@@ -182,6 +203,7 @@ export default async function DesignerPage({ searchParams }: Props) {
       initialSize={initialSize}
       printFees={printFees}
       initialClipart={initialClipart}
+      editDesignId={editDesignId}
     />
   );
 }

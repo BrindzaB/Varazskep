@@ -1,15 +1,22 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import CartItemImage from "@/components/shop/CartItemImage";
 import { useCartStore, itemKey, type CartItem } from "@/lib/cart/cartStore";
+import { designerEditHref } from "@/lib/cart/editLink";
 import { formatHuf } from "@/lib/utils/format";
 
 interface CartItemProps {
   item: CartItem;
 }
 
-// Where the line's name leads: the product's detail page.
+// Where the line's name leads: a designed line back into the designer to edit it, a plain
+// product to its detail page.
+function lineHref(item: CartItem): string | null {
+  return designerEditHref(item) ?? productHref(item);
+}
+
 function productHref(item: CartItem): string | null {
   if (item.source === "malfini" && item.productCode) return `/products/malfini/${item.productCode}`;
   if (item.source === "local" && item.productSlug) return `/products/${item.productSlug}`;
@@ -23,12 +30,18 @@ export default function CartItemRow({ item }: CartItemProps) {
   const { updateQuantity, removeItem } = useCartStore();
   const key = itemKey(item);
   const unitPrice = item.price + (item.printFee ?? 0);
-  const href = productHref(item);
+  const href = lineHref(item);
+  const editHref = designerEditHref(item);
 
   return (
     <li className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-border-light py-5 last:border-0 sm:grid-cols-[88px_minmax(0,1fr)_auto] sm:items-center">
-      {/* White tile: the garment photos have a white ground of their own. */}
-      <div className="aspect-square overflow-hidden rounded-2xl bg-white">
+      {/* White tile: the garment photos have a white ground of their own. A designed line's
+          picture opens it in the designer too. */}
+      <LineLink
+        href={editHref}
+        label={`${item.productName} szerkesztése`}
+        className="block aspect-square overflow-hidden rounded-2xl bg-white"
+      >
         <CartItemImage
           item={item}
           alt={item.productName}
@@ -42,7 +55,7 @@ export default function CartItemRow({ item }: CartItemProps) {
             </div>
           }
         />
-      </div>
+      </LineLink>
 
       <div className="min-w-0">
         <p className="text-[15px] font-bold leading-snug text-charcoal-dark">
@@ -57,16 +70,25 @@ export default function CartItemRow({ item }: CartItemProps) {
         <p className="mt-0.5 text-[13px] text-muted">
           {[item.colorName, item.sizeName].filter(Boolean).join(" · ")}
           {item.designId && (
-            <span className="ml-2 rounded-full bg-brand-blue/10 px-2 py-0.5 text-[11px] font-semibold text-brand-blue">
+            <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-brand-blue/10 px-2 py-0.5 text-[11px] font-semibold text-brand-blue">
               Saját terv
             </span>
           )}
+
         </p>
         <p className="mt-1 text-[13px] text-muted">
           {item.printFee
             ? `${formatHuf(item.price)} + nyomtatás ${formatHuf(item.printFee)}`
             : `${formatHuf(item.price)} / db`}
         </p>
+        {editHref && (
+          <Link
+            href={editHref}
+            className="mt-1 inline-block text-[13px] font-semibold text-brand-blue hover:underline"
+          >
+            Terv szerkesztése
+          </Link>
+        )}
       </div>
 
       {/* Phones: a full-width row under photo and text — stepper left, total and remove
@@ -112,5 +134,26 @@ export default function CartItemRow({ item }: CartItemProps) {
         </span>
       </div>
     </li>
+  );
+}
+
+// The photo tile: a link when the line can be reopened in the designer, else a plain box.
+function LineLink({
+  href,
+  label,
+  className,
+  children,
+}: {
+  href: string | null;
+  label: string;
+  className: string;
+  children: ReactNode;
+}) {
+  return href ? (
+    <Link href={href} aria-label={label} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <div className={className}>{children}</div>
   );
 }
