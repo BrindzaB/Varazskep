@@ -10,10 +10,10 @@ import {
 import type { PickerProduct } from "@/lib/designer/pickerProducts";
 import { withClipart } from "@/lib/designer/clipartLink";
 
-// The motif the products are offered for ("Mire tegyük?").
+// The motif the products are offered for ("Mire tegyük?"). No name: motif names are not
+// shown in the shop.
 export interface PickerMotif {
   id: string;
-  name: string;
   svgUrl: string;
 }
 
@@ -106,7 +106,7 @@ export default function ProductPickerPanel({ products, motif, onClose }: Product
               <p className="mt-1 text-sm text-muted">
                 {motif ? (
                   <>
-                    <b className="font-semibold text-charcoal-dark">{motif.name}</b> – a
+                    A kiválasztott minta a
                     tervezőben már rajta lesz, ott mozgathatod és írhatsz mellé.
                   </>
                 ) : (

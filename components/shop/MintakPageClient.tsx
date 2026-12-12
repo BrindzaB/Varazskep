@@ -207,7 +207,7 @@ export default function MintakPageClient({
                         clipart={c}
                         dark={darkOnly}
                         href={context ? withClipart(context.designerHref, c.id) : null}
-                        onPick={() => setPicked({ id: c.id, name: c.name, svgUrl: c.svgUrl })}
+                        onPick={() => setPicked({ id: c.id, svgUrl: c.svgUrl })}
                       />
                     </li>
                   ))}
@@ -283,7 +283,9 @@ function MotifCard({
   const className = `group relative block aspect-square w-full overflow-hidden rounded-3xl transition-[box-shadow,background-color] duration-200 hover:shadow-[0_8px_28px_rgb(16_24_40/0.09)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue ${CARD_SHADOW} ${
     showDark ? "bg-charcoal-dark" : "bg-white"
   }`;
-  const label = `${clipart.name} (${clipart.category})`;
+  // Motif names are not shown anywhere in the shop (many carry broken characters), so
+  // the card is labelled by its category alone.
+  const label = `Minta – ${clipart.category}`;
   const body = (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -314,11 +316,11 @@ function MotifCard({
   );
 
   return href ? (
-    <Link href={href} aria-label={label} title={clipart.name} className={className}>
+    <Link href={href} aria-label={label} className={className}>
       {body}
     </Link>
   ) : (
-    <button type="button" onClick={onPick} aria-label={label} title={clipart.name} className={className}>
+    <button type="button" onClick={onPick} aria-label={label} className={className}>
       {body}
     </button>
   );

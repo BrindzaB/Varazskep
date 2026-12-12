@@ -100,7 +100,7 @@ export default async function DesignerPage({ searchParams }: Props) {
         {/* Product picker overlay */}
         <ProductPickerPanel
           products={products}
-          motif={clipart ? { id: clipart.id, name: clipart.name, svgUrl: clipart.svgUrl } : null}
+          motif={clipart ? { id: clipart.id, svgUrl: clipart.svgUrl } : null}
         />
       </div>
     );
