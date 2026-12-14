@@ -3,12 +3,14 @@ import { render } from "@react-email/components";
 import OrderConfirmation from "@/emails/OrderConfirmation";
 import ShipmentNotification from "@/emails/ShipmentNotification";
 import PickupReady from "@/emails/PickupReady";
+import PersonalPickupReady from "@/emails/PersonalPickupReady";
 import OrderFormReceived from "@/emails/OrderFormReceived";
 import OrderFormNotification from "@/emails/OrderFormNotification";
 import OrderNotification from "@/emails/OrderNotification";
 import { formatHuf } from "@/lib/utils/format";
 import { getShopSettings } from "@/lib/services/shopSettings";
-import { describeShipping } from "@/lib/shipping/display";
+import { describeShipping, formatShippingCost } from "@/lib/shipping/display";
+import { STORE_HOURS_LINES } from "@/lib/shop/storeInfo";
 import { formatBillingLines, type BillingInfo } from "@/lib/checkout/billing";
 import type {
   DeliveryType,
@@ -183,10 +185,12 @@ export async function sendOrderConfirmationEmail(
       },
       billingLines: formatBillingLines(input.billing),
       methodLabel: shipping.methodLabel,
-      shippingCost: formatHuf(input.shippingCost),
+      shippingCost: formatShippingCost(input.shippingCost),
       isDeliveryPoint: shipping.isDeliveryPoint,
+      isPersonalPickup: shipping.isPersonalPickup,
       pointName: shipping.pointName,
       pointAddress: shipping.pointAddress,
+      storeHours: STORE_HOURS_LINES,
     })
   );
 
@@ -210,8 +214,9 @@ export async function sendOrderNotificationEmail(
 
   const shipping = describePaidShipping(input);
   const { address, city, postalCode } = input.shippingAddress;
+  // Delivery point or personal pickup: the stored address is the point's / the shop's.
   const destination =
-    shipping.isDeliveryPoint && shipping.pointName
+    (shipping.isDeliveryPoint || shipping.isPersonalPickup) && shipping.pointName
       ? [shipping.pointName, shipping.pointAddress].filter(Boolean).join("\n")
       : `${postalCode} ${city}, ${address}`;
   const totalAmount = formatHuf(input.totalAmount);
@@ -226,7 +231,7 @@ export async function sendOrderNotificationEmail(
       items: describePaidItems(input.items),
       totalAmount,
       methodLabel: shipping.methodLabel,
-      shippingCost: formatHuf(input.shippingCost),
+      shippingCost: formatShippingCost(input.shippingCost),
       destination,
       billingType: input.billing.type,
       billingLines: formatBillingLines(input.billing),
@@ -312,6 +317,48 @@ export async function sendPickupReadyEmail(
     from: FROM_ADDRESS,
     to: input.customerEmail,
     subject: "Csomagod átvehető – Varázskép",
+    html,
+  });
+}
+
+interface SendPersonalPickupReadyInput {
+  orderId: string;
+  customerName: string;
+  customerEmail: string;
+}
+
+// "Your order is ready to collect at the shop" email — sent from the admin panel for
+// PERSONAL_PICKUP orders (no courier, so no Kvikk event triggers it).
+export async function sendPersonalPickupReadyEmail(
+  input: SendPersonalPickupReadyInput
+): Promise<void> {
+  if (!process.env.RESEND_API_KEY) {
+    return;
+  }
+
+  const shipping = describeShipping({
+    shippingCourier: null,
+    deliveryType: "PERSONAL_PICKUP",
+    pickupPointName: null,
+    pickupPointAddress: null,
+    shippingMethod: "MPL_HOME_DELIVERY", // legacy field, unused for PERSONAL_PICKUP
+  });
+
+  const html = await render(
+    PersonalPickupReady({
+      customerName: input.customerName,
+      orderId: input.orderId,
+      storeName: shipping.pointName ?? "",
+      storeAddress: shipping.pointAddress ?? "",
+      storeHours: STORE_HOURS_LINES,
+    })
+  );
+
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: input.customerEmail,
+    subject: "Rendelésed átvehető – Varázskép",
     html,
   });
 }

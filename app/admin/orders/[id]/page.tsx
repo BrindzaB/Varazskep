@@ -4,11 +4,12 @@ import Link from "next/link";
 import AdminNav from "@/components/admin/AdminNav";
 import OrderStatusUpdater from "@/components/admin/OrderStatusUpdater";
 import ShipmentActions from "@/components/admin/ShipmentActions";
+import PickupReadyAction from "@/components/admin/PickupReadyAction";
 import OrderPhoneEditor from "@/components/admin/OrderPhoneEditor";
 import { getOrderById, PII_ERASED_SENTINEL } from "@/lib/services/order";
 import { getDesignSvgSize, type CanvasJson } from "@/lib/services/design";
 import GdprEraseButton from "@/components/admin/GdprEraseButton";
-import { describeShipping } from "@/lib/shipping/display";
+import { describeShipping, formatShippingCost } from "@/lib/shipping/display";
 import { getOrderLines, type OrderLine } from "@/lib/orders/lines";
 import { CHANNEL_LABELS, STATUS_COLORS, STATUS_LABELS } from "@/lib/orders/status";
 import CopyButton from "@/components/admin/CopyButton";
@@ -624,8 +625,9 @@ export default async function AdminOrderDetailPage({
                     />
                   </dd>
                 </div>
-                {/* A delivery-point order's stored address is the point's — shown under Szállítás. */}
-                {address && !shipping.isDeliveryPoint && (
+                {/* A delivery-point order's stored address is the point's, a personal pickup's
+                    is the shop's — neither is the customer's, so neither is shown here. */}
+                {address && !shipping.isDeliveryPoint && !shipping.isPersonalPickup && (
                   <>
                     <div className="flex gap-2">
                       <dt className="w-24 shrink-0 text-gray-500">Szállítás:</dt>
@@ -746,7 +748,7 @@ export default async function AdminOrderDetailPage({
               <div className="flex gap-2">
                 <dt className="w-36 shrink-0 text-gray-500">Szállítási díj:</dt>
                 <dd className="text-gray-900">
-                  {formatHuf(order.shippingCost)}
+                  {formatShippingCost(order.shippingCost)}
                 </dd>
               </div>
               {shipping.isDeliveryPoint && shipping.pointName && (
@@ -774,7 +776,16 @@ export default async function AdminOrderDetailPage({
                 </>
               )}
             </dl>
-            {order.deliveryType && (
+            {shipping.isPersonalPickup ? (
+              <div className="mt-3 border-t border-gray-100 pt-3">
+                <PickupReadyAction
+                  orderId={order.id}
+                  canNotify={
+                    order.status === "PAID" || order.status === "IN_PRODUCTION"
+                  }
+                />
+              </div>
+            ) : order.deliveryType && (
               <div className="mt-3 border-t border-gray-100 pt-3">
                 <ShipmentActions
                   orderId={order.id}
@@ -813,7 +824,11 @@ export default async function AdminOrderDetailPage({
           <h2 className="mb-3 text-sm font-semibold text-gray-700">
             Állapot módosítása
           </h2>
-          <OrderStatusUpdater orderId={order.id} currentStatus={order.status} />
+          <OrderStatusUpdater
+            orderId={order.id}
+            currentStatus={order.status}
+            isPersonalPickup={shipping.isPersonalPickup}
+          />
         </div>
       </main>
     </div>

@@ -5,6 +5,7 @@ import type {
   OrderStatus,
 } from "@/lib/generated/prisma/client";
 import type { BillingInfo } from "@/lib/checkout/billing";
+import { PICKUP_TRANSITION_OVERRIDES } from "@/lib/orders/status";
 
 export interface CreateOrderItemInput {
   // One of these must be set — never both.
@@ -38,9 +39,9 @@ export interface CreateOrderInput {
   totalAmount: number; // HUF integer (includes shipping cost)
   gdprConsent: boolean;
   shippingCost: number; // HUF integer
-  // Kvikk shipping
-  shippingCourier: string; // Kvikk courier slug (mpl, gls, foxpost, ...)
-  deliveryType: DeliveryType; // HOME_DELIVERY | DELIVERY_POINT
+  // Shipping — Kvikk orders carry a courier; PERSONAL_PICKUP has none.
+  shippingCourier?: string; // Kvikk courier slug (mpl, gls, foxpost, ...)
+  deliveryType: DeliveryType; // HOME_DELIVERY | DELIVERY_POINT | PERSONAL_PICKUP
   deliveryPointType?: string; // set for delivery-point orders
   deliveryPointId?: string;
   parcelWeightGrams?: number; // captured at checkout — used when the shipment is created
@@ -111,7 +112,9 @@ export async function createOrder(input: CreateOrderInput) {
       totalAmount: input.totalAmount,
       gdprConsent: input.gdprConsent,
       shippingCost: input.shippingCost,
-      shippingCourier: input.shippingCourier,
+      ...(input.shippingCourier
+        ? { shippingCourier: input.shippingCourier }
+        : {}),
       deliveryType: input.deliveryType,
       ...(input.deliveryPointType
         ? { deliveryPointType: input.deliveryPointType }
@@ -189,7 +192,10 @@ export async function updateOrderStatus(
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) throw new Error(`Order not found: ${orderId}`);
 
-  const allowed = allowedTransitions[order.status];
+  const allowed =
+    (order.deliveryType === "PERSONAL_PICKUP"
+      ? PICKUP_TRANSITION_OVERRIDES[order.status]
+      : undefined) ?? allowedTransitions[order.status];
   if (!allowed.includes(newStatus)) {
     throw new Error(
       `Invalid status transition: ${order.status} → ${newStatus}`

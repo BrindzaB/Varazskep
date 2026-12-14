@@ -194,8 +194,8 @@ model Order {
   pickupPointName       String? // human-readable point name (reused by Kvikk for display)
   pickupPointAddress    String? // formatted point address for display (reused by Kvikk)
   // Kvikk shipping (Phase 8) — null on legacy orders created before the Kvikk migration.
-  shippingCourier       String? // Kvikk courier slug: mpl | foxpost | packeta | famafutar | dpd | gls
-  deliveryType          DeliveryType? // home delivery vs delivery point
+  shippingCourier       String? // Kvikk courier slug: mpl | foxpost | packeta | famafutar | dpd | gls — null for PERSONAL_PICKUP
+  deliveryType          DeliveryType? // home delivery, delivery point or personal pickup
   deliveryPointType     String? // Kvikk long code sent on create, e.g. "gls_locker"
   deliveryPointId       String? // Kvikk/courier delivery point id
   parcelWeightGrams     Int? // total parcel weight (g) captured at checkout — used when creating the shipment
@@ -325,10 +325,13 @@ enum ShippingMethod {
   MPL_HOME_DELIVERY
 }
 
-// Kvikk delivery type — whether the parcel goes to the customer's address or to a point.
+// How a webshop order reaches the customer. HOME_DELIVERY and DELIVERY_POINT go through
+// Kvikk (a courier is set); PERSONAL_PICKUP is collected free of charge at the shop — no
+// courier, no Kvikk shipment, no shipping address.
 enum DeliveryType {
   HOME_DELIVERY
   DELIVERY_POINT
+  PERSONAL_PICKUP
 }
 
 // Who the invoice is made out to.

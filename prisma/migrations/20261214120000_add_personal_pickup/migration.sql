@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "DeliveryType" ADD VALUE 'PERSONAL_PICKUP';

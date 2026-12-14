@@ -82,7 +82,7 @@ export function validateBillingRequest(
 
   if (req.address === null) {
     if (!homeDelivery)
-      errors.address = "Átvételi pontos szállításnál adja meg a számlázási címet.";
+      errors.address = "Adja meg a számlázási címet.";
   } else {
     const { address, city, postalCode } = req.address;
     if (!address.trim()) errors.address = "A cím megadása kötelező.";

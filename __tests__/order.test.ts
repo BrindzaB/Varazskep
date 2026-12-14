@@ -78,6 +78,24 @@ describe("createOrder", () => {
     vi.clearAllMocks();
   });
 
+  it("stores a personal-pickup order without a courier", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue(null);
+    mockPrisma.order.create.mockResolvedValue({ id: "order_1" });
+
+    const { shippingCourier: _courier, ...withoutCourier } = baseInput;
+    void _courier;
+    await createOrder({
+      ...withoutCourier,
+      shippingCost: 0,
+      deliveryType: "PERSONAL_PICKUP",
+    });
+
+    const { data } = mockPrisma.order.create.mock.calls[0][0];
+    expect(data.deliveryType).toBe("PERSONAL_PICKUP");
+    expect(data.shippingCost).toBe(0);
+    expect(data).not.toHaveProperty("shippingCourier");
+  });
+
   it("creates an order when none exists for the session", async () => {
     mockPrisma.order.findUnique.mockResolvedValue(null);
     mockPrisma.order.create.mockResolvedValue({ id: "order_1", ...baseInput, status: "PAID" });
@@ -183,6 +201,47 @@ describe("createOrder", () => {
 describe("updateOrderStatus", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("lets a personal-pickup order go from IN_PRODUCTION straight to COMPLETE", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      id: "order_1",
+      status: "IN_PRODUCTION" as OrderStatus,
+      deliveryType: "PERSONAL_PICKUP",
+    });
+    mockPrisma.order.update.mockResolvedValue({ id: "order_1", status: "COMPLETE" as OrderStatus });
+
+    await updateOrderStatus("order_1", "COMPLETE");
+
+    expect(mockPrisma.order.update).toHaveBeenCalledWith({
+      where: { id: "order_1" },
+      data: { status: "COMPLETE" },
+    });
+  });
+
+  it("never marks a personal-pickup order as SHIPPED", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      id: "order_1",
+      status: "IN_PRODUCTION" as OrderStatus,
+      deliveryType: "PERSONAL_PICKUP",
+    });
+
+    await expect(updateOrderStatus("order_1", "SHIPPED")).rejects.toThrow(
+      "Invalid status transition: IN_PRODUCTION → SHIPPED",
+    );
+    expect(mockPrisma.order.update).not.toHaveBeenCalled();
+  });
+
+  it("keeps courier orders on IN_PRODUCTION → SHIPPED (no shortcut to COMPLETE)", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      id: "order_1",
+      status: "IN_PRODUCTION" as OrderStatus,
+      deliveryType: "HOME_DELIVERY",
+    });
+
+    await expect(updateOrderStatus("order_1", "COMPLETE")).rejects.toThrow(
+      "Invalid status transition: IN_PRODUCTION → COMPLETE",
+    );
   });
 
   it("transitions from PAID to IN_PRODUCTION", async () => {

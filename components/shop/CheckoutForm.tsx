@@ -16,8 +16,15 @@ import {
   type BillingRequest,
   type BillingType,
 } from "@/lib/checkout/billing";
+import {
+  STORE_ADDRESS,
+  STORE_ADDRESS_NOTE,
+  STORE_HOURS_LINES,
+  STORE_ORDER_ADDRESS,
+} from "@/lib/shop/storeInfo";
 
-type DeliveryMode = "home" | "point";
+// home / point go through Kvikk (priced by the quote route); pickup is free at the shop.
+type DeliveryMode = "home" | "point" | "pickup";
 
 interface HomeQuote {
   courier: string;
@@ -149,7 +156,7 @@ function validate(
     } else if (!/^\d{4}$/.test(fields.postalCode.trim())) {
       errors.postalCode = "Az irányítószám 4 számjegyből áll.";
     }
-  } else if (!selectedPoint) {
+  } else if (mode === "point" && !selectedPoint) {
     errors.shipping = "Válasszon átvételi pontot.";
   }
 
@@ -238,7 +245,9 @@ export default function CheckoutForm() {
     mode === "home"
       ? (quotes?.home.find((h) => h.courier === selectedHomeCourier)
           ?.grossHuf ?? 0)
-      : (selectedPoint?.grossHuf ?? 0);
+      : mode === "point"
+        ? (selectedPoint?.grossHuf ?? 0)
+        : 0; // personal pickup is free
   const grandTotal = itemsTotal + shippingCost;
 
   const pointOptions: KvikkPointOption[] = (quotes?.points ?? []).map((p) => ({
@@ -321,8 +330,11 @@ export default function CheckoutForm() {
     setSubmitting(true);
     setServerError(null);
 
+    // For a pickup the server stores the shop's address regardless; sent for shape only.
     const shippingAddress =
-      mode === "point" && selectedPoint
+      mode === "pickup"
+        ? STORE_ORDER_ADDRESS
+        : mode === "point" && selectedPoint
         ? {
             address: selectedPoint.point.addr,
             city: selectedPoint.point.city,
@@ -337,7 +349,9 @@ export default function CheckoutForm() {
           };
 
     const shipping =
-      mode === "point" && selectedPoint
+      mode === "pickup"
+        ? { deliveryType: "PERSONAL_PICKUP" as const, cost: 0 }
+        : mode === "point" && selectedPoint
         ? {
             deliveryType: "DELIVERY_POINT" as const,
             courier: selectedPoint.point.courier,
@@ -390,7 +404,9 @@ export default function CheckoutForm() {
   }
 
   const selectedMethodLabel =
-    mode === "home"
+    mode === "pickup"
+      ? "Személyes átvétel"
+      : mode === "home"
       ? (quotes?.home.find((h) => h.courier === selectedHomeCourier)?.label ??
         "Házhozszállítás")
       : selectedPoint
@@ -442,21 +458,46 @@ export default function CheckoutForm() {
           </Section>
 
           <Section step={2} title="Szállítási mód">
-            {quotesLoading ? (
-              <p className="text-sm text-muted">Szállítási díjak betöltése…</p>
+            <Segmented
+              label="Szállítási mód"
+              options={[
+                // Soft hyphen: lets the long word break on narrow phones only.
+                { value: "home", label: "Házhoz\u00ADszállítás" },
+                { value: "point", label: "Átvételi pont" },
+                { value: "pickup", label: "Személyes átvétel" },
+              ]}
+              value={mode}
+              onChange={handleModeChange}
+            />
+
+            {/* Pickup: free, at the shop — needs no Kvikk quote, so it works even if
+                pricing is down. */}
+            {mode === "pickup" ? (
+              <div className="mt-4 flex items-start justify-between gap-3 rounded-2xl bg-white px-4 py-3.5 text-sm shadow-[inset_0_0_0_2px_#0fa0e4]">
+                <div className="min-w-0">
+                  <p className="font-semibold text-charcoal-dark">
+                    Varázskép üzlet ({STORE_ADDRESS_NOTE})
+                  </p>
+                  <p className="mt-0.5 text-muted">{STORE_ADDRESS}</p>
+                  {STORE_HOURS_LINES.map((line) => (
+                    <p key={line} className="mt-0.5 text-muted">
+                      {line}
+                    </p>
+                  ))}
+                  <p className="mt-2 text-muted">
+                    E-mailben értesítünk, amint a rendelésed átvehető.
+                  </p>
+                </div>
+                <span className="whitespace-nowrap font-bold text-charcoal-dark">
+                  Ingyenes
+                </span>
+              </div>
+            ) : quotesLoading ? (
+              <p className="mt-4 text-sm text-muted">Szállítási díjak betöltése…</p>
             ) : quoteError ? (
-              <p className="text-sm text-error">{quoteError}</p>
+              <p className="mt-4 text-sm text-error">{quoteError}</p>
             ) : (
               <>
-                <Segmented
-                  label="Szállítási mód"
-                  options={[
-                    { value: "home", label: "Házhozszállítás" },
-                    { value: "point", label: "Átvételi pont" },
-                  ]}
-                  value={mode}
-                  onChange={handleModeChange}
-                />
 
                 {/* Home: courier choices */}
                 {mode === "home" && (
@@ -523,10 +564,11 @@ export default function CheckoutForm() {
                   </div>
                 )}
 
-                {errors.shipping && (
-                  <p className="mt-3 text-sm text-error">{errors.shipping}</p>
-                )}
               </>
+            )}
+
+            {errors.shipping && (
+              <p className="mt-3 text-sm text-error">{errors.shipping}</p>
             )}
           </Section>
 
@@ -621,7 +663,7 @@ export default function CheckoutForm() {
                 </label>
               )}
 
-              {(mode === "point" || !fields.billingSameAsShipping) && (
+              {(mode !== "home" || !fields.billingSameAsShipping) && (
                 <>
                   <Field
                     label="Számlázási cím (utca, házszám)"
@@ -697,7 +739,11 @@ export default function CheckoutForm() {
             <div className="flex justify-between gap-3">
               <span className="min-w-0 text-muted">{selectedMethodLabel}</span>
               <span className="whitespace-nowrap text-charcoal-dark">
-                {shippingCost > 0 ? formatHuf(shippingCost) : "-"}
+                {mode === "pickup"
+                  ? "Ingyenes"
+                  : shippingCost > 0
+                    ? formatHuf(shippingCost)
+                    : "-"}
               </span>
             </div>
           </div>
@@ -740,7 +786,11 @@ export default function CheckoutForm() {
 
           <button
             type="submit"
-            disabled={submitting || items.length === 0 || quotesLoading}
+            disabled={
+              submitting ||
+              items.length === 0 ||
+              (quotesLoading && mode !== "pickup")
+            }
             className="mt-5 flex h-[52px] w-full items-center justify-center rounded-full bg-brand-blue px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:brightness-100"
           >
             {submitting ? "Átirányítás…" : "Tovább a fizetéshez"}
@@ -787,7 +837,7 @@ function Section({
   );
 }
 
-// Two-way choice as a grey capsule with a white thumb, as in the designer.
+// Two- or three-way choice as a grey capsule with a white thumb, as in the designer.
 function Segmented<T extends string>({
   label,
   options,
@@ -800,7 +850,12 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-2 gap-1 rounded-full bg-surface p-1">
+    <div
+      role="group"
+      aria-label={label}
+      className="grid gap-1 rounded-full bg-surface p-1"
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
       {options.map((option) => {
         const on = option.value === value;
         return (
@@ -809,7 +864,7 @@ function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(option.value)}
             aria-pressed={on}
-            className={`h-10 rounded-full px-3 text-sm font-semibold transition-colors ${
+            className={`min-h-10 rounded-full px-1.5 py-1.5 text-[13px] font-semibold leading-tight sm:px-3 sm:text-sm transition-colors ${
               on
                 ? "bg-white text-charcoal-dark shadow-[0_1px_3px_rgb(16_24_40/0.12)]"
                 : "text-muted hover:text-charcoal-dark"
