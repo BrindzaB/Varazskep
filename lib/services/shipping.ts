@@ -72,6 +72,9 @@ export async function createShipmentForOrder(
       alreadyExisted: true,
     };
   }
+  if (order.deliveryType === "PERSONAL_PICKUP") {
+    throw new Error("Személyes átvételes rendeléshez nincs csomagfeladás.");
+  }
   if (!order.shippingCourier || !order.deliveryType) {
     throw new Error("Order has no Kvikk shipping details (legacy order).");
   }

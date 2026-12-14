@@ -215,6 +215,41 @@ describe("POST /api/stripe/webhook", () => {
     });
   });
 
+  it("stores a personal-pickup order with no courier and free shipping", async () => {
+    const base = makeSession() as { metadata: Record<string, string> };
+    const storeAddress = {
+      address: "Dózsa György út 4/c",
+      city: "Dunaújváros",
+      postalCode: "2400",
+      country: "HU",
+    };
+    const { shippingCourier: _courier, ...metaWithoutCourier } = base.metadata;
+    void _courier;
+    mockConstructEvent.mockReturnValue({
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          ...base,
+          metadata: {
+            ...metaWithoutCourier,
+            shippingAddress: JSON.stringify(storeAddress),
+            deliveryType: "PERSONAL_PICKUP",
+            shippingCost: "0",
+          },
+        },
+      },
+    });
+    mockCreateOrder.mockResolvedValue({ id: "order_1" } as never);
+
+    const res = await POST(makeRequest("{}"));
+    expect(res.status).toBe(200);
+    const input = mockCreateOrder.mock.calls[0][0];
+    expect(input.deliveryType).toBe("PERSONAL_PICKUP");
+    expect(input.shippingCourier).toBeUndefined();
+    expect(input.shippingCost).toBe(0);
+    expect(input.shippingAddress).toEqual(storeAddress);
+  });
+
   it("stores every cart line, not just the first", async () => {
     const base = makeSession() as { metadata: Record<string, string> };
     mockConstructEvent.mockReturnValue({

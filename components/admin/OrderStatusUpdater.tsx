@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { OrderStatus } from "@/lib/generated/prisma/client";
-import { STATUS_LABELS } from "@/lib/orders/status";
+import {
+  PICKUP_TRANSITION_OVERRIDES,
+  STATUS_LABELS,
+} from "@/lib/orders/status";
 
 // Button label for moving an order INTO the given status.
 const TRANSITION_BUTTON_LABELS: Record<OrderStatus, string> = {
@@ -34,14 +37,21 @@ const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 interface Props {
   orderId: string;
   currentStatus: OrderStatus;
+  isPersonalPickup: boolean; // collected at the shop — skips SHIPPED
 }
 
-export default function OrderStatusUpdater({ orderId, currentStatus }: Props) {
+export default function OrderStatusUpdater({
+  orderId,
+  currentStatus,
+  isPersonalPickup,
+}: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState<OrderStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const nextStatuses = ALLOWED_TRANSITIONS[currentStatus];
+  const nextStatuses =
+    (isPersonalPickup ? PICKUP_TRANSITION_OVERRIDES[currentStatus] : undefined) ??
+    ALLOWED_TRANSITIONS[currentStatus];
 
   async function handleUpdate(newStatus: OrderStatus) {
     setLoading(newStatus);
@@ -92,7 +102,9 @@ export default function OrderStatusUpdater({ orderId, currentStatus }: Props) {
           >
             {loading === status
               ? "Mentés..."
-              : TRANSITION_BUTTON_LABELS[status] || STATUS_LABELS[status]}
+              : isPersonalPickup && status === "COMPLETE"
+                ? "Átvéve"
+                : TRANSITION_BUTTON_LABELS[status] || STATUS_LABELS[status]}
           </button>
         ))}
       </div>

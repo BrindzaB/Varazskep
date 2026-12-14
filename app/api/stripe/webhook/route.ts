@@ -89,8 +89,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const shippingCost = parseInt(meta.shippingCost ?? "0", 10);
   const deliveryType: DeliveryType =
-    meta.deliveryType === "DELIVERY_POINT" ? "DELIVERY_POINT" : "HOME_DELIVERY";
-  const shippingCourier = meta.shippingCourier ?? "";
+    meta.deliveryType === "DELIVERY_POINT" ||
+    meta.deliveryType === "PERSONAL_PICKUP"
+      ? meta.deliveryType
+      : "HOME_DELIVERY";
+  // No courier on a personal pickup — the order is never handed to Kvikk.
+  const shippingCourier = meta.shippingCourier || undefined;
   const parcelWeightGrams = meta.shippingWeightGrams
     ? parseInt(meta.shippingWeightGrams, 10)
     : undefined;

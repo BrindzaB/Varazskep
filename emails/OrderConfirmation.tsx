@@ -29,8 +29,10 @@ interface OrderConfirmationProps {
   methodLabel: string; // e.g. "GLS átvételi pont", "MPL házhozszállítás"
   shippingCost: string; // pre-formatted, e.g. "990 Ft"
   isDeliveryPoint: boolean;
+  isPersonalPickup: boolean;
   pointName?: string;
   pointAddress?: string;
+  storeHours: string[]; // shown for personal pickup, e.g. "Hétfő – Csütörtök: 8:00–18:00"
 }
 
 export default function OrderConfirmation({
@@ -43,8 +45,10 @@ export default function OrderConfirmation({
   methodLabel,
   shippingCost,
   isDeliveryPoint,
+  isPersonalPickup,
   pointName,
   pointAddress,
+  storeHours,
 }: OrderConfirmationProps) {
   return (
     <Html lang="hu">
@@ -87,7 +91,25 @@ export default function OrderConfirmation({
               {methodLabel} – {shippingCost}
             </Text>
 
-            {isDeliveryPoint && pointName ? (
+            {isPersonalPickup ? (
+              <>
+                <Text style={label}>Átvétel helye</Text>
+                <Text style={value}>
+                  {pointName}
+                  {pointAddress ? `\n${pointAddress}` : ""}
+                </Text>
+                <Text style={label}>Nyitvatartás</Text>
+                {storeHours.map((line, i) => (
+                  <Text key={i} style={value}>
+                    {line}
+                  </Text>
+                ))}
+                <Text style={text}>
+                  E-mailben értesítünk, amint a rendelésed elkészült és
+                  átvehető.
+                </Text>
+              </>
+            ) : isDeliveryPoint && pointName ? (
               <>
                 <Text style={label}>Átvételi pont</Text>
                 <Text style={value}>

@@ -8,6 +8,8 @@ import type {
   ShippingMethod,
 } from "@/lib/generated/prisma/client";
 import { SHIPPING_LABELS } from "@/lib/shipping/config";
+import { formatHuf } from "@/lib/utils/format";
+import { STORE_ADDRESS, STORE_ADDRESS_NOTE } from "@/lib/shop/storeInfo";
 
 // Courier slug → display name.
 export const COURIER_LABELS: Record<string, string> = {
@@ -20,8 +22,9 @@ export const COURIER_LABELS: Record<string, string> = {
 };
 
 export interface ShippingDisplay {
-  methodLabel: string; // e.g. "GLS átvételi pont", "MPL házhozszállítás"
-  isDeliveryPoint: boolean;
+  methodLabel: string; // e.g. "GLS átvételi pont", "MPL házhozszállítás", "Személyes átvétel"
+  isDeliveryPoint: boolean; // a courier delivery point (Kvikk)
+  isPersonalPickup: boolean; // collected at the shop — pointName/pointAddress are the shop's
   pointName?: string;
   pointAddress?: string;
 }
@@ -35,7 +38,23 @@ export interface ShippingDisplayInput {
   shippingMethod: ShippingMethod; // legacy fallback (always present)
 }
 
+// Shipping cost for display — a free personal pickup reads "Ingyenes" instead of "0 Ft".
+export function formatShippingCost(costHuf: number): string {
+  return costHuf > 0 ? formatHuf(costHuf) : "Ingyenes";
+}
+
 export function describeShipping(o: ShippingDisplayInput): ShippingDisplay {
+  // Personal pickup at the shop — no courier, the location is always the shop itself.
+  if (o.deliveryType === "PERSONAL_PICKUP") {
+    return {
+      methodLabel: "Személyes átvétel",
+      isDeliveryPoint: false,
+      isPersonalPickup: true,
+      pointName: `Varázskép üzlet (${STORE_ADDRESS_NOTE})`,
+      pointAddress: STORE_ADDRESS,
+    };
+  }
+
   // New Kvikk order.
   if (o.deliveryType) {
     const courier = o.shippingCourier
@@ -46,6 +65,7 @@ export function describeShipping(o: ShippingDisplayInput): ShippingDisplay {
     return {
       methodLabel: `${courier} ${typeLabel}`.trim(),
       isDeliveryPoint,
+      isPersonalPickup: false,
       pointName: isDeliveryPoint ? (o.pickupPointName ?? undefined) : undefined,
       pointAddress: isDeliveryPoint
         ? (o.pickupPointAddress ?? undefined)
@@ -58,6 +78,7 @@ export function describeShipping(o: ShippingDisplayInput): ShippingDisplay {
   return {
     methodLabel: SHIPPING_LABELS[o.shippingMethod],
     isDeliveryPoint,
+    isPersonalPickup: false,
     pointName: isDeliveryPoint ? (o.pickupPointName ?? undefined) : undefined,
     pointAddress: isDeliveryPoint
       ? (o.pickupPointAddress ?? undefined)

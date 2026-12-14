@@ -19,6 +19,7 @@ import {
 } from "@/lib/checkout/cartMetadata";
 import { resolveBilling } from "@/lib/checkout/billing";
 import { filterOrderableSkus } from "@/lib/malfini/catalog";
+import { STORE_ORDER_ADDRESS } from "@/lib/shop/storeInfo";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-03-25.dahlia",
@@ -37,9 +38,9 @@ interface CustomerInfo {
 }
 
 interface ShippingInfo {
-  deliveryType: "HOME_DELIVERY" | "DELIVERY_POINT";
-  courier: KvikkCourier;
-  cost: number; // gross HUF (incl. VAT), customer-facing
+  deliveryType: "HOME_DELIVERY" | "DELIVERY_POINT" | "PERSONAL_PICKUP";
+  courier?: KvikkCourier; // Kvikk orders only — absent for PERSONAL_PICKUP
+  cost: number; // gross HUF (incl. VAT), customer-facing — always 0 for PERSONAL_PICKUP
   // Delivery-point orders only:
   deliveryPointType?: string;
   deliveryPointId?: string;
@@ -113,8 +114,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // after the parcel weight is known (see below the item loop).
   if (
     shipping.deliveryType !== "HOME_DELIVERY" &&
-    shipping.deliveryType !== "DELIVERY_POINT"
+    shipping.deliveryType !== "DELIVERY_POINT" &&
+    shipping.deliveryType !== "PERSONAL_PICKUP"
   ) {
+    return NextResponse.json(
+      { error: "Érvénytelen szállítási mód." },
+      { status: 400 }
+    );
+  }
+  // Personal pickup is free and needs no courier; every other mode goes through Kvikk.
+  const isPickup = shipping.deliveryType === "PERSONAL_PICKUP";
+  if (isPickup ? shipping.cost !== 0 : !shipping.courier) {
     return NextResponse.json(
       { error: "Érvénytelen szállítási mód." },
       { status: 400 }
@@ -131,7 +141,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   // Billing data — required on every webshop order, since the shop invoices each one.
   // "Same as shipping" resolves against the home-delivery address only; a delivery
-  // point's address is never the customer's.
+  // point's or the shop's address is never the customer's.
   const billingInfo = resolveBilling(billing, customer.name ?? "", {
     homeDelivery: shipping.deliveryType === "HOME_DELIVERY",
     address: customer.shippingAddress ?? { address: "", city: "", postalCode: "" },
@@ -290,37 +300,45 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     cartItemsMeta.push(meta);
   }
 
-  // Validate the shipping cost against live Kvikk pricing for the resolved parcel weight.
-  // Recomputing server-side prevents a tampered client price.
-  const shippingQuote = await getShippingQuote({
-    courier: shipping.courier,
-    deliveryPointType:
+  // Kvikk orders: validate the shipping cost against live Kvikk pricing for the resolved
+  // parcel weight (recomputing server-side prevents a tampered client price), then add it
+  // as a separate line item. Personal pickup is free (cost checked above) — no line item.
+  if (shipping.courier && !isPickup) {
+    const shippingQuote = await getShippingQuote({
+      courier: shipping.courier,
+      deliveryPointType:
+        shipping.deliveryType === "DELIVERY_POINT"
+          ? shipping.deliveryPointType
+          : undefined,
+      weightGrams: totalWeightGrams,
+    });
+    if (!shippingQuote || shippingQuote.grossHuf !== shipping.cost) {
+      return NextResponse.json(
+        { error: "Érvénytelen szállítási díj." },
+        { status: 400 }
+      );
+    }
+
+    const shippingLabel = `${COURIER_LABELS[shipping.courier] ?? shipping.courier} ${
       shipping.deliveryType === "DELIVERY_POINT"
-        ? shipping.deliveryPointType
-        : undefined,
-    weightGrams: totalWeightGrams,
-  });
-  if (!shippingQuote || shippingQuote.grossHuf !== shipping.cost) {
-    return NextResponse.json(
-      { error: "Érvénytelen szállítási díj." },
-      { status: 400 }
-    );
+        ? "átvételi pont"
+        : "házhozszállítás"
+    }`;
+    lineItems.push({
+      price_data: {
+        currency: "huf",
+        product_data: { name: shippingLabel },
+        unit_amount: shipping.cost * 100,
+      },
+      quantity: 1,
+    });
   }
 
-  // Add shipping as a separate line item.
-  const shippingLabel = `${COURIER_LABELS[shipping.courier] ?? shipping.courier} ${
-    shipping.deliveryType === "DELIVERY_POINT"
-      ? "átvételi pont"
-      : "házhozszállítás"
-  }`;
-  lineItems.push({
-    price_data: {
-      currency: "huf",
-      product_data: { name: shippingLabel },
-      unit_amount: shipping.cost * 100,
-    },
-    quantity: 1,
-  });
+  // Where the order goes. For a pickup it is the shop's own address (set here, never taken
+  // from the client) — the same role a delivery point's address plays for point orders.
+  const shippingAddress = isPickup
+    ? STORE_ORDER_ADDRESS
+    : customer.shippingAddress;
 
   const cartMetadata = encodeCartItems(cartItemsMeta);
   if (!cartMetadata) {
@@ -337,11 +355,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     metadata: {
       customerName: customer.name,
       customerPhone: normalizedPhone,
-      shippingAddress: JSON.stringify(customer.shippingAddress),
+      shippingAddress: JSON.stringify(shippingAddress),
       billing: billingMetadata,
       gdprConsent: String(gdprConsent),
       ...cartMetadata,
-      shippingCourier: shipping.courier,
+      ...(shipping.courier && !isPickup
+        ? { shippingCourier: shipping.courier }
+        : {}),
       deliveryType: shipping.deliveryType,
       shippingCost: String(shipping.cost),
       shippingWeightGrams: String(totalWeightGrams),

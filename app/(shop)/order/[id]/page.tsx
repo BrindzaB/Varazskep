@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getOrderBySessionId } from "@/lib/services/order";
 import { formatHuf } from "@/lib/utils/format";
-import { describeShipping } from "@/lib/shipping/display";
+import {
+  describeShipping,
+  formatShippingCost,
+} from "@/lib/shipping/display";
+import { STORE_HOURS_LINES } from "@/lib/shop/storeInfo";
 import CartClearer from "@/components/shop/CartClearer";
 import { getOrderLines } from "@/lib/orders/lines";
 import { formatBillingLines, type BillingAddress } from "@/lib/checkout/billing";
@@ -136,9 +140,21 @@ export default async function OrderConfirmationPage({ params }: Props) {
                 Szállítási mód
               </p>
               <p className="text-sm text-muted">
-                {shipping.methodLabel} - {formatHuf(order.shippingCost)}
+                {shipping.methodLabel} - {formatShippingCost(order.shippingCost)}
               </p>
-              {shipping.isDeliveryPoint && shipping.pointName ? (
+              {shipping.isPersonalPickup ? (
+                <>
+                  <p className="mt-0.5 text-sm text-muted">
+                    {shipping.pointName} · {shipping.pointAddress}
+                  </p>
+                  <p className="mt-0.5 text-sm text-muted">
+                    {STORE_HOURS_LINES.join(" · ")}
+                  </p>
+                  <p className="mt-1 text-sm text-muted">
+                    E-mailben értesítünk, amint a rendelésed átvehető.
+                  </p>
+                </>
+              ) : shipping.isDeliveryPoint && shipping.pointName ? (
                 <p className="mt-0.5 text-sm text-muted">
                   {shipping.pointName}
                   {shipping.pointAddress && ` · ${shipping.pointAddress}`}
