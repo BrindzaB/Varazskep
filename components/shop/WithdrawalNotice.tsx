@@ -1,9 +1,14 @@
 import Link from "next/link";
-import { CUSTOM_PRODUCT_NOTICE, LEGAL_PAGES } from "@/lib/shop/legalPages";
+import { LEGAL_PAGES, withdrawalNotice, type WithdrawalScope } from "@/lib/shop/legalPages";
 
-// The "custom product, no no-reason withdrawal" notice the law wants before ordering.
-// Shown on the product pages and at checkout; the link leads to the ÁSZF's details.
-export default function WithdrawalNotice({ className = "" }: { className?: string }) {
+// The withdrawal notice the law wants before ordering: 14 days for products ordered blank,
+// none for products printed to the customer's design. The product pages describe both cases;
+// the checkout passes what the cart holds. The link leads to the ÁSZF's details.
+export default function WithdrawalNotice({
+  className = "",
+  custom = true,
+  blank = true,
+}: { className?: string } & Partial<WithdrawalScope>) {
   return (
     <p className={`flex items-start gap-2 text-xs leading-relaxed text-muted ${className}`}>
       <svg viewBox="0 0 24 24" className="mt-px h-3.5 w-3.5 flex-none text-brand-blue" aria-hidden="true">
@@ -14,7 +19,7 @@ export default function WithdrawalNotice({ className = "" }: { className?: strin
         />
       </svg>
       <span>
-        {CUSTOM_PRODUCT_NOTICE}{" "}
+        {withdrawalNotice({ custom, blank })}{" "}
         <Link
           href={LEGAL_PAGES.terms.href}
           target="_blank"

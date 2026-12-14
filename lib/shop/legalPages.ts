@@ -38,8 +38,27 @@ export const LEGAL_FOOTER_LINKS: LegalPageInfo[] = [
   LEGAL_PAGES.impressum,
 ];
 
-// Every product is printed to the customer's own design, so the 14-day no-reason withdrawal
-// does not apply (45/2014. (II. 26.) Korm. rendelet 29. § (1) c)). The law wants the customer
-// told before ordering: shown on the product pages, at checkout and in the confirmation e-mail.
-export const CUSTOM_PRODUCT_NOTICE =
-  "Minden termék egyedileg, a megadott minta alapján készül, ezért indokolás nélküli elállásra nincs lehetőség. Hibás teljesítés esetén a szavatossági jogok változatlanul megilletik.";
+// The withdrawal notice the law wants before ordering (45/2014. (II. 26.) Korm. rendelet).
+// Products ordered blank carry the 14-day no-reason withdrawal; products printed to the
+// customer's design are exempt (29. § (1) c)). Shown on the product pages, at checkout and in
+// the confirmation e-mail, each time for the kinds of product actually in question.
+export interface WithdrawalScope {
+  custom: boolean; // the order has (or may have) products with the customer's design
+  blank: boolean; // the order has (or may have) products ordered without a design
+}
+
+export function withdrawalNotice({ custom, blank }: WithdrawalScope): string {
+  // Nothing known (e.g. an empty cart): describe both cases.
+  const both = custom === blank;
+  const parts: string[] = [];
+  if (blank || both)
+    parts.push(
+      "A minta nélkül rendelt termékeknél az átvételtől számított 14 napon belül indokolás nélkül el lehet állni a vásárlástól."
+    );
+  if (custom || both)
+    parts.push(
+      "Az egyedi mintával rendelt termékek a megadott minta alapján, egyedileg készülnek, ezért ezekre nem vonatkozik az indokolás nélküli elállás."
+    );
+  parts.push("Hibás teljesítés esetén a szavatossági jogok minden terméknél érvényesíthetők.");
+  return parts.join(" ");
+}

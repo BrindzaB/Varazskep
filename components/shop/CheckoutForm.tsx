@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useCartStore, itemKey } from "@/lib/cart/cartStore";
+import { useCartStore, itemKey, isCustomItem } from "@/lib/cart/cartStore";
 import { formatHuf } from "@/lib/utils/format";
 import CartItemImage from "@/components/shop/CartItemImage";
 import ConsentCheckbox, { LegalLink } from "@/components/shop/ConsentCheckbox";
@@ -184,6 +184,9 @@ function validate(
 export default function CheckoutForm() {
   const router = useRouter();
   const items = useCartStore((state) => state.items);
+  // Which withdrawal rules apply to this cart (custom lines: none; blank lines: 14 days).
+  const hasCustomItems = useCartStore((state) => state.items.some(isCustomItem));
+  const hasBlankItems = useCartStore((state) => state.items.some((i) => !isCustomItem(i)));
   const itemsTotal = useCartStore((state) =>
     state.items.reduce(
       (sum, i) => sum + (i.price + (i.printFee ?? 0)) * i.quantity,
@@ -721,7 +724,7 @@ export default function CheckoutForm() {
           </div>
           <p className="mt-1 text-right text-xs text-muted">Az ár tartalmazza az ÁFÁ-t</p>
 
-          <WithdrawalNotice className="mt-5" />
+          <WithdrawalNotice className="mt-5" custom={hasCustomItems} blank={hasBlankItems} />
 
           {/* Required acceptances — right above the button they unlock */}
           <div className="mt-4 space-y-3">

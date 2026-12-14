@@ -11,7 +11,7 @@ import {
   Text,
 } from "@react-email/components";
 import { absoluteUrl } from "@/lib/seo";
-import { CUSTOM_PRODUCT_NOTICE, LEGAL_PAGES } from "@/lib/shop/legalPages";
+import { LEGAL_PAGES, withdrawalNotice } from "@/lib/shop/legalPages";
 
 interface OrderConfirmationProps {
   customerName: string;
@@ -129,7 +129,14 @@ export default function OrderConfirmation({
             </Link>{" "}
             ad részletes információt.
           </Text>
-          <Text style={footer}>{CUSTOM_PRODUCT_NOTICE}</Text>
+          <Text style={footer}>
+            {withdrawalNotice({
+              custom: items.some((item) => item.withPrint),
+              blank: items.some((item) => !item.withPrint),
+            })}
+            {items.some((item) => !item.withPrint) &&
+              " Az elállás módját és az elállási nyilatkozatmintát az ÁSZF tartalmazza."}
+          </Text>
 
           <Hr style={hr} />
 
