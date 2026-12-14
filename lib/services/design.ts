@@ -259,16 +259,63 @@ export async function getDesignCanvasByOrderId(
  * The SVG export happens later, triggered by the Stripe webhook (see exportDesignSvg).
  */
 export async function createDesign(canvasJson: CanvasJson) {
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
-
   return prisma.design.create({
     data: {
       canvasJson: canvasJson as unknown as Prisma.InputJsonValue,
-      expiresAt,
+      expiresAt: designExpiry(),
     },
     select: { id: true },
   });
+}
+
+// A design lives 45 days from its last save (the designs bucket keeps files as long).
+const DESIGN_LIFETIME_MS = 45 * 24 * 60 * 60 * 1000;
+
+function designExpiry(): Date {
+  return new Date(Date.now() + DESIGN_LIFETIME_MS);
+}
+
+// A design the customer may still change: not yet part of an order, and not expired.
+// Once an order holds it, its canvas is the production file and must never change.
+function editableDesignWhere(designId: string): Prisma.DesignWhereInput {
+  return {
+    id: designId,
+    expiresAt: { gt: new Date() },
+    orderItem: { is: null },
+    order: { is: null },
+  };
+}
+
+/**
+ * The canvas of a design in the cart, for reopening it in the designer. Null when the
+ * design does not exist, has expired, or already belongs to an order.
+ */
+export async function getEditableDesignCanvas(designId: string): Promise<CanvasJson | null> {
+  const design = await prisma.design.findFirst({
+    where: editableDesignWhere(designId),
+    select: { canvasJson: true },
+  });
+  const json = design?.canvasJson;
+  return json ? (json as unknown as CanvasJson) : null;
+}
+
+/**
+ * Overwrites a cart design with its edited canvas and restarts its 45-day lifetime, so an
+ * edit does not leave a second copy behind. One conditional update, so a design an order
+ * took meanwhile is never changed. Returns false when the design could not be updated
+ * (missing, expired or ordered); the caller then saves the edit as a new design.
+ */
+export async function updateDesign(designId: string, canvasJson: CanvasJson): Promise<boolean> {
+  const { count } = await prisma.design.updateMany({
+    where: editableDesignWhere(designId),
+    data: {
+      canvasJson: canvasJson as unknown as Prisma.InputJsonValue,
+      expiresAt: designExpiry(),
+      // The old picture no longer matches; the caller stores the new one if it has one.
+      previewUrl: null,
+    },
+  });
+  return count === 1;
 }
 
 /**
@@ -299,11 +346,14 @@ export async function saveDesignPreview(
     .from(BUCKET_DESIGNS)
     .getPublicUrl(fileName);
 
+  // An edited design overwrites the same file, so the URL carries a version: without it
+  // the browser (and the CDN) would keep showing the picture from before the edit.
+  const previewUrl = `${urlData.publicUrl}?v=${Date.now()}`;
   await prisma.design.update({
     where: { id: designId },
-    data: { previewUrl: urlData.publicUrl },
+    data: { previewUrl },
   });
-  return urlData.publicUrl;
+  return previewUrl;
 }
 
 /**

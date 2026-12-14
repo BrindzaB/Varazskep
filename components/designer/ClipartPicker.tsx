@@ -70,8 +70,7 @@ export default function ClipartPicker({ onSelect }: ClipartPickerProps) {
             <button
               type="button"
               onClick={() => onSelect(item.svgUrl, item.darkSvgUrl ?? null)}
-              title={item.name}
-              aria-label={item.name}
+              aria-label={`Minta – ${item.category}`}
               className="flex aspect-square w-full items-center justify-center rounded-2xl bg-surface p-[12%] lg:rounded-[22px] transition-shadow hover:shadow-[inset_0_0_0_2px_#0fa0e4]"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}

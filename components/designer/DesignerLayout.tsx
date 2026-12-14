@@ -13,6 +13,7 @@ import DesignerCanvas, {
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
   type DesignerCanvasRef,
+  type SavedDesign,
 } from "./DesignerCanvas";
 import DesignerWorkbench, {
   DesignerCheckout,
@@ -43,7 +44,7 @@ import {
 } from "@/lib/malfini/categoryConfig";
 import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import { malfiniSizeLabel, sortNomenclatures } from "@/lib/malfini/sizeOrder";
-import { useCartStore } from "@/lib/cart/cartStore";
+import { useCartStore, type CartItem } from "@/lib/cart/cartStore";
 import type { ProductWithVariants } from "@/lib/services/product";
 import type {
   MalfiniProduct,
@@ -184,12 +185,15 @@ function useImageUpload(
   };
 }
 
-// Saves the canvas (both sides + preview image) and returns the new design's id and the
+// Saves the canvas (both sides + preview image) and returns the design's id and the
 // URL of its preview image — the picture the cart shows (null if none could be made).
 // `mockups` is each side's mockup image, for drawing the side that is not on screen.
+// Editing a cart line (`editDesignId`) overwrites that design instead of adding one; the
+// server answers with a new id if it could not (the design was ordered or expired).
 async function saveDesign(
   canvasRef: RefObject<DesignerCanvasRef | null>,
-  mockups: Record<"front" | "back", string>
+  mockups: Record<"front" | "back", string>,
+  editDesignId: string | undefined
 ): Promise<{ id: string; previewUrl: string | null }> {
   const canvasData = canvasRef.current?.getCanvasJson() ?? {
     front: [],
@@ -197,11 +201,14 @@ async function saveDesign(
   };
   const previewDataUrl =
     (await canvasRef.current?.getPreviewDataUrl(mockups)) ?? null;
-  const res = await fetch("/api/designs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ canvasJson: canvasData, previewDataUrl }),
-  });
+  const res = await fetch(
+    editDesignId ? `/api/designs/${encodeURIComponent(editDesignId)}` : "/api/designs",
+    {
+      method: editDesignId ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ canvasJson: canvasData, previewDataUrl }),
+    }
+  );
   if (!res.ok) throw new Error("Design save failed");
   return (await res.json()) as { id: string; previewUrl: string | null };
 }
@@ -276,6 +283,46 @@ function StageSwitches({
 
 const SAVE_ERROR = "Hiba történt a mentés során. Kérem, próbálja újra.";
 
+const EDIT_LOAD_ERROR =
+  "A korábbi terv már nem tölthető be. Tervezd meg újra – mentéskor a kosárban lévő tétel frissül.";
+
+// Editing a cart line (/designer?design=<id>, from the cart): loads the saved design onto
+// the canvas once it is ready, and on save puts the result in place of that line.
+function useCartLineEdit(
+  canvasRef: RefObject<DesignerCanvasRef | null>,
+  editDesignId: string | undefined,
+  onShowsDark: (dark: boolean) => void
+) {
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function load() {
+    if (!editDesignId) return;
+    try {
+      const res = await fetch(`/api/designs/${encodeURIComponent(editDesignId)}`);
+      if (!res.ok) throw new Error(`Design load failed: ${res.status}`);
+      const { canvasJson } = (await res.json()) as { canvasJson: SavedDesign };
+      const loaded = await canvasRef.current?.loadDesign(canvasJson);
+      if (loaded?.showsDark) onShowsDark(true);
+    } catch (err) {
+      console.error(err);
+      setNotice(EDIT_LOAD_ERROR);
+    }
+  }
+
+  // The edited line keeps its place and quantity in the cart; if it was removed
+  // meanwhile, the design goes in as a new line.
+  function commit(item: Omit<CartItem, "quantity">) {
+    const cart = useCartStore.getState();
+    if (editDesignId && cart.items.some((i) => i.designId === editDesignId)) {
+      cart.replaceItem(editDesignId, item);
+    } else {
+      cart.addItem(item);
+    }
+  }
+
+  return { load, commit, notice, isEditing: Boolean(editDesignId) };
+}
+
 // A motif chosen on the Minták page (/designer?clipart=<id>): it is on the canvas when the
 // designer opens, and changing the product keeps it chosen.
 export interface InitialClipart {
@@ -303,6 +350,8 @@ type LocalProps = {
   // the checkout recomputes the charge from the saved design.
   printFees: PrintFees;
   initialClipart?: InitialClipart;
+  // The cart line's design being edited (/designer?design=<id>).
+  editDesignId?: string;
 };
 
 type MalfiniProps = {
@@ -314,6 +363,7 @@ type MalfiniProps = {
   availabilityMap: Record<string, number>;
   printFees: PrintFees;
   initialClipart?: InitialClipart;
+  editDesignId?: string;
 };
 
 type DesignerLayoutProps = LocalProps | MalfiniProps;
@@ -370,9 +420,9 @@ function LocalDesignerLayout({
   initialSize,
   printFees,
   initialClipart,
+  editDesignId,
 }: LocalProps) {
   const router = useRouter();
-  const addItem = useCartStore((state) => state.addItem);
 
   // The designer page redirects unless the product has a valid template, so
   // getMockupConfig is non-null here.
@@ -418,6 +468,7 @@ function LocalDesignerLayout({
   const canvasRef = useRef<DesignerCanvasRef>(null);
   const upload = useImageUpload(canvasRef);
   const text = useActiveText(canvasRef);
+  const edit = useCartLineEdit(canvasRef, editDesignId, setShowDark);
 
   // Static PNG mockups (colorReplaceable === false) are used directly as imageUrl.
   // SVG mockups are fetched and color-replaced via buildColoredDataUrl.
@@ -470,14 +521,18 @@ function LocalDesignerLayout({
     try {
       // The side on screen uses the mockup as shown; the other side its template file.
       // (Local templates are single-sided today, so the other side is never drawn.)
-      const design = await saveDesign(canvasRef, {
-        front: side === "front" ? imageUrl : mockupConfig.svgPaths.front,
-        back:
-          side === "back"
-            ? imageUrl
-            : (mockupConfig.svgPaths.back ?? mockupConfig.svgPaths.front),
-      });
-      addItem({
+      const design = await saveDesign(
+        canvasRef,
+        {
+          front: side === "front" ? imageUrl : mockupConfig.svgPaths.front,
+          back:
+            side === "back"
+              ? imageUrl
+              : (mockupConfig.svgPaths.back ?? mockupConfig.svgPaths.front),
+        },
+        editDesignId
+      );
+      edit.commit({
         source: "local",
         variantId: selectedVariant.id,
         productName: product.name,
@@ -543,7 +598,9 @@ function LocalDesignerLayout({
               onDarkClipartChange={setHasClipartsWithDark}
               preview={preview}
               onReady={() => {
-                if (initialClipart) {
+                if (editDesignId) {
+                  void edit.load();
+                } else if (initialClipart) {
                   insertClipart(canvasRef, showDark, initialClipart.svgUrl, initialClipart.darkSvgUrl);
                 }
               }}
@@ -623,6 +680,8 @@ function LocalDesignerLayout({
               disabled={!isInStock || !selectedVariant || isAddingToCart}
               isSaving={isAddingToCart}
               onAddToCart={handleAddToCart}
+              isEditing={edit.isEditing}
+              notice={edit.notice}
             />
           </>
         }
@@ -641,9 +700,9 @@ function MalfiniDesignerLayout({
   availabilityMap,
   printFees,
   initialClipart,
+  editDesignId,
 }: MalfiniProps) {
   const router = useRouter();
-  const addItem = useCartStore((state) => state.addItem);
 
   // Non-null: the designer page only routes here for products that have a designer
   // config (getProductDesignConfig).
@@ -665,6 +724,7 @@ function MalfiniDesignerLayout({
   const canvasRef = useRef<DesignerCanvasRef>(null);
   const upload = useImageUpload(canvasRef);
   const text = useActiveText(canvasRef);
+  const edit = useCartLineEdit(canvasRef, editDesignId, setShowDark);
 
   // Compute imageUrl directly from variant image data — no async work needed.
   // Fall back to front image if back is requested but unavailable.
@@ -710,11 +770,12 @@ function MalfiniDesignerLayout({
     setAddToCartError(null);
 
     try {
-      const design = await saveDesign(canvasRef, {
-        front: frontImage ?? "",
-        back: backImage ?? "",
-      });
-      addItem({
+      const design = await saveDesign(
+        canvasRef,
+        { front: frontImage ?? "", back: backImage ?? "" },
+        editDesignId
+      );
+      edit.commit({
         source: "malfini",
         productSizeCode: selectedNomenclature.productSizeCode,
         productCode: malfiniProduct.code,
@@ -786,7 +847,9 @@ function MalfiniDesignerLayout({
               onDarkClipartChange={setHasClipartsWithDark}
               preview={preview}
               onReady={() => {
-                if (initialClipart) {
+                if (editDesignId) {
+                  void edit.load();
+                } else if (initialClipart) {
                   insertClipart(canvasRef, showDark, initialClipart.svgUrl, initialClipart.darkSvgUrl);
                 }
               }}
@@ -870,6 +933,8 @@ function MalfiniDesignerLayout({
               disabled={!isInStock || !selectedNomenclature || isAddingToCart}
               isSaving={isAddingToCart}
               onAddToCart={handleAddToCart}
+              isEditing={edit.isEditing}
+              notice={edit.notice}
             />
           </>
         }
