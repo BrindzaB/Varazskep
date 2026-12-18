@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import CookieSettingsLink from "@/components/ui/CookieSettingsLink";
 
 export default function Footer() {
   return (
@@ -19,6 +20,10 @@ export default function Footer() {
             <p className="mt-2 text-sm text-muted">
               Egyedi ajándékok nyomtatással.
             </p>
+            {/* Kept out of the bottom bar, which the legal-pages branch rewrites. */}
+            <div className="mt-2">
+              <CookieSettingsLink />
+            </div>
           </div>
 
           {/* Contact */}

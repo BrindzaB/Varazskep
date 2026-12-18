@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCartStore, itemKey } from "@/lib/cart/cartStore";
 import { formatHuf } from "@/lib/utils/format";
+import { cartItemToTracked } from "@/lib/analytics/items";
+import { trackBeginCheckout } from "@/lib/analytics/track";
 import CartItemImage from "@/components/shop/CartItemImage";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { isValidHungarianPhone } from "@/lib/utils/phone";
@@ -191,6 +193,8 @@ export default function CheckoutForm() {
   const [fields, setFields] = useState<FormFields>(EMPTY_FORM);
   const [errors, setErrors] = useState<FieldError>({});
   const [submitting, setSubmitting] = useState(false);
+  // begin_checkout is reported once per visit to the form, not again on a retry.
+  const checkoutTracked = useRef(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const [quotes, setQuotes] = useState<QuoteResponse | null>(null);
@@ -329,6 +333,13 @@ export default function CheckoutForm() {
 
     setSubmitting(true);
     setServerError(null);
+
+    // Sent before the Stripe call, not after it: the redirect to Stripe follows the
+    // response at once and could cut the request off.
+    if (!checkoutTracked.current) {
+      checkoutTracked.current = true;
+      trackBeginCheckout(items.map(cartItemToTracked));
+    }
 
     // For a pickup the server stores the shop's address regardless; sent for shape only.
     const shippingAddress =

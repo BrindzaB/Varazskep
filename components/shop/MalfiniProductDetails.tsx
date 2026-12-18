@@ -10,6 +10,9 @@ import {
 import { productsCategoryHref } from "@/lib/shop/productList";
 import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import { useCartStore } from "@/lib/cart/cartStore";
+import { cartItemToTracked, malfiniItemId, variantLabel } from "@/lib/analytics/items";
+import { trackAddToCart, trackViewItem } from "@/lib/analytics/track";
+import { useTrackOnce } from "@/lib/analytics/useTrackOnce";
 import type { MalfiniProduct, MalfiniVariant, MalfiniNomenclature } from "@/lib/malfini/types";
 import { malfiniSizeLabel, sortNomenclatures } from "@/lib/malfini/sizeOrder";
 import ProductDetailLayout, {
@@ -123,6 +126,21 @@ export default function MalfiniProductDetails({
   const motifsUrl = `/mintak?${productQuery}`;
 
   const categoryLabel = malfiniCategoryLabel(product);
+
+  // Once per product, with the colour/size and price the page opened on.
+  useTrackOnce(product.code, () =>
+    trackViewItem({
+      id: malfiniItemId(product.code),
+      name: product.name,
+      variant: variantLabel(
+        selectedVariant.name,
+        selectedNomenclature ? malfiniSizeLabel(selectedNomenclature.sizeName) : "",
+      ),
+      category: categoryLabel,
+      price,
+      quantity: 1,
+    }),
+  );
   const genderLabel = product.genderCode ? GENDER_LABELS[product.genderCode] : undefined;
 
   // Malfini lists features comma-separated; a comma before a digit is a decimal ("2,5 cm").
@@ -229,8 +247,8 @@ export default function MalfiniProductDetails({
         addDisabled={!inStock || !selectedNomenclature}
         onAddToCart={() => {
           if (!selectedNomenclature) return;
-          addItem({
-            source: "malfini",
+          const item = {
+            source: "malfini" as const,
             productCode: product.code,
             productSizeCode: selectedNomenclature.productSizeCode,
             productName: product.name,
@@ -238,7 +256,9 @@ export default function MalfiniProductDetails({
             sizeName: malfiniSizeLabel(selectedNomenclature.sizeName),
             price,
             imageUrl: frontImage,
-          });
+          };
+          addItem(item);
+          trackAddToCart({ ...cartItemToTracked(item), category: categoryLabel });
           router.push("/cart");
         }}
         designerHref={hasDesigner ? designerUrl : null}

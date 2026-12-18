@@ -1,3 +1,5 @@
+import AnalyticsScripts from "@/components/analytics/AnalyticsScripts";
+import CookieConsent from "@/components/ui/CookieConsent";
 import Footer from "@/components/ui/Footer";
 import Header from "@/components/ui/Header";
 import HideOnDesigner from "@/components/ui/HideOnDesigner";
@@ -16,6 +18,8 @@ export default function ShopLayout({
       <HideOnDesigner>
         <Footer />
       </HideOnDesigner>
+      <CookieConsent />
+      <AnalyticsScripts />
     </div>
   );
 }

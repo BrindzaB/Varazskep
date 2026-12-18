@@ -4,6 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { COLOR_MAP } from "@/lib/utils/colors";
 import { useCartStore } from "@/lib/cart/cartStore";
+import { cartItemToTracked, localItemId, variantLabel } from "@/lib/analytics/items";
+import { trackAddToCart, trackViewItem } from "@/lib/analytics/track";
+import { useTrackOnce } from "@/lib/analytics/useTrackOnce";
 import type { ProductWithVariants } from "@/lib/services/product";
 import { productsCategoryHref } from "@/lib/shop/productList";
 import ProductDetailLayout, {
@@ -90,6 +93,18 @@ export default function ProductDetails({
   const productQuery = `slug=${product.slug}&color=${encodeURIComponent(selectedColor)}&size=${encodeURIComponent(selectedSize)}`;
   const designerUrl = `/designer?${productQuery}`;
   const motifsUrl = `/mintak?${productQuery}`;
+
+  // Once per product, with the colour/size and price the page opened on.
+  useTrackOnce(product.slug, () =>
+    trackViewItem({
+      id: localItemId(product.slug),
+      name: product.name,
+      variant: variantLabel(selectedColor, sizeLabel),
+      ...(product.category ? { category: product.category } : {}),
+      price: selectedVariant?.price ?? 0,
+      quantity: 1,
+    }),
+  );
 
   const features = (product.description ?? "")
     .split(",")
@@ -186,8 +201,8 @@ export default function ProductDetails({
         addDisabled={!isInStock || !selectedVariant}
         onAddToCart={() => {
           if (!selectedVariant) return;
-          addItem({
-            source: "local",
+          const item = {
+            source: "local" as const,
             variantId: selectedVariant.id,
             productName: product.name,
             productSlug: product.slug,
@@ -195,6 +210,11 @@ export default function ProductDetails({
             sizeName: selectedSize,
             price: selectedVariant.price,
             imageUrl: selectedVariant.imageUrl ?? product.imageUrl ?? null,
+          };
+          addItem(item);
+          trackAddToCart({
+            ...cartItemToTracked(item),
+            ...(product.category ? { category: product.category } : {}),
           });
           router.push("/cart");
         }}
