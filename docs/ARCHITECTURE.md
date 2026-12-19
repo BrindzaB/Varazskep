@@ -308,7 +308,7 @@ the store are our own.
 on, not stored), `analytics` → GA4, `marketing` → Meta Pixel. A choice expires after 12
 months; raising `CONSENT_VERSION` drops every stored choice (do it when the categories or
 processors in the cookie notice change). `components/ui/CookieConsent.tsx` (shop layout)
-shows `CookieBanner` until the visitor chooses ("Elfogadom" / "Elutasítom" equally
+shows `CookieBanner` until the visitor chooses ("Összes elfogadása" / "Csak szükségesek" equally
 prominent, "Beállítások") and `CookieSettingsDialog` when opened — from the banner or the
 footer's "Sütibeállítások" link. Admin pages have neither banner nor trackers.
 

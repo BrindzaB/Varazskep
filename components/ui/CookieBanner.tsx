@@ -6,8 +6,9 @@ import { useConsentStore } from "@/lib/consent/consentStore";
 // The cookie notice's page (on the feature/legal-pages branch, PR #45).
 export const COOKIE_NOTICE_HREF = "/cookies";
 
-// Shown at the bottom of the screen until the visitor chooses. "Elutasítom" and "Elfogadom"
-// are the same size and weight, so refusing is exactly as easy as accepting.
+// Shown at the bottom of the screen until the visitor chooses. "Csak szükségesek" (reject all
+// optional cookies) and "Összes elfogadása" are the same size and weight, so refusing is
+// exactly as easy as accepting.
 export default function CookieBanner() {
   // Actions are read with getState() at click time, never selected (house Zustand rule).
   const { acceptAll, rejectAll, openSettings } = useConsentStore.getState();
@@ -47,16 +48,16 @@ export default function CookieBanner() {
           <button
             type="button"
             onClick={rejectAll}
-            className="rounded-sm bg-charcoal px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-charcoal-dark"
+            className="rounded-sm bg-charcoal px-3 py-2.5 sm:px-6 text-sm font-semibold text-white transition-colors hover:bg-charcoal-dark"
           >
-            Elutasítom
+            Csak szükségesek
           </button>
           <button
             type="button"
             onClick={acceptAll}
-            className="rounded-sm bg-charcoal px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-charcoal-dark"
+            className="rounded-sm bg-charcoal px-3 py-2.5 sm:px-6 text-sm font-semibold text-white transition-colors hover:bg-charcoal-dark"
           >
-            Elfogadom
+            Összes elfogadása
           </button>
         </div>
       </div>

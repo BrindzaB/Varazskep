@@ -94,14 +94,14 @@ export default function CookieSettingsDialog() {
             onClick={rejectAll}
             className="rounded-sm bg-charcoal px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-charcoal-dark"
           >
-            Elutasítom
+            Csak szükségesek
           </button>
           <button
             type="button"
             onClick={acceptAll}
             className="rounded-sm bg-charcoal px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-charcoal-dark"
           >
-            Elfogadom
+            Összes elfogadása
           </button>
         </div>
       </div>
