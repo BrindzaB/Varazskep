@@ -1,5 +1,6 @@
 import { getActiveProducts } from "@/lib/services/product";
-import { getFeaturedMalfiniCodes } from "@/lib/services/featured";
+import { getPopularProductKeys } from "@/lib/services/popular";
+import { orderByPopular, popularMalfiniCodes } from "@/lib/shop/popular";
 import { getMockupConfig } from "@/lib/designer/mockupConfig";
 import { getShownProductsByCodes } from "@/lib/malfini/catalog";
 import { malfiniCategoryLabel } from "@/lib/malfini/categoryConfig";
@@ -25,46 +26,53 @@ export interface PickerProducts {
   malfiniProducts: MalfiniProduct[];
 }
 
-// The admin-editable featured Malfini products first, then every active local product
+// The Malfini products on the admin's popular list, plus every active local product
 // that has a designer template (mugs, pillow, …), each on its first front/colour photo.
+// Popular products lead, in list order; the other local products follow.
 export async function getPickerProducts(): Promise<PickerProducts> {
-  const [malfiniProducts, localProducts] = await Promise.all([
-    getFeaturedMalfiniCodes().then(getShownProductsByCodes),
+  const [popularKeys, localProducts] = await Promise.all([
+    getPopularProductKeys(),
     getActiveProducts(),
   ]);
+  const malfiniProducts = await getShownProductsByCodes(popularMalfiniCodes(popularKeys));
 
+  // Each card with its popular-list key ("malfini:<code>" | "local:<id>") for ordering.
   const malfiniCards = malfiniProducts.flatMap((p) => {
     const variant = p.variants.find((v) => v.images.some((i) => i.viewCode === "a"));
     const imageUrl = variant?.images.find((i) => i.viewCode === "a")?.link;
     if (!imageUrl) return [];
-    return [
-      {
-        code: p.code,
-        href: `/designer?code=${p.code}`,
-        name: p.name,
-        categoryName: malfiniCategoryLabel(p),
-        imageUrl,
-        genderCode: p.genderCode ?? null,
-      },
-    ];
+    const card: PickerProduct = {
+      code: p.code,
+      href: `/designer?code=${p.code}`,
+      name: p.name,
+      categoryName: malfiniCategoryLabel(p),
+      imageUrl,
+      genderCode: p.genderCode ?? null,
+    };
+    return [{ key: `malfini:${p.code}`, card }];
   });
 
   const localCards = localProducts.flatMap((p) => {
     if (!getMockupConfig(p.mockupType)) return [];
     const imageUrl = p.variants.find((v) => v.imageUrl)?.imageUrl ?? p.imageUrl;
     if (!imageUrl) return [];
-    return [
-      {
-        code: null,
-        href: `/designer?slug=${encodeURIComponent(p.slug)}`,
-        name: p.name,
-        categoryName: p.category ?? "",
-        imageUrl,
-        genderCode: null,
-      },
-    ];
+    const card: PickerProduct = {
+      code: null,
+      href: `/designer?slug=${encodeURIComponent(p.slug)}`,
+      name: p.name,
+      categoryName: p.category ?? "",
+      imageUrl,
+      genderCode: null,
+    };
+    return [{ key: `local:${p.id}`, card }];
   });
 
-  return { products: [...malfiniCards, ...localCards], malfiniProducts };
+  const products = orderByPopular(
+    [...malfiniCards, ...localCards],
+    (entry) => entry.key,
+    popularKeys
+  ).map((entry) => entry.card);
+
+  return { products, malfiniProducts };
 }
 

@@ -105,7 +105,7 @@ Prices are HUF integers. JSON columns are JSONB — never stringify manually.
 | Designs | `Design`, `Clipart` | `Design.canvasJson` + `svgUrl` (print export) + `previewUrl` (PNG snapshot); `Clipart.darkSvgUrl` = optional dark-background variant |
 | Orders | `Order`, `OrderItem`, `OrderAttachment` | See below |
 | Pricing | `PricingSetting`, `PriceOverride` | See § Pricing |
-| Shop curation | `FeaturedMalfiniProduct`, `PopularProduct`, `CategoryIcon`, `LandingPage`, `ShopSetting` | Admin-edited lists and settings |
+| Shop curation | `PopularProduct`, `CategoryIcon`, `LandingPage`, `ShopSetting` | Admin-edited lists and settings (`FeaturedMalfiniProduct` is unused, to be dropped) |
 | Infra | `RateLimitWindow` | `lib/rateLimit.ts` |
 
 **Order.** `channel` is `WEBSHOP` (paid through Stripe) or `ORDER_FORM` (unpaid request).
@@ -157,7 +157,7 @@ There is no Redis: Upstash was dropped when the Malfini catalogue moved into Pos
 
 - **Storefront pages** (home, Termékek, product pages, landing pages, sitemap) are ISR,
   rebuilt on demand. `revalidateStorefront()` runs after the Malfini sync and after any admin
-  change they show (prices, overrides, local products, visibility, popular/featured lists);
+  change they show (prices, overrides, local products, visibility, popular list);
   `revalidateLandingPages()` does the same for landing page edits.
 - **Next data cache** holds external calls that change rarely: Kvikk `account-details` (1 h),
   Malfini live stock and recommended prices (5 min). A failed call is not cached.
@@ -194,7 +194,7 @@ Malfini API ──(daily cron + admin button)──▶ MalfiniProduct / MalfiniS
 - Visibility: the admin switches each sold product on or off (Admin → Malfini katalógus,
   `ShownMalfiniProduct`; no row = hidden, so new Malfini products start hidden). A hidden
   product is not listed, its page is a 404, the designer redirects away, checkout rejects
-  it, and hiding also removes it from the featured list and the popular row. Customer
+  it, and hiding also removes it from the popular list. Customer
   pages use `getShownProduct` / `getStorefrontCards`; `getProduct` (any product) is for
   the admin, pricing and shipping.
 
@@ -248,9 +248,9 @@ old site's `/rendeles` form (permanently redirected). Linked only from the Term�
 header, so the designer stays the primary path. No prices, no payment, no shipping choice:
 the shop agrees the price, delivery and payment with the customer afterwards.
 
-- **Catalogue:** the featured Malfini products (`FeaturedMalfiniProduct`, edited at
-  `/admin/products/malfini`, shared with the designer picker) + every active local product
-  (`getOrderFormCatalog()` in `lib/services/orderForm.ts`).
+- **Catalogue:** the Malfini products on the popular list (`PopularProduct`, edited at
+  `/admin/products`, same choice as the designer picker) + every active local product,
+  popular ones first in list order (`getOrderFormCatalog()` in `lib/services/orderForm.ts`).
 - **Submission** (`POST /api/order-form`): validated by `lib/orderForm/validate.ts` against
   that catalogue — names/colours/sizes are taken from it, never from the request. Creates an
   `ORDER_FORM` order in `REQUESTED` status (→ `IN_PRODUCTION` once agreed), emails the
@@ -365,7 +365,7 @@ to Stripe. Server-side Meta Conversions API: not built (possible v2).
 | `DesignerCanvas.tsx` | Fabric.js canvas; ref API: `addClipart`, `addImage`, `addText`, text styling, `getCanvasJson`, `getPreviewDataUrl` |
 | `ClipartPicker.tsx` | Motif library: category capsules over a grid; light/dark variant toggle |
 | `TextToolbar.tsx` | Font + colour controls for the selected text |
-| `ProductPickerPanel.tsx` | Product chooser (featured Malfini products + designable local products) |
+| `ProductPickerPanel.tsx` | Product chooser (popular-list Malfini products + designable local products, popular first; `lib/designer/pickerProducts.ts`) |
 
 From `lg` up the designer fills the window under the header and the footer is hidden
 (`HideOnDesigner`); phones and tablets scroll it as a page.
@@ -520,8 +520,8 @@ Sort nomenclatures using `SIZE_ORDER` (`lib/malfini/sizeOrder.ts`): `3XS → XXS
 |---|---|---|---|
 | Értékesítés | Rendelések | `/admin/orders` | List + detail: status, lines, invoice lines, billing, design preview/SVG/uploads, order-form attachments, shipment actions ("Csomagfeladás", label), recipient phone edit, GDPR erasure |
 | | Futárrendelés | `/admin/shipping` | Batch delivery note ("Futár hívása") — requests the courier for created shipments |
-| Kínálat | Saját termékek | `/admin/products` | Local product CRUD (variants, per-colour photos, category, template); popular products; local category icons |
-| | Malfini katalógus | `/admin/products/malfini` | Malfini catalogue: visibility switch per product, featured list, sync button + recent runs |
+| Kínálat | Termékek | `/admin/products` | Popular list (storefront popular row + designer picker + order form); local category icons; local product CRUD (variants, per-colour photos, category, template) |
+| | Malfini katalógus | `/admin/products/malfini` | Malfini catalogue: visibility switch per product, sync button + recent runs |
 | | | `/admin/products/malfini/[code]` | Per-SKU price editor (cost / rule price / árrés / Malfini reference beside the override) |
 | | Minták | `/admin/clipart` | Upload SVG (+ optional dark variant), edit, toggle active |
 | Webshop tartalom | Termékoldalak (SEO) | `/admin/landing-pages` | SEO landing pages |
@@ -529,7 +529,12 @@ Sort nomenclatures using `SIZE_ORDER` (`lib/malfini/sizeOrder.ts`): `3XS → XXS
 | Beállítások | Árazás és szállítás | `/admin/pricing` | árrés, VAT, product + shipping price endings, EUR rate, print fees — with live previews |
 | | Értesítések | `/admin/settings` | Order notification email address |
 
-The popular and featured lists share `components/admin/ProductListEditor.tsx`. Admin saves
+**One popular list** (`PopularProduct`, `components/admin/ProductListEditor.tsx`) mixes
+Malfini and local products. It drives the storefront's popular row and badges, the landing
+pages' popular products, and the designer picker and the order form: there a Malfini
+product is offered only if it is on the list; local products are always offered, popular
+ones first (`orderByPopular` in `lib/shop/popular.ts`). An empty list leaves the designer
+with local products only. Admin saves
 revalidate the storefront, so ISR pages update at once.
 
 **GDPR erasure** (`eraseOrderPii`): replaces the customer's name, email, phone and billing

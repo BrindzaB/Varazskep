@@ -19,3 +19,29 @@ export function parsePopularKey(key: string): PopularKey | null {
     ? { source: "malfini", code: match[2] }
     : { source: "local", productId: match[2] };
 }
+
+/** The Malfini codes on the popular list, in list order. */
+export function popularMalfiniCodes(keys: string[]): string[] {
+  return keys.flatMap((key) => {
+    const ref = parsePopularKey(key);
+    return ref?.source === "malfini" ? [ref.code] : [];
+  });
+}
+
+/**
+ * Orders items by the popular list: the listed ones first, in list order, then the
+ * unlisted ones in their original order. The designer picker and the order form use it,
+ * so the products the admin marks popular lead everywhere.
+ */
+export function orderByPopular<T>(
+  items: T[],
+  keyOf: (item: T) => string,
+  popularKeys: string[]
+): T[] {
+  const rank = new Map(popularKeys.map((key, i) => [key, i]));
+  const listed = items
+    .filter((item) => rank.has(keyOf(item)))
+    .sort((a, b) => (rank.get(keyOf(a)) ?? 0) - (rank.get(keyOf(b)) ?? 0));
+  const unlisted = items.filter((item) => !rank.has(keyOf(item)));
+  return [...listed, ...unlisted];
+}

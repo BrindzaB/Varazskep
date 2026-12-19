@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 
-// The "Népszerű termékek" box on the Termékek page — an admin-curated, ordered list that
-// mixes Malfini and local products. Keys and limits: lib/shop/popular.ts.
+// The "Népszerű termékek" list — admin-curated, ordered, mixing Malfini and local products.
+// Feeds the storefront's popular row and badges, the designer picker and the order form.
+// Keys and ordering helpers: lib/shop/popular.ts.
 
 /** The subset of the given local product ids that exist. */
 export async function findExistingLocalProductIds(

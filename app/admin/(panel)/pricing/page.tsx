@@ -100,7 +100,7 @@ export default async function AdminPricingPage() {
         <p className="mt-2 max-w-2xl text-sm text-gray-500">
           Ezek a beállítások határozzák meg a Malfini ruhák bolti árát, a
           nyomtatási díjat és a szállítási díjat. A saját termékek ára
-          változatlanul variánsonként állítható a Saját termékek oldalon.
+          változatlanul variánsonként állítható a Termékek oldalon.
         </p>
 
         <PricingSettingsForm

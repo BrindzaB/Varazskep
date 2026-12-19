@@ -101,16 +101,18 @@ model PriceOverride {
   @@index([productCode])
 }
 
-// Malfini products offered without browsing the whole catalogue: the designer's product
-// picker and the order form (megrendelő lap). Admin-editable; position = display order.
+// UNUSED since the popular list took over the designer picker and the order form; no code
+// reads or writes it. Dropped in a follow-up migration.
 model FeaturedMalfiniProduct {
   productCode String @id // 3-char Malfini product code
   position    Int
 }
 
-// Products highlighted in the "Népszerű termékek" box on the Termékek page. Admin-editable,
-// at most 10; position = display order. key = "malfini:<code>" | "local:<productId>", so one
-// ordered list mixes both sources. A key whose product is gone or inactive is skipped.
+// The admin's "Népszerű termékek" list (admin Termékek page). Drives the storefront's popular
+// row and badges, and decides which Malfini products the designer picker and the order form
+// offer (popular first, in this order). position = display order. key = "malfini:<code>" |
+// "local:<productId>", so one ordered list mixes both sources. A key whose product is gone or
+// inactive is skipped.
 model PopularProduct {
   key      String @id
   position Int

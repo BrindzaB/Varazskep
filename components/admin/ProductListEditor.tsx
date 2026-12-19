@@ -23,7 +23,7 @@ interface Props {
 }
 
 // An admin-curated, ordered product list: add from the options, reorder, remove, save.
-// Used for the featured Malfini products and the Termékek page's popular products.
+// Used for the popular products on the admin Termékek page.
 export default function ProductListEditor({
   title,
   description,

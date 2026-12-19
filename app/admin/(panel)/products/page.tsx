@@ -26,7 +26,7 @@ export default async function AdminProductsPage() {
       getCategoryIcons(),
     ]);
 
-  // Everything the Termékek page lists can be made popular.
+  // Every shown Malfini product and every local product can be made popular.
   const popularOptions = [
     ...malfiniProducts.map((p) => ({
       value: popularKey({ source: "malfini", code: p.code }),
@@ -49,33 +49,33 @@ export default async function AdminProductsPage() {
   return (
     <div>
       <main className="max-w-5xl mx-auto px-6 py-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold text-gray-900">Saját termékek</h1>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              href="/admin/products/new"
-              className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-gray-700 sm:px-4 sm:py-2 sm:text-sm"
-            >
-              + Új termék
-            </Link>
-          </div>
-        </div>
+        <h1 className="mb-6 text-2xl font-semibold text-gray-900">Termékek</h1>
 
         <ProductListEditor
           title="Népszerű termékek"
-          description="A Termékek oldal „Népszerű most” sorában (görgethető), a termékoldalakon a saját kategóriájuknál és Népszerű címkével jelennek meg, ebben a sorrendben. Üres lista esetén a sor nem jelenik meg."
+          description="Malfini és saját termék is lehet. A webshop Termékek oldalán a „Népszerű most” sorban, a termékoldalakon a saját kategóriájuknál és Népszerű címkével jelennek meg, a Tervező termékválasztójában és a megrendelő lapon pedig elöl, ebben a sorrendben. Malfini-termék csak akkor választható a Tervezőben és a megrendelő lapon, ha szerepel ezen a listán; a saját termékek mindig elérhetők."
           endpoint="/api/admin/popular-products"
           payloadKey="keys"
           initialValues={popularKeys}
           options={popularOptions}
           allowEmpty
-          emptyText="Nincs népszerű termék - a doboz nem jelenik meg."
+          emptyText="Nincs népszerű termék - a webshopban nem jelenik meg a népszerű sor, a Tervezőben és a megrendelő lapon pedig csak saját termékek választhatók."
         />
 
         <CategoryIconsEditor
           categories={categories}
           initialIcons={categoryIcons}
         />
+
+        <div className="mb-4 mt-10 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-gray-900">Saját termékek</h2>
+          <Link
+            href="/admin/products/new"
+            className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-gray-700 sm:px-4 sm:py-2 sm:text-sm"
+          >
+            + Új termék
+          </Link>
+        </div>
 
         {products.length === 0 ? (
           <p className="text-gray-500">Még nincs termék.</p>

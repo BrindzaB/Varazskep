@@ -12,9 +12,7 @@ import {
   malfiniCategoryLabel,
 } from "@/lib/malfini/categoryConfig";
 import type { MalfiniProductCard } from "@/lib/malfini/card";
-import { getFeaturedMalfiniCodes } from "@/lib/services/featured";
-import { GENDER_LABELS, malfiniProductLabel } from "@/lib/malfini/genderLabels";
-import ProductListEditor from "@/components/admin/ProductListEditor";
+import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 
 // force-dynamic because content varies by searchParams. Reads only the product cards.
 export const dynamic = "force-dynamic";
@@ -26,9 +24,8 @@ export default async function AdminMalfiniCatalogPage({
   searchParams: { category?: string; gender?: string; show?: string };
 }) {
   // Only the products we sell: the ones with a designer config (lib/malfini/categoryConfig.ts)
-  const [configuredProducts, featuredCodes, [lastRun], shownCodes] = await Promise.all([
+  const [configuredProducts, [lastRun], shownCodes] = await Promise.all([
     getSoldCards(),
-    getFeaturedMalfiniCodes(),
     getRecentSyncRuns(1),
     getShownCodes(),
   ]);
@@ -101,20 +98,6 @@ export default async function AdminMalfiniCatalogPage({
                 }
               : null
           }
-        />
-
-        <ProductListEditor
-          title="Kiemelt termékek"
-          description="Ezek jelennek meg a Tervező termékválasztójában és a megrendelő lapon, ebben a sorrendben."
-          endpoint="/api/admin/featured-products"
-          payloadKey="codes"
-          initialValues={featuredCodes}
-          emptyText="Nincs kiemelt termék."
-          options={configuredProducts.filter((p) => shownCodes.has(p.code)).map((p) => ({
-            value: p.code,
-            tag: p.code,
-            label: malfiniProductLabel(p),
-          }))}
         />
 
         {/* Filters */}

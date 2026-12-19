@@ -59,7 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Kínálat",
     items: [
-      { href: "/admin/products", label: "Saját termékek", icon: "tag" },
+      { href: "/admin/products", label: "Termékek", icon: "tag" },
       { href: "/admin/products/malfini", label: "Malfini katalógus", icon: "archive" },
       { href: "/admin/clipart", label: "Minták", icon: "photo" },
     ],
@@ -86,7 +86,7 @@ const NAV_GROUPS: NavGroup[] = [
 const ALL_HREFS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
 
 // The longest matching href wins, so /admin/products/malfini/ABC highlights
-// "Malfini katalógus" and not "Saját termékek".
+// "Malfini katalógus" and not "Termékek".
 function activeHref(pathname: string): string | null {
   let best: string | null = null;
   for (const href of ALL_HREFS) {

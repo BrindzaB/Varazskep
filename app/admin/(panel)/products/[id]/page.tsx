@@ -26,7 +26,7 @@ export default async function EditProductPage({
             href="/admin/products"
             className="text-sm text-gray-500 hover:text-gray-900 transition-colors"
           >
-            ← Saját termékek
+            ← Termékek
           </Link>
           <span className="text-gray-300">/</span>
           <span className="text-sm text-gray-600">{product.name}</span>

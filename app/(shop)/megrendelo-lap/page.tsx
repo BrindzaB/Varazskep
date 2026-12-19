@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-// Rendered per request so admin changes to the featured list show up immediately; the
+// Rendered per request so admin changes to the popular list show up immediately; the
 // Malfini catalogue itself comes from the module/Redis cache.
 export const dynamic = "force-dynamic";
 

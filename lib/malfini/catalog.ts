@@ -50,7 +50,7 @@ export const getShownCodes = cache(async (): Promise<Set<string>> => {
 
 /**
  * Switches products on or off on the storefront. Hiding also takes them off the
- * designer's featured list and the popular row, which may only name shown products.
+ * popular list, which may only name shown products.
  */
 export async function setProductsShown(codes: string[], shown: boolean): Promise<void> {
   if (codes.length === 0) return;
@@ -63,7 +63,6 @@ export async function setProductsShown(codes: string[], shown: boolean): Promise
   }
   await prisma.$transaction([
     prisma.shownMalfiniProduct.deleteMany({ where: { productCode: { in: codes } } }),
-    prisma.featuredMalfiniProduct.deleteMany({ where: { productCode: { in: codes } } }),
     prisma.popularProduct.deleteMany({
       where: { key: { in: codes.map((c) => `malfini:${c}`) } },
     }),
