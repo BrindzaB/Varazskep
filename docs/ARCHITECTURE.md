@@ -105,7 +105,7 @@ Prices are HUF integers. JSON columns are JSONB — never stringify manually.
 | Designs | `Design`, `Clipart` | `Design.canvasJson` + `svgUrl` (print export) + `previewUrl` (PNG snapshot); `Clipart.darkSvgUrl` = optional dark-background variant |
 | Orders | `Order`, `OrderItem`, `OrderAttachment` | See below |
 | Pricing | `PricingSetting`, `PriceOverride` | See § Pricing |
-| Shop curation | `PopularProduct`, `CategoryIcon`, `LandingPage`, `ShopSetting` | Admin-edited lists and settings (`FeaturedMalfiniProduct` is unused, to be dropped) |
+| Shop curation | `PopularProduct`, `CategoryIcon`, `LandingPage`, `ShopSetting` | Admin-edited lists and settings |
 | Infra | `RateLimitWindow` | `lib/rateLimit.ts` |
 
 **Order.** `channel` is `WEBSHOP` (paid through Stripe) or `ORDER_FORM` (unpaid request).

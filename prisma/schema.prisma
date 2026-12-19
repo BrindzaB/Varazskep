@@ -101,13 +101,6 @@ model PriceOverride {
   @@index([productCode])
 }
 
-// UNUSED since the popular list took over the designer picker and the order form; no code
-// reads or writes it. Dropped in a follow-up migration.
-model FeaturedMalfiniProduct {
-  productCode String @id // 3-char Malfini product code
-  position    Int
-}
-
 // The admin's "Népszerű termékek" list (admin Termékek page). Drives the storefront's popular
 // row and badges, and decides which Malfini products the designer picker and the order form
 // offer (popular first, in this order). position = display order. key = "malfini:<code>" |
