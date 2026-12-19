@@ -5,10 +5,13 @@ import {
   Heading,
   Hr,
   Html,
+  Link,
   Preview,
   Section,
   Text,
 } from "@react-email/components";
+import { absoluteUrl } from "@/lib/seo";
+import { LEGAL_PAGES } from "@/lib/shop/legalPages";
 
 interface OrderFormReceivedProps {
   customerName: string;
@@ -77,6 +80,20 @@ export default function OrderFormReceived({
           <Hr style={hr} />
 
           <Text style={footer}>
+            Az árajánlat elfogadásával a szerződés az{" "}
+            <Link href={absoluteUrl(LEGAL_PAGES.terms.href)} style={link}>
+              Általános Szerződési Feltételek
+            </Link>{" "}
+            alapján jön létre; adataid kezeléséről az{" "}
+            <Link href={absoluteUrl(LEGAL_PAGES.privacy.href)} style={link}>
+              adatkezelési tájékoztató
+            </Link>{" "}
+            ad tájékoztatást.
+          </Text>
+
+          <Hr style={hr} />
+
+          <Text style={footer}>
             Kérdés esetén keress minket a varazskep.hu oldalon.
           </Text>
           <Text style={footer}>Varázs-kép Kft. – Dunaújváros</Text>
@@ -138,6 +155,11 @@ const preformatted: React.CSSProperties = {
 const hr: React.CSSProperties = {
   borderColor: "#e9ecef",
   margin: "24px 0",
+};
+
+const link: React.CSSProperties = {
+  color: "#0fa0e4",
+  textDecoration: "underline",
 };
 
 const footer: React.CSSProperties = {

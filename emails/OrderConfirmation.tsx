@@ -5,10 +5,13 @@ import {
   Heading,
   Hr,
   Html,
+  Link,
   Preview,
   Section,
   Text,
 } from "@react-email/components";
+import { absoluteUrl } from "@/lib/seo";
+import { LEGAL_PAGES, withdrawalNotice } from "@/lib/shop/legalPages";
 
 interface OrderConfirmationProps {
   customerName: string;
@@ -138,6 +141,28 @@ export default function OrderConfirmation({
           <Hr style={hr} />
 
           <Text style={footer}>
+            A szerződés az{" "}
+            <Link href={absoluteUrl(LEGAL_PAGES.terms.href)} style={link}>
+              Általános Szerződési Feltételek
+            </Link>{" "}
+            alapján jött létre; személyes adataid kezeléséről az{" "}
+            <Link href={absoluteUrl(LEGAL_PAGES.privacy.href)} style={link}>
+              adatkezelési tájékoztató
+            </Link>{" "}
+            ad részletes információt.
+          </Text>
+          <Text style={footer}>
+            {withdrawalNotice({
+              custom: items.some((item) => item.withPrint),
+              blank: items.some((item) => !item.withPrint),
+            })}
+            {items.some((item) => !item.withPrint) &&
+              " Az elállás módját és az elállási nyilatkozatmintát az ÁSZF tartalmazza."}
+          </Text>
+
+          <Hr style={hr} />
+
+          <Text style={footer}>
             Kérdés esetén keress minket a varazskep.hu oldalon.
           </Text>
           <Text style={footer}>Varázs-kép Kft. – Dunaújváros</Text>
@@ -194,6 +219,11 @@ const value: React.CSSProperties = {
 const hr: React.CSSProperties = {
   borderColor: "#e9ecef",
   margin: "24px 0",
+};
+
+const link: React.CSSProperties = {
+  color: "#0fa0e4",
+  textDecoration: "underline",
 };
 
 const footer: React.CSSProperties = {

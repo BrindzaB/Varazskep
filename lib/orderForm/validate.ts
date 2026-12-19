@@ -79,6 +79,10 @@ export function validateOrderFormSubmission(
     };
   }
 
+  if (b.termsAccepted !== true) {
+    return { ok: false, error: "Az Általános Szerződési Feltételek elfogadása kötelező." };
+  }
+
   if (b.gdprConsent !== true) {
     return { ok: false, error: "Az adatkezelési hozzájárulás kötelező." };
   }

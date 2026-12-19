@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import CookieSettingsLink from "@/components/ui/CookieSettingsLink";
+import { LEGAL_FOOTER_LINKS } from "@/lib/shop/legalPages";
 
 export default function Footer() {
   return (
@@ -20,7 +21,7 @@ export default function Footer() {
             <p className="mt-2 text-sm text-muted">
               Egyedi ajándékok nyomtatással.
             </p>
-            {/* Kept out of the bottom bar, which the legal-pages branch rewrites. */}
+            {/* Opens the cookie settings dialog; the legal links live in the bottom bar. */}
             <div className="mt-2">
               <CookieSettingsLink />
             </div>
@@ -54,12 +55,20 @@ export default function Footer() {
           <p className="text-xs text-muted">
             © {new Date().getFullYear()} Varázskép. Minden jog fenntartva.
           </p>
-          <Link
-            href="/privacy"
-            className="text-xs text-muted underline-offset-2 transition-colors hover:text-brand-blue hover:underline"
-          >
-            Adatvédelmi tájékoztató
-          </Link>
+          <nav aria-label="Jogi információk">
+            <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+              {LEGAL_FOOTER_LINKS.map(({ href, title }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    className="text-xs text-muted underline-offset-2 transition-colors hover:text-brand-blue hover:underline"
+                  >
+                    {title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </div>
     </footer>

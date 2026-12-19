@@ -38,6 +38,7 @@ export interface OrderFormSubmission {
   note: string;
   lines: OrderFormLineInput[];
   attachments: OrderFormAttachmentInput[];
+  termsAccepted: boolean;
   gdprConsent: boolean;
   website: string; // honeypot — real visitors never see or fill it
 }

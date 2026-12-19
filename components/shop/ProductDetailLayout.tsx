@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatHuf } from "@/lib/utils/format";
+import WithdrawalNotice from "@/components/shop/WithdrawalNotice";
 import { CARD_SHADOW, PRODUCT_CARD_BADGE_CLASS } from "@/components/shop/productCardStyles";
 
 // The product detail page in the Stúdió language, shared by Malfini garments and local
@@ -133,6 +134,7 @@ export default function ProductDetailLayout({
               ))}
             </div>
           )}
+          <WithdrawalNotice className={facts && facts.length > 0 ? "" : "mt-auto"} />
         </div>
 
         {/* The info cards line up with the columns above: Jellemzők under the photo (it
