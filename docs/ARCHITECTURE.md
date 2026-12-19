@@ -57,8 +57,10 @@ varazskep/
 │   │                                    # KvikkMapWidget, OrderForm, ProductsPageClient
 │   ├── home/                            # home-page widgets (MorePrintsScroller, RotatingWord)
 │   ├── admin/                           # admin forms and editors
+│   ├── analytics/                       # GoogleAnalytics, MetaPixel, AnalyticsScripts, PurchaseTracker
 │   ├── seo/JsonLd.tsx
-│   └── ui/                              # Header, Footer, HideOnDesigner, PageSpinner
+│   └── ui/                              # Header, Footer, HideOnDesigner, PageSpinner,
+│                                        # CookieConsent, CookieBanner, CookieSettingsDialog/Link
 ├── lib/
 │   ├── db.ts                            # Prisma singleton (generated client: lib/generated/prisma)
 │   ├── supabase.ts                      # Supabase admin client + bucket constants
@@ -73,6 +75,8 @@ varazskep/
 │   ├── designer/                        # print templates, local mockup config, colour utils
 │   ├── shop/                            # Termékek list logic, gender filter, icons, store info
 │   ├── cart/cartStore.ts                # Zustand cart
+│   ├── consent/consentStore.ts          # cookie consent (Zustand)
+│   ├── analytics/                       # GA4 + Meta Pixel: config, loaders, track.ts helper
 │   ├── auth/jwt.ts                      # admin JWT helpers
 │   ├── seo.ts · landingPages.ts         # JSON-LD builders · landing page validation/parsing
 │   ├── revalidateStorefront.ts · landingPagesRevalidate.ts
@@ -291,6 +295,61 @@ the shop agrees the price, delivery and payment with the customer afterwards.
 - **SEO:** per-page metadata + canonical, JSON-LD (`lib/seo.ts`: store, website, product,
   breadcrumb, collection, FAQ), `sitemap.ts` (products + active landing pages; the designer
   and the order form are noindex and left out), `robots.ts`, Open Graph image.
+
+---
+
+## Analytics and cookie consent
+
+GA4 and the Meta Pixel, both loaded **only after consent**. No consent SaaS: the banner and
+the store are our own.
+
+**Consent** (`lib/consent/consentStore.ts`): Zustand, persisted in localStorage
+`varazskep-consent` as `{ analytics, marketing, decidedAt }`. Categories: necessary (always
+on, not stored), `analytics` → GA4, `marketing` → Meta Pixel. A choice expires after 12
+months; raising `CONSENT_VERSION` drops every stored choice (do it when the categories or
+processors in the cookie notice change). `components/ui/CookieConsent.tsx` (shop layout)
+shows `CookieBanner` until the visitor chooses ("Elfogadom" / "Elutasítom" equally
+prominent, "Beállítások") and `CookieSettingsDialog` when opened — from the banner or the
+footer's "Sütibeállítások" link. Admin pages have neither banner nor trackers.
+
+**Loading** (`components/analytics/AnalyticsScripts.tsx`, shop layout): `GoogleAnalytics`
+and `MetaPixel` each render their `next/script` only when their category is granted and
+their env ID is set (`lib/analytics/config.ts`, validated). Before the script tag, the
+dataLayer / fbq stub is set up in code (`lib/analytics/gtag.ts`, `pixel.ts`):
+
+- GA4 uses Google Consent Mode v2: `consent default` all denied → `consent update`
+  `analytics_storage: granted` → `config`. `ad_*` stay denied (no Google Ads). Because gtag.js
+  is not loaded at all without consent, Google receives no cookieless pings ("basic" mode).
+- The Pixel gets `consent grant` → `init` → `PageView`, plus a `PageView` on each client-side
+  route change (GA4 counts those via enhanced measurement).
+- Withdrawing consent sets gtag's `ga-disable-<id>` flag (stops even enhanced-measurement
+  hits) and sends `consent update … denied` / `fbq('consent','revoke')`; the scripts are gone
+  from the next page load. Whenever a category is not granted (refused, withdrawn, expired),
+  its cookies are deleted: `_ga*`, `_gid`, `_gat*` / `_fbp`, `_fbc`.
+
+**Events** — only through `lib/analytics/track.ts`, which sends each event to the trackers
+whose consent is granted and drops it otherwise (never queued). Item ids are shared by every
+event (`lib/analytics/items.ts`): Malfini product code, or `local-<slug>`; prices gross HUF
+with the print fee included.
+
+| When | Where | GA4 | Meta Pixel |
+|---|---|---|---|
+| Product page opened | `MalfiniProductDetails`, `ProductDetails` | `view_item` | `ViewContent` |
+| Designer opened for a product | `DesignerLayout` (both modes) | `designer_open` (custom) | `DesignerOpen` (custom) |
+| "Kosárba" (product page or designer; not when an edited cart line is replaced) | same | `add_to_cart` | `AddToCart` |
+| Checkout form submitted, before the Stripe call | `CheckoutForm` | `begin_checkout` | `InitiateCheckout` |
+| Order confirmation page | `order/[id]` → `PurchaseTracker` | `purchase` | `Purchase` |
+
+`purchase`: `transaction_id` = `Order.id`, currency HUF. GA4 gets `value` = items only
+(paid total − shipping) and `shipping` separately, per its ecommerce convention; Meta's
+`Purchase` gets the paid total. Each order id is remembered per tracker in localStorage
+`varazskep-tracked-purchases`, so reloading the page does not count it twice; the Pixel event
+carries `eventID` = `Order.id` for deduplication with a future Conversions API. While the
+webhook has not yet created the order, the confirmation page refreshes itself every 3 s
+(`OrderPendingRefresh`, up to 30 s) so the purchase is still reported.
+
+GA4 admin: add `checkout.stripe.com` to the unwanted referrals, or purchases are attributed
+to Stripe. Server-side Meta Conversions API: not built (possible v2).
 
 ---
 

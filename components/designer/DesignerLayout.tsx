@@ -9,6 +9,9 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
+import { cartItemToTracked, localItemId, malfiniItemId } from "@/lib/analytics/items";
+import { trackAddToCart, trackDesignerOpen } from "@/lib/analytics/track";
+import { useTrackOnce } from "@/lib/analytics/useTrackOnce";
 import DesignerCanvas, {
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
@@ -314,9 +317,11 @@ function useCartLineEdit(
   function commit(item: Omit<CartItem, "quantity">) {
     const cart = useCartStore.getState();
     if (editDesignId && cart.items.some((i) => i.designId === editDesignId)) {
+      // Same line, new design: not a new add to cart.
       cart.replaceItem(editDesignId, item);
     } else {
       cart.addItem(item);
+      trackAddToCart(cartItemToTracked(item));
     }
   }
 
@@ -468,6 +473,10 @@ function LocalDesignerLayout({
   const canvasRef = useRef<DesignerCanvasRef>(null);
   const upload = useImageUpload(canvasRef);
   const text = useActiveText(canvasRef);
+
+  useTrackOnce(product.slug, () =>
+    trackDesignerOpen({ id: localItemId(product.slug), name: product.name })
+  );
   const edit = useCartLineEdit(canvasRef, editDesignId, setShowDark);
 
   // Static PNG mockups (colorReplaceable === false) are used directly as imageUrl.
@@ -724,6 +733,13 @@ function MalfiniDesignerLayout({
   const canvasRef = useRef<DesignerCanvasRef>(null);
   const upload = useImageUpload(canvasRef);
   const text = useActiveText(canvasRef);
+
+  useTrackOnce(malfiniProduct.code, () =>
+    trackDesignerOpen({
+      id: malfiniItemId(malfiniProduct.code),
+      name: malfiniProduct.name,
+    })
+  );
   const edit = useCartLineEdit(canvasRef, editDesignId, setShowDark);
 
   // Compute imageUrl directly from variant image data — no async work needed.

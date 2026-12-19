@@ -80,6 +80,9 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 | `lib/designer/templates.ts` | Print template model + `templateGeometry()` — shared by designer and checkout |
 | `lib/designer/mockupConfig.ts` | Print templates for local products (by `mockupType`) |
 | `lib/designer/colorUtils.ts` | SVG color replacement for local mockups |
+| `lib/consent/consentStore.ts` | Cookie consent (Zustand, localStorage `varazskep-consent`) — gates every tracker |
+| `lib/analytics/track.ts` | **Every analytics event goes through here** (GA4 + Meta Pixel, consent-checked) |
+| `components/ui/CookieConsent.tsx` | Cookie banner + "Sütibeállítások" panel, mounted in the shop layout |
 
 ---
 
@@ -104,6 +107,9 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 
 ## GDPR Essentials
 
+- No tracking script (GA4, Meta Pixel) loads or fires before consent; new trackers go through
+  the consent store and `lib/analytics/track.ts`, never a raw `<Script>`
+
 - Orders + customer PII: 8-year retention (Hungarian tax law)
 - `Design.canvasJson`: nulled after 45 days; `designs` bucket (SVGs + customer uploads): 45-day lifecycle
 - Admin GDPR erasure: nulls PII fields on demand, order row is kept
@@ -120,7 +126,12 @@ SUPABASE_STORAGE_BUCKET_CLIPART  SUPABASE_STORAGE_BUCKET_DESIGNS
 RESEND_API_KEY  JWT_SECRET  NEXT_PUBLIC_APP_URL  CRON_SECRET
 MALFINI_API_URL  MALFINI_USERNAME  MALFINI_PASSWORD
 KVIKK_API_KEY  NEXT_PUBLIC_KVIKK_MAP_API_KEY  KVIKK_WEBHOOK_SECRET  KVIKK_LIVE
+NEXT_PUBLIC_GA_MEASUREMENT_ID  NEXT_PUBLIC_META_PIXEL_ID
 ```
+
+`NEXT_PUBLIC_GA_MEASUREMENT_ID` (`G-…`) and `NEXT_PUBLIC_META_PIXEL_ID` (digits) are optional:
+when one is missing or malformed, that tracker and its events do nothing (local dev). Both
+load only after the visitor's consent — see ARCHITECTURE.md § Analytics and cookie consent.
 
 `KVIKK_LIVE` must be `"true"` in production to allow real shipment/delivery-note creation;
 leave it unset in dev so the admin actions don't create real Kvikk shipments. The Kvikk Maps

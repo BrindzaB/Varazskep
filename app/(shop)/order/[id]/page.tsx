@@ -8,6 +8,10 @@ import {
 } from "@/lib/shipping/display";
 import { STORE_HOURS_LINES } from "@/lib/shop/storeInfo";
 import CartClearer from "@/components/shop/CartClearer";
+import OrderPendingRefresh from "@/components/shop/OrderPendingRefresh";
+import PurchaseTracker from "@/components/analytics/PurchaseTracker";
+import { orderItemToTracked } from "@/lib/analytics/items";
+import type { PurchaseData } from "@/lib/analytics/track";
 import { getOrderLines } from "@/lib/orders/lines";
 import { formatBillingLines, type BillingAddress } from "@/lib/checkout/billing";
 
@@ -28,6 +32,7 @@ export default async function OrderConfirmationPage({ params }: Props) {
     return (
       <section className="px-4 py-16">
         <CartClearer />
+        <OrderPendingRefresh />
         <div className="mx-auto max-w-content text-center">
           <div className="mb-6 text-5xl">⏳</div>
           <h1 className="mb-4 text-3xl font-bold text-charcoal">
@@ -55,6 +60,14 @@ export default async function OrderConfirmationPage({ params }: Props) {
     country: string;
   };
 
+  // Reported to analytics once per order (PurchaseTracker); value is the paid total.
+  const purchase: PurchaseData = {
+    orderId: order.id,
+    value: order.totalAmount ?? 0,
+    shipping: order.shippingCost,
+    items: order.items.map(orderItemToTracked),
+  };
+
   const shipping = describeShipping(order);
   const lines = getOrderLines(order);
   const billingLines =
@@ -72,6 +85,7 @@ export default async function OrderConfirmationPage({ params }: Props) {
   return (
     <section className="px-4 py-16">
       <CartClearer />
+      <PurchaseTracker purchase={purchase} />
       <div className="mx-auto max-w-content">
         {/* Success header */}
         <div className="mb-10 text-center">

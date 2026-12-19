@@ -56,7 +56,14 @@ export interface CreateOrderInput {
 export async function getOrderBySessionId(stripeSessionId: string) {
   return prisma.order.findUnique({
     where: { stripeSessionId },
-    include: { items: { orderBy: { position: "asc" } } },
+    include: {
+      items: {
+        orderBy: { position: "asc" },
+        // The local product's slug: the confirmation page reports the purchase to
+        // analytics with the same item id the product page used (lib/analytics/items.ts).
+        include: { variant: { select: { product: { select: { slug: true } } } } },
+      },
+    },
   });
 }
 
