@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { isValidHungarianPhone } from "@/lib/utils/phone";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
+import ConsentCheckbox, { LegalLink } from "@/components/shop/ConsentCheckbox";
+import { LEGAL_PAGES } from "@/lib/shop/legalPages";
 import {
   fileExtension,
   ORDER_FORM_FILE_TYPES,
@@ -53,6 +55,7 @@ export default function OrderForm({ products }: Props) {
     email: "",
     phone: "",
     note: "",
+    termsAccepted: false,
     gdprConsent: false,
     website: "", // honeypot
   });
@@ -168,6 +171,8 @@ export default function OrderForm({ products }: Props) {
     if (!isValidHungarianPhone(fields.phone))
       e.phone = "Adj meg egy érvényes magyar telefonszámot.";
     if (!fields.note.trim()) e.note = "Írd le a megrendelés részleteit.";
+    if (!fields.termsAccepted)
+      e.termsAccepted = "Az Általános Szerződési Feltételek elfogadása kötelező.";
     if (!fields.gdprConsent)
       e.gdprConsent = "Az adatkezelési hozzájárulás elfogadása kötelező.";
     for (const line of lines) {
@@ -200,6 +205,7 @@ export default function OrderForm({ products }: Props) {
       email: fields.email,
       phone: fields.phone,
       note: fields.note,
+      termsAccepted: fields.termsAccepted,
       gdprConsent: fields.gdprConsent,
       website: fields.website,
       lines: lines
@@ -583,28 +589,27 @@ export default function OrderForm({ products }: Props) {
             ))}
           </ol>
 
-          <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl bg-surface px-4 py-3.5">
-            <input
-              type="checkbox"
+          <div className="mt-6 space-y-3">
+            <ConsentCheckbox
+              name="termsAccepted"
+              checked={fields.termsAccepted}
+              onChange={(e) => setField("termsAccepted", e.target.checked)}
+              error={errors.termsAccepted}
+            >
+              Elolvastam és elfogadom az{" "}
+              <LegalLink page={LEGAL_PAGES.terms}>Általános Szerződési Feltételeket</LegalLink>.
+            </ConsentCheckbox>
+            <ConsentCheckbox
+              name="gdprConsent"
               checked={fields.gdprConsent}
               onChange={(e) => setField("gdprConsent", e.target.checked)}
-              className="mt-0.5 h-[18px] w-[18px] flex-shrink-0 accent-brand-blue"
-            />
-            <span className="text-[13px] leading-relaxed text-charcoal-dark">
+              error={errors.gdprConsent}
+            >
               Elfogadom az{" "}
-              <a
-                href="/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-brand-blue underline-offset-2 hover:underline"
-              >
-                adatkezelési tájékoztatót
-              </a>
-              , és hozzájárulok személyes adataim megrendelés teljesítéséhez
-              szükséges kezeléséhez.
-            </span>
-          </label>
-          {errors.gdprConsent && <FieldError>{errors.gdprConsent}</FieldError>}
+              <LegalLink page={LEGAL_PAGES.privacy}>adatkezelési tájékoztatót</LegalLink>, és
+              hozzájárulok személyes adataim megrendelés teljesítéséhez szükséges kezeléséhez.
+            </ConsentCheckbox>
+          </div>
 
           {submitError && (
             <p className="mt-4 rounded-2xl bg-[#fde8e8] px-4 py-3 text-sm text-error">{submitError}</p>

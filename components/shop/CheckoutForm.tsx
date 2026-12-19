@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useCartStore, itemKey } from "@/lib/cart/cartStore";
+import { useCartStore, itemKey, isCustomItem } from "@/lib/cart/cartStore";
 import { formatHuf } from "@/lib/utils/format";
 import CartItemImage from "@/components/shop/CartItemImage";
+import ConsentCheckbox, { LegalLink } from "@/components/shop/ConsentCheckbox";
+import WithdrawalNotice from "@/components/shop/WithdrawalNotice";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { isValidHungarianPhone } from "@/lib/utils/phone";
+import { LEGAL_PAGES } from "@/lib/shop/legalPages";
 import KvikkMapWidget, {
   type KvikkPointOption,
 } from "@/components/shop/KvikkMapWidget";
@@ -67,6 +70,7 @@ interface FormFields {
   billingAddress: string;
   billingCity: string;
   billingPostalCode: string;
+  termsAccepted: boolean;
   gdprConsent: boolean;
 }
 
@@ -84,6 +88,7 @@ const EMPTY_FORM: FormFields = {
   billingAddress: "",
   billingCity: "",
   billingPostalCode: "",
+  termsAccepted: false,
   gdprConsent: false,
 };
 
@@ -99,6 +104,7 @@ interface FieldError {
   billingAddress?: string;
   billingCity?: string;
   billingPostalCode?: string;
+  termsAccepted?: string;
   gdprConsent?: string;
   shipping?: string;
 }
@@ -171,6 +177,10 @@ function validate(
   if (billingErrors.postalCode)
     errors.billingPostalCode = billingErrors.postalCode;
 
+  if (!fields.termsAccepted) {
+    errors.termsAccepted =
+      "Az Általános Szerződési Feltételek elfogadása kötelező a rendelés leadásához.";
+  }
   if (!fields.gdprConsent) {
     errors.gdprConsent =
       "Az adatkezelési hozzájárulás elfogadása kötelező a rendelés leadásához.";
@@ -181,6 +191,9 @@ function validate(
 export default function CheckoutForm() {
   const router = useRouter();
   const items = useCartStore((state) => state.items);
+  // Which withdrawal rules apply to this cart (custom lines: none; blank lines: 14 days).
+  const hasCustomItems = useCartStore((state) => state.items.some(isCustomItem));
+  const hasBlankItems = useCartStore((state) => state.items.some((i) => !isCustomItem(i)));
   const itemsTotal = useCartStore((state) =>
     state.items.reduce(
       (sum, i) => sum + (i.price + (i.printFee ?? 0)) * i.quantity,
@@ -381,6 +394,7 @@ export default function CheckoutForm() {
           },
           shipping,
           billing: toBillingRequest(fields, mode),
+          termsAccepted: fields.termsAccepted,
           gdprConsent: fields.gdprConsent,
         }),
       });
@@ -756,31 +770,30 @@ export default function CheckoutForm() {
           </div>
           <p className="mt-1 text-right text-xs text-muted">Az ár tartalmazza az ÁFÁ-t</p>
 
-          {/* GDPR consent — right above the button it unlocks */}
-          <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl bg-surface px-4 py-3.5">
-            <input
-              type="checkbox"
+          <WithdrawalNotice className="mt-5" custom={hasCustomItems} blank={hasBlankItems} />
+
+          {/* Required acceptances — right above the button they unlock */}
+          <div className="mt-4 space-y-3">
+            <ConsentCheckbox
+              name="termsAccepted"
+              checked={fields.termsAccepted}
+              onChange={handleChange}
+              error={errors.termsAccepted}
+            >
+              Elolvastam és elfogadom az{" "}
+              <LegalLink page={LEGAL_PAGES.terms}>Általános Szerződési Feltételeket</LegalLink>.
+            </ConsentCheckbox>
+            <ConsentCheckbox
               name="gdprConsent"
               checked={fields.gdprConsent}
               onChange={handleChange}
-              className="mt-0.5 h-[18px] w-[18px] flex-shrink-0 accent-brand-blue"
-            />
-            <span className="text-[13px] leading-relaxed text-charcoal-dark">
+              error={errors.gdprConsent}
+            >
               Elfogadom az{" "}
-              <a
-                href="/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-brand-blue underline-offset-2 hover:underline"
-              >
-                adatkezelési tájékoztatót
-              </a>
-              , és hozzájárulok személyes adataim rendelés teljesítéséhez szükséges kezeléséhez.
-            </span>
-          </label>
-          {errors.gdprConsent && (
-            <p className="mt-2 text-sm text-error">{errors.gdprConsent}</p>
-          )}
+              <LegalLink page={LEGAL_PAGES.privacy}>adatkezelési tájékoztatót</LegalLink>, és
+              hozzájárulok személyes adataim rendelés teljesítéséhez szükséges kezeléséhez.
+            </ConsentCheckbox>
+          </div>
 
           {serverError && <p className="mt-4 text-sm text-error">{serverError}</p>}
 
@@ -793,7 +806,7 @@ export default function CheckoutForm() {
             }
             className="mt-5 flex h-[52px] w-full items-center justify-center rounded-full bg-brand-blue px-6 text-[15px] font-bold text-white transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:brightness-100"
           >
-            {submitting ? "Átirányítás…" : "Tovább a fizetéshez"}
+            {submitting ? "Átirányítás…" : "Megrendelés fizetési kötelezettséggel"}
           </button>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted">
             <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" aria-hidden="true">

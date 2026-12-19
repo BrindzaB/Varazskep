@@ -39,6 +39,12 @@ interface CartState {
   totalPrice: () => number;
 }
 
+// A line printed to the customer's design (from the designer). Matters for the withdrawal
+// notice: such products carry no 14-day no-reason withdrawal, blank ones do.
+export function isCustomItem(item: Pick<CartItem, "designId" | "printFee">): boolean {
+  return Boolean(item.designId) || (item.printFee ?? 0) > 0;
+}
+
 // Stable identity key for a cart item.
 // Designed items (designId set): always unique — each design is a distinct line item.
 // Malfini items: keyed by productSizeCode.

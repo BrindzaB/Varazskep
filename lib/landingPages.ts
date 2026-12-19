@@ -60,7 +60,7 @@ export const LANDING_LIMITS = {
 export const RESERVED_SLUGS = new Set([
   "admin", "api", "cart", "checkout", "contact", "designer", "megrendelo-lap", "mintak",
   "order", "products", "rendeles", "sitemap.xml", "robots.txt", "favicon.ico", "opengraph-image",
-  "mugs", "images", "_next",
+  "mugs", "images", "_next", "terms", "privacy", "cookies", "impressum",
 ]);
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

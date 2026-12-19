@@ -53,6 +53,7 @@ interface CheckoutRequestBody {
   customer: CustomerInfo;
   shipping: ShippingInfo;
   billing: unknown; // BillingRequest — validated by resolveBilling
+  termsAccepted: boolean;
   gdprConsent: boolean;
 }
 
@@ -94,6 +95,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   if (!parsed.customer || !parsed.gdprConsent || !parsed.shipping) {
     return NextResponse.json({ error: "Hiányzó adatok." }, { status: 400 });
+  }
+
+  if (parsed.termsAccepted !== true) {
+    return NextResponse.json(
+      { error: "Az Általános Szerződési Feltételek elfogadása kötelező." },
+      { status: 400 }
+    );
   }
 
   const { items, customer, shipping, billing, gdprConsent } =
@@ -358,6 +366,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       shippingAddress: JSON.stringify(shippingAddress),
       billing: billingMetadata,
       gdprConsent: String(gdprConsent),
+      // Stored with the payment as a record of the ÁSZF acceptance (always true here).
+      termsAccepted: "true",
       ...cartMetadata,
       ...(shipping.courier && !isPickup
         ? { shippingCourier: shipping.courier }

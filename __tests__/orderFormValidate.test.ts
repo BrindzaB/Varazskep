@@ -30,6 +30,7 @@ const valid = {
   email: "anna@teszt.hu",
   phone: "06 30 123 4567",
   note: "Logó a mellre, 10 cm széles.",
+  termsAccepted: true,
   gdprConsent: true,
   website: "",
   lines: [
@@ -102,12 +103,13 @@ describe("validateOrderFormSubmission", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("requires name, a valid email and phone, the note and consent", () => {
+  it("requires name, a valid email and phone, the note, terms acceptance and consent", () => {
     for (const patch of [
       { name: " " },
       { email: "nem-email" },
       { phone: "12345" },
       { note: "" },
+      { termsAccepted: false },
       { gdprConsent: false },
     ]) {
       expect(validateOrderFormSubmission({ ...valid, ...patch }, catalog).ok).toBe(
