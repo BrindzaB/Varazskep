@@ -216,7 +216,26 @@ export default async function AdminMalfiniCatalogPage({
                       />
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-600">{product.code}</td>
-                    <td className="px-4 py-3 text-gray-900">{product.name}</td>
+                    <td className="px-4 py-2 text-gray-900">
+                      {/* The first colour's front photo, the same one the storefront card
+                          shows, so the right product can be recognised without opening it. */}
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gray-200 bg-white">
+                          {product.variants[0] ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={product.variants[0].frontImage}
+                              alt={product.name}
+                              loading="lazy"
+                              className="h-full w-full object-contain"
+                            />
+                          ) : (
+                            <span className="text-[10px] text-gray-400">nincs fotó</span>
+                          )}
+                        </div>
+                        <span>{product.name}</span>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-gray-600">{malfiniCategoryLabel(product)}</td>
                     <td className="px-4 py-3 text-gray-600">{product.variants.length} szín</td>
                     <td className="px-4 py-3 text-gray-600">
