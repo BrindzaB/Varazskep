@@ -13,7 +13,8 @@ async function requireAdmin(req: NextRequest): Promise<boolean> {
   return Boolean(token && (await verifyAdminToken(token)));
 }
 
-// Replaces the "Népszerű termékek" list on the Termékek page, in the given order.
+// Replaces the "Népszerű termékek" list (storefront popular row, designer picker, order
+// form), in the given order.
 export async function PUT(req: NextRequest): Promise<NextResponse> {
   if (!(await requireAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -9,7 +9,8 @@ import { malfiniSizeLabel, sortNomenclatures } from "@/lib/malfini/sizeOrder";
 import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import { malfiniCategoryLabel } from "@/lib/malfini/categoryConfig";
 import { getActiveProducts } from "@/lib/services/product";
-import { getFeaturedMalfiniCodes } from "@/lib/services/featured";
+import { getPopularProductKeys } from "@/lib/services/popular";
+import { orderByPopular, popularMalfiniCodes } from "@/lib/shop/popular";
 import {
   ORDER_FORM_LIMITS,
   type OrderFormAttachmentInput,
@@ -22,17 +23,18 @@ import type {
 } from "@/lib/orderForm/validate";
 
 /**
- * The products the order form offers: the featured Malfini garments (same list as the
- * designer picker) followed by every active local product. Also the authority the
- * submission is validated against.
+ * The products the order form offers: the Malfini products on the popular list (same
+ * choice as the designer picker) and every active local product, popular ones first in
+ * list order. Also the authority the submission is validated against.
  */
 export async function getOrderFormCatalog(): Promise<OrderFormProduct[]> {
-  const [featured, localProducts] = await Promise.all([
-    getFeaturedMalfiniCodes().then(getShownProductsByCodes),
+  const [popularKeys, localProducts] = await Promise.all([
+    getPopularProductKeys(),
     getActiveProducts(),
   ]);
+  const popularMalfini = await getShownProductsByCodes(popularMalfiniCodes(popularKeys));
 
-  const clothing = featured.flatMap((product): OrderFormProduct[] => {
+  const clothing = popularMalfini.flatMap((product): OrderFormProduct[] => {
     // Same rule as the storefront: only colours with a front photo are sold.
     const colors = product.variants
       .filter((v) => v.images.some((i) => i.viewCode === "a"))
@@ -78,7 +80,7 @@ export async function getOrderFormCatalog(): Promise<OrderFormProduct[]> {
     ];
   });
 
-  return [...clothing, ...local];
+  return orderByPopular([...clothing, ...local], (p) => p.key, popularKeys);
 }
 
 // The order-files bucket is private: customer artwork is only reachable through
