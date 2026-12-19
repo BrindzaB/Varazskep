@@ -184,7 +184,7 @@ Malfini API ──(daily cron + admin button)──▶ MalfiniProduct / MalfiniS
   after a complete run. Measured 2026-12-08: ~30 s for 391 products; the unfiltered
   `/api/v4/product` call took 72 s and returns 504 under load, hence the batches.
 - Runs: Vercel cron `/api/cron/malfini-sync` daily at 03:00 UTC (Hobby: once a day, ±59 min),
-  and Admin → Termékek → Malfini katalógus → "Szinkronizálás most" (`/api/admin/malfini-sync`).
+  and Admin → Kínálat → Malfini katalógus → "Szinkronizálás most" (`/api/admin/malfini-sync`).
   Each run is logged in `MalfiniSyncRun`.
 - `lib/malfini/catalog.ts`: the reads. Listings read only the `card` column (~330 KB for all
   sold products vs ~6.7 MB of full records): this keeps Supabase egress low.
@@ -510,20 +510,24 @@ Sort nomenclatures using `SIZE_ORDER` (`lib/malfini/sizeOrder.ts`): `3XS → XXS
 
 - Single admin user — credentials in env vars; no self-registration
 - Auth: JWT in HTTP-only cookie (24h expiry) — all `/admin/*` routes protected by `middleware.ts`
-- Mobile-responsive; navigation in `components/admin/AdminNav.tsx`
+- Layout: `app/admin/(panel)/layout.tsx` wraps every signed-in page (route group, not in the
+  URL; `/admin/login` stays outside it). Navigation is the left sidebar
+  `components/admin/AdminSidebar.tsx` (mobile: top bar + drawer); `/admin` redirects to
+  `/admin/orders`
+- Menu groups follow how often a page is used: daily work first, rare settings last
 
-| Menu | Route | What it does |
-|---|---|---|
-| Rendelések | `/admin/orders` | List + detail: status, lines, invoice lines, billing, design preview/SVG/uploads, order-form attachments, shipment actions ("Csomagfeladás", label), recipient phone edit, GDPR erasure |
-| Vásárlók | `/admin/customers` | Customers derived from orders by email (no accounts): totals, returning/company/inactive filters, per-customer page (`[key]` = email hash), CSV export (`/api/admin/customers/export`). Rules in `lib/customers/aggregate.ts`; GDPR-erased orders are left out |
-| Futárrendelés | `/admin/shipping` | Batch delivery note ("Futár hívása") — requests the courier for created shipments |
-| Termékek | `/admin/products` | Local product CRUD (variants, per-colour photos, category, template); popular products; local category icons |
-| | `/admin/products/malfini` | Malfini catalogue: visibility switch per product, featured list, sync button + recent runs |
-| | `/admin/products/malfini/[code]` | Per-SKU price editor (cost / rule price / árrés / Malfini reference beside the override) |
-| Árazás | `/admin/pricing` | árrés, VAT, product + shipping price endings, EUR rate, print fees — with live previews |
-| Minták | `/admin/clipart` | Upload SVG (+ optional dark variant), edit, toggle active |
-| Termékoldalak | `/admin/landing-pages` | SEO landing pages |
-| Beállítások | `/admin/settings` | Order notification email address |
+| Group | Menu | Route | What it does |
+|---|---|---|---|
+| Értékesítés | Rendelések | `/admin/orders` | List + detail: status, lines, invoice lines, billing, design preview/SVG/uploads, order-form attachments, shipment actions ("Csomagfeladás", label), recipient phone edit, GDPR erasure |
+| | Futárrendelés | `/admin/shipping` | Batch delivery note ("Futár hívása") — requests the courier for created shipments |
+| Kínálat | Saját termékek | `/admin/products` | Local product CRUD (variants, per-colour photos, category, template); popular products; local category icons |
+| | Malfini katalógus | `/admin/products/malfini` | Malfini catalogue: visibility switch per product, featured list, sync button + recent runs |
+| | | `/admin/products/malfini/[code]` | Per-SKU price editor (cost / rule price / árrés / Malfini reference beside the override) |
+| | Minták | `/admin/clipart` | Upload SVG (+ optional dark variant), edit, toggle active |
+| Webshop tartalom | Termékoldalak (SEO) | `/admin/landing-pages` | SEO landing pages |
+| Elemzés | Vásárlók | `/admin/customers` | Customers derived from orders by email (no accounts): totals, returning/company/inactive filters, per-customer page (`[key]` = email hash), CSV export (`/api/admin/customers/export`). Rules in `lib/customers/aggregate.ts`; GDPR-erased orders are left out |
+| Beállítások | Árazás és szállítás | `/admin/pricing` | árrés, VAT, product + shipping price endings, EUR rate, print fees — with live previews |
+| | Értesítések | `/admin/settings` | Order notification email address |
 
 The popular and featured lists share `components/admin/ProductListEditor.tsx`. Admin saves
 revalidate the storefront, so ISR pages update at once.
