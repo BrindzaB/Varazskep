@@ -10,7 +10,7 @@ async function requireAdmin(req: NextRequest): Promise<boolean> {
   return Boolean(token && (await verifyAdminToken(token)));
 }
 
-// Creates an SEO landing page (Céloldalak admin).
+// Creates an SEO landing page (Termékoldalak admin).
 export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!(await requireAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   if (await isLandingSlugTaken(result.value.slug)) {
     return NextResponse.json(
-      { error: `A(z) „${result.value.slug}” URL-en már van céloldal.` },
+      { error: `A(z) „${result.value.slug}” URL-en már van termékoldal.` },
       { status: 409 },
     );
   }

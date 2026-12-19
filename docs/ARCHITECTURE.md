@@ -515,13 +515,14 @@ Sort nomenclatures using `SIZE_ORDER` (`lib/malfini/sizeOrder.ts`): `3XS → XXS
 | Menu | Route | What it does |
 |---|---|---|
 | Rendelések | `/admin/orders` | List + detail: status, lines, invoice lines, billing, design preview/SVG/uploads, order-form attachments, shipment actions ("Csomagfeladás", label), recipient phone edit, GDPR erasure |
+| Vásárlók | `/admin/customers` | Customers derived from orders by email (no accounts): totals, returning/company/inactive filters, per-customer page (`[key]` = email hash), CSV export (`/api/admin/customers/export`). Rules in `lib/customers/aggregate.ts`; GDPR-erased orders are left out |
 | Futárrendelés | `/admin/shipping` | Batch delivery note ("Futár hívása") — requests the courier for created shipments |
 | Termékek | `/admin/products` | Local product CRUD (variants, per-colour photos, category, template); popular products; local category icons |
 | | `/admin/products/malfini` | Malfini catalogue: visibility switch per product, featured list, sync button + recent runs |
 | | `/admin/products/malfini/[code]` | Per-SKU price editor (cost / rule price / árrés / Malfini reference beside the override) |
 | Árazás | `/admin/pricing` | árrés, VAT, product + shipping price endings, EUR rate, print fees — with live previews |
 | Minták | `/admin/clipart` | Upload SVG (+ optional dark variant), edit, toggle active |
-| Céloldalak | `/admin/landing-pages` | SEO landing pages |
+| Termékoldalak | `/admin/landing-pages` | SEO landing pages |
 | Beállítások | `/admin/settings` | Order notification email address |
 
 The popular and featured lists share `components/admin/ProductListEditor.tsx`. Admin saves

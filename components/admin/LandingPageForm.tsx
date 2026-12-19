@@ -161,7 +161,7 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
 
   async function handleDelete() {
     if (!id) return;
-    if (!window.confirm(`Biztosan törlöd a(z) /${initial.slug} céloldalt? Ez nem vonható vissza.`))
+    if (!window.confirm(`Biztosan törlöd a(z) /${initial.slug} termékoldalt? Ez nem vonható vissza.`))
       return;
     const res = await fetch(`/api/admin/landing-pages/${id}`, { method: "DELETE" });
     if (res.ok) {
@@ -267,7 +267,7 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
             className={`${INPUT} max-w-[8rem]`}
           />
           <p className={HINT}>
-            Ha egy kategóriának több céloldala is van, a főoldali csempe a kisebb sorszámúra
+            Ha egy kategóriának több termékoldala is van, a főoldali csempe a kisebb sorszámúra
             mutat.
           </p>
         </div>
@@ -440,7 +440,7 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
             Termékek
           </Link>{" "}
           oldalon népszerűnek jelöltél, és ebbe a kategóriába tartoznak. Ha egy sincs, a
-          sor nem jelenik meg. Az oldal alján minden céloldalon ott van a „Céges vagy
+          sor nem jelenik meg. Az oldal alján minden termékoldalon ott van a „Céges vagy
           csapatrendelés?” csempe a megrendelő laphoz.
         </p>
       </section>
@@ -538,7 +538,7 @@ export default function LandingPageForm({ id, initial, categoryOptions }: Props)
             onClick={handleDelete}
             className="ml-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50"
           >
-            Céloldal törlése
+            Termékoldal törlése
           </button>
         )}
       </div>

@@ -56,7 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     }));
 
-  // Category landing pages (Admin → Céloldalak): the main entry points from search.
+  // Category landing pages (Admin → Termékoldalak): the main entry points from search.
   const landingRoutes: MetadataRoute.Sitemap = landingPages.map((page) => ({
     url: `${baseUrl}/${page.slug}`,
     lastModified: page.updatedAt,

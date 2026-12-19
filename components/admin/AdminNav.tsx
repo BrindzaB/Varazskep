@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 
 const NAV_LINKS = [
   { href: "/admin/orders", label: "Rendelések" },
+  { href: "/admin/customers", label: "Vásárlók" },
   { href: "/admin/shipping", label: "Futárrendelés" },
   { href: "/admin/products", label: "Termékek" },
   { href: "/admin/pricing", label: "Árazás" },
   { href: "/admin/clipart", label: "Minták" },
-  { href: "/admin/landing-pages", label: "Céloldalak" },
+  { href: "/admin/landing-pages", label: "Termékoldalak" },
   { href: "/admin/settings", label: "Beállítások" },
 ];
 
