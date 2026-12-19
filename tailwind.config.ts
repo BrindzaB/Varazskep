@@ -5,6 +5,9 @@ const config: Config = {
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    // Class names kept in lib/ (e.g. order status badge colours in lib/orders/status.ts)
+    "./lib/**/*.{js,ts,jsx,tsx}",
+    "!./lib/generated/**", // Prisma client — no class names, only slows the scan
   ],
   safelist: [
     {

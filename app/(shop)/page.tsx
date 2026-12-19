@@ -51,7 +51,7 @@ const PHOTO_ZOOM =
   "transition-transform duration-[900ms] ease-[cubic-bezier(.22,.61,.36,1)] group-hover:scale-[1.045] motion-reduce:transition-none";
 const LIFT = "transition-transform duration-200 hover:-translate-y-[3px] motion-reduce:transition-none";
 
-// The category tiles open the category's landing page (Admin → Céloldalak) once one is
+// The category tiles open the category's landing page (Admin → Termékoldalak) once one is
 // active; until then, the filtered Termékek page. Refreshed like the landing pages.
 export const revalidate = 300;
 

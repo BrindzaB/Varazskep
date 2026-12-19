@@ -6,6 +6,7 @@ import type {
 } from "@/lib/generated/prisma/client";
 import type { BillingInfo } from "@/lib/checkout/billing";
 import { PICKUP_TRANSITION_OVERRIDES } from "@/lib/orders/status";
+import { PII_ERASED_SENTINEL } from "@/lib/orders/pii";
 
 export interface CreateOrderItemInput {
   // One of these must be set — never both.
@@ -327,7 +328,7 @@ const allowedTransitions: Record<OrderStatus, OrderStatus[]> = {
 };
 
 // Sentinel value written to string PII fields after erasure.
-export const PII_ERASED_SENTINEL = "[törölve]";
+export { PII_ERASED_SENTINEL };
 
 /**
  * Nulls all personal data fields on an order (GDPR Art. 17 erasure).

@@ -33,7 +33,7 @@ interface Props {
   params: { landing: string };
 }
 
-// SEO landing pages (/egyedi-polo, ...), edited under Admin → Céloldalak. The layout
+// SEO landing pages (/egyedi-polo, ...), edited under Admin → Termékoldalak. The layout
 // follows the home page: a big heading with one highlighted word, the lead and buttons,
 // the mockup photos, the intro's sections in a dark tile, the category's popular
 // products, the company-order tile and the FAQ.

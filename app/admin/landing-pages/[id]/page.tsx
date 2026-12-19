@@ -29,7 +29,7 @@ export default async function EditLandingPagePage({ params }: { params: { id: st
             href="/admin/landing-pages"
             className="text-sm text-gray-500 transition-colors hover:text-gray-900"
           >
-            ← Céloldalak
+            ← Termékoldalak
           </Link>
           <span className="text-gray-300">/</span>
           <span className="text-sm text-gray-600">{plainHeading(page.heading)}</span>

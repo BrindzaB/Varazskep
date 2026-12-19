@@ -23,12 +23,12 @@ export default async function AdminLandingPagesPage() {
       <AdminNav />
       <main className="mx-auto max-w-5xl px-6 py-8">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold text-gray-900">Céloldalak</h1>
+          <h1 className="text-2xl font-semibold text-gray-900">Termékoldalak</h1>
           <Link
             href="/admin/landing-pages/new"
             className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-gray-700"
           >
-            + Új céloldal
+            + Új termékoldal
           </Link>
         </div>
         <p className="mb-6 max-w-3xl text-sm text-gray-500">
@@ -39,7 +39,7 @@ export default async function AdminLandingPagesPage() {
 
         {pages.length === 0 ? (
           <p className="rounded-xl border border-gray-200 bg-white px-6 py-12 text-center text-sm text-gray-500">
-            Még nincs céloldal.
+            Még nincs termékoldal.
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">

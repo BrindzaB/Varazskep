@@ -26,7 +26,7 @@ export async function PUT(req: NextRequest, { params }: Ctx): Promise<NextRespon
   }
 
   const existing = await getLandingPageById(params.id);
-  if (!existing) return NextResponse.json({ error: "Nincs ilyen céloldal." }, { status: 404 });
+  if (!existing) return NextResponse.json({ error: "Nincs ilyen termékoldal." }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   const result = validateLandingPageInput(body, await getProductCategories());
@@ -35,7 +35,7 @@ export async function PUT(req: NextRequest, { params }: Ctx): Promise<NextRespon
   }
   if (await isLandingSlugTaken(result.value.slug, params.id)) {
     return NextResponse.json(
-      { error: `A(z) „${result.value.slug}” URL-en már van céloldal.` },
+      { error: `A(z) „${result.value.slug}” URL-en már van termékoldal.` },
       { status: 409 },
     );
   }
@@ -57,7 +57,7 @@ export async function DELETE(req: NextRequest, { params }: Ctx): Promise<NextRes
   }
 
   const existing = await getLandingPageById(params.id);
-  if (!existing) return NextResponse.json({ error: "Nincs ilyen céloldal." }, { status: 404 });
+  if (!existing) return NextResponse.json({ error: "Nincs ilyen termékoldal." }, { status: 404 });
 
   try {
     await deleteLandingPage(params.id);

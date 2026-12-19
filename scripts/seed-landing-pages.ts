@@ -1,5 +1,5 @@
 /**
- * Draft SEO landing pages (Admin → Céloldalak).
+ * Draft SEO landing pages (Admin → Termékoldalak).
  *
  * Usage:
  *   npx tsx scripts/seed-landing-pages.ts                  # create the missing pages

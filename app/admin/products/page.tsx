@@ -71,7 +71,7 @@ export default async function AdminProductsPage() {
 
         <ProductListEditor
           title="Népszerű termékek"
-          description="A Termékek oldal „Népszerű most” sorában (görgethető), a céloldalakon a saját kategóriájuknál és Népszerű címkével jelennek meg, ebben a sorrendben. Üres lista esetén a sor nem jelenik meg."
+          description="A Termékek oldal „Népszerű most” sorában (görgethető), a termékoldalakon a saját kategóriájuknál és Népszerű címkével jelennek meg, ebben a sorrendben. Üres lista esetén a sor nem jelenik meg."
           endpoint="/api/admin/popular-products"
           payloadKey="keys"
           initialValues={popularKeys}
