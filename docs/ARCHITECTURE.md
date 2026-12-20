@@ -100,7 +100,7 @@ Prices are HUF integers. JSON columns are JSONB — never stringify manually.
 
 | Group | Models | Notes |
 |---|---|---|
-| Local products | `Product`, `Variant` | `Product.category` = storefront tab; `mockupType` = designer template (null = not designable). `Variant.imageUrl` = per-colour photo, `weightGrams` = parcel weight |
+| Local products | `Product`, `Variant` | `Product.category` = storefront tab; `mockupType` = designer template (null = not designable). `Variant.imageUrl` = per-colour photo, `Product.galleryImages` = extra product-page photos (thumbnail strip after the main photo, admin "Galéria képek"), `weightGrams` = parcel weight |
 | Malfini copy | `MalfiniProduct`, `MalfiniSku`, `ShownMalfiniProduct`, `MalfiniSyncRun` | See § Malfini catalogue copy |
 | Designs | `Design`, `Clipart` | `Design.canvasJson` + `svgUrl` (print export) + `previewUrl` (PNG snapshot); `Clipart.darkSvgUrl` = optional dark-background variant |
 | Orders | `Order`, `OrderItem`, `OrderAttachment` | See below |
@@ -412,7 +412,7 @@ is the gate for "has a designer" (designer page, product chooser, Minták page).
   `orderForm` — kept as variants for the order form, but **`isShopSize()` hides them** from the
   product page, the designer and the Minták page, and the checkout refuses them.
 - **Geometry:** print area = face + `wrapCm` (canvas 3 cm wrap round the frame) on every side;
-  the puzzle has a 1 cm `safeCm` margin and a piece grid (`puzzleGrid`). The mockup is a
+  the puzzle has a piece grid (its `safeCm` margin guide is 0, off, for now) (`puzzleGrid`). The mockup is a
   generated SVG (`photoMockupDataUrl`). The canvas is 500 × 600 (portrait) or 500 × 420
   (landscape). The **orientation** is saved in the design (`canvasJson.orientation`).
 - **Designer:** `PhotoDesignerLayout` (size, orientation, Kitöltés / Teljes kép, print quality

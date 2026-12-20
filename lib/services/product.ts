@@ -110,6 +110,42 @@ export async function deleteProduct(id: string) {
   });
 }
 
+// ── Gallery ──────────────────────────────────────────────────────────────────
+
+// Most extra photos a product page shows after the main one.
+export const GALLERY_MAX_IMAGES = 12;
+
+/**
+ * Validates a gallery from the admin: an array of image URLs, each an https URL or a
+ * site path (/images/...), at most GALLERY_MAX_IMAGES, no duplicates. Hungarian error.
+ */
+export function validateGalleryInput(
+  raw: unknown,
+): { ok: true; value: string[] } | { ok: false; error: string } {
+  const images = (raw as { images?: unknown } | null)?.images;
+  if (!Array.isArray(images)) return { ok: false, error: "Érvénytelen képlista." };
+  const urls: string[] = [];
+  for (const item of images) {
+    const url = typeof item === "string" ? item.trim() : "";
+    if (!/^https:\/\/\S+$/.test(url) && !/^\/images\/\S+$/.test(url)) {
+      return { ok: false, error: "Érvénytelen kép URL." };
+    }
+    if (!urls.includes(url)) urls.push(url);
+  }
+  if (urls.length > GALLERY_MAX_IMAGES) {
+    return { ok: false, error: `Legfeljebb ${GALLERY_MAX_IMAGES} galériakép lehet.` };
+  }
+  return { ok: true, value: urls };
+}
+
+export async function setProductGallery(id: string, images: string[]) {
+  return prisma.product.update({
+    where: { id },
+    data: { galleryImages: images },
+    select: { galleryImages: true },
+  });
+}
+
 // ── Variants ─────────────────────────────────────────────────────────────────
 
 export interface VariantInput {

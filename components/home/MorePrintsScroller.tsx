@@ -5,10 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 
-/** A product the webshop sells, shown first and leading to its landing page. */
+/** A product the webshop sells, shown first and leading to its landing or category page. */
 export interface AvailablePrint {
   href: string;
-  /** Its landing page's first picture (an admin upload). */
+  /** Its landing page's first picture (an admin upload) or a photo in /images. */
   image: string;
   label: string;
 }
@@ -16,8 +16,6 @@ export interface AvailablePrint {
 // Print products the shop makes but the webshop (and the order form) cannot take yet, so
 // the cards are marked "Hamarosan" and lead nowhere.
 const PRINTS = [
-  { src: "/images/Termekek_puzzle.jpg", label: "Puzzle" },
-  { src: "/images/Termekek_vaszonkep.jpg", label: "Vászonkép" },
   { src: "/images/Termekek_matrica.jpg", label: "Matrica" },
   { src: "/images/Termekek_naptar.jpg", label: "Naptár" },
   { src: "/images/Termekek_hutomagnes.jpg", label: "Hűtőmágnes" },

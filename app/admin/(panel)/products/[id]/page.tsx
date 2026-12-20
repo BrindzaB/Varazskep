@@ -2,7 +2,12 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import ProductForm from "@/components/admin/ProductForm";
 import VariantManager from "@/components/admin/VariantManager";
-import { getProductByIdAdmin, getProductCategories } from "@/lib/services/product";
+import GalleryManager from "@/components/admin/GalleryManager";
+import {
+  GALLERY_MAX_IMAGES,
+  getProductByIdAdmin,
+  getProductCategories,
+} from "@/lib/services/product";
 import { COLOR_MAP } from "@/lib/utils/colors";
 import { photoSizeOptions } from "@/lib/designer/photoTemplates";
 
@@ -46,6 +51,19 @@ export default async function EditProductPage({
               mockupType: product.mockupType ?? "",
               active: product.active,
             }}
+          />
+        </div>
+
+        <div className="mt-6 bg-white rounded-xl border border-gray-200 p-6">
+          <h2 className="mb-1 text-sm font-semibold text-gray-700">Galéria képek</h2>
+          <p className="mb-4 text-xs text-gray-500">
+            További fotók a termékoldalra, a fő kép után bélyegképként (pl. hangulatképek).
+            A sorrend a nyilakkal állítható; minden változás azonnal mentődik.
+          </p>
+          <GalleryManager
+            productId={product.id}
+            initialImages={product.galleryImages}
+            maxImages={GALLERY_MAX_IMAGES}
           />
         </div>
 

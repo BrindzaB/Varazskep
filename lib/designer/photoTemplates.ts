@@ -104,7 +104,9 @@ export const PHOTO_PRODUCTS: Record<string, PhotoProductConfig> = {
       { key: "A3+", widthCm: 32.9, heightCm: 48.3, pieces: 500, channel: "orderForm" },
     ],
     wrapCm: 0,
-    safeCm: 1,
+    // No safe-margin guide for now (decided 2026-12-20): the printer works from the
+    // customer's preview in the admin. Set a value in cm to show the guide again.
+    safeCm: 0,
     overlay: "puzzle",
     printFee: "included",
   },
