@@ -1,7 +1,7 @@
 import { getActiveProducts } from "@/lib/services/product";
 import { getPopularProductKeys } from "@/lib/services/popular";
 import { orderByPopular, popularMalfiniCodes } from "@/lib/shop/popular";
-import { getMockupConfig } from "@/lib/designer/mockupConfig";
+import { isDesignableMockup } from "@/lib/designer/mockupConfig";
 import { getShownProductsByCodes } from "@/lib/malfini/catalog";
 import { malfiniCategoryLabel } from "@/lib/malfini/categoryConfig";
 import type { MalfiniProduct } from "@/lib/malfini/types";
@@ -53,7 +53,7 @@ export async function getPickerProducts(): Promise<PickerProducts> {
   });
 
   const localCards = localProducts.flatMap((p) => {
-    if (!getMockupConfig(p.mockupType)) return [];
+    if (!isDesignableMockup(p.mockupType)) return [];
     const imageUrl = p.variants.find((v) => v.imageUrl)?.imageUrl ?? p.imageUrl;
     if (!imageUrl) return [];
     const card: PickerProduct = {

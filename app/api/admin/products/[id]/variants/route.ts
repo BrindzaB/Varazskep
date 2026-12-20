@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   createVariant,
   validateVariantInput,
+  variantSizeProblem,
   VARIANT_CONFLICT,
 } from "@/lib/services/product";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
@@ -19,6 +20,10 @@ export async function POST(
   const parsed = validateVariantInput(await req.json().catch(() => null));
   if (!parsed.ok) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+  const sizeProblem = await variantSizeProblem(params.id, parsed.value.size);
+  if (sizeProblem) {
+    return NextResponse.json({ error: sizeProblem }, { status: 400 });
   }
 
   try {

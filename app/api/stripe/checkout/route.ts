@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import {
   getMalfiniPriceMap,
-  resolveLocalVariantPrice,
+  resolveLocalVariantSale,
   resolvePrintFeeHuf,
 } from "@/lib/pricing/resolve";
 import type { CartItem } from "@/lib/cart/cartStore";
@@ -20,6 +20,8 @@ import {
 import { resolveBilling } from "@/lib/checkout/billing";
 import { filterOrderableSkus } from "@/lib/malfini/catalog";
 import { STORE_ORDER_ADDRESS } from "@/lib/shop/storeInfo";
+import { getDesignOrientation } from "@/lib/services/design";
+import { ORIENTATION_LABELS } from "@/lib/designer/photoTemplates";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-03-25.dahlia",
@@ -189,6 +191,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   for (const item of items) {
     let unitPriceHuf: number;
+    // Photo product (canvas print, puzzle): printing included, design checked instead.
+    let isPhotoProduct = false;
 
     if (item.source === "local") {
       if (!item.variantId) {
@@ -198,14 +202,29 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         );
       }
       // Look up the variant price from the DB — do not trust the client-provided price.
-      const price = await resolveLocalVariantPrice(item.variantId);
-      if (price === null) {
+      const sale = await resolveLocalVariantSale(item.variantId);
+      if (sale === null) {
         return NextResponse.json(
           { error: "A termék változat nem található." },
           { status: 400 }
         );
       }
-      unitPriceHuf = price;
+      // Photo product sizes sold only through the order form (canvas A1/A0, puzzle A3+).
+      if (!sale.sellable) {
+        return NextResponse.json(
+          { error: `A(z) ${item.productName} ebben a méretben csak a megrendelő lapon rendelhető. Kérjük, távolítsd el a kosárból.` },
+          { status: 400 }
+        );
+      }
+      // A canvas print or puzzle is sold with the customer's picture on it.
+      if (sale.requiresDesign && !item.designId) {
+        return NextResponse.json(
+          { error: `A(z) ${item.productName} csak saját képpel rendelhető. Kérjük, tervezd meg a tervezőben.` },
+          { status: 400 }
+        );
+      }
+      unitPriceHuf = sale.priceHuf;
+      isPhotoProduct = sale.requiresDesign;
       totalWeightGrams +=
         (await resolveParcelWeightGrams({
           source: "local",
@@ -272,7 +291,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
       if (printFee === null) {
         return NextResponse.json(
-          { error: "Nem sikerült kiszámolni a nyomtatási díjat." },
+          {
+            error: isPhotoProduct
+              ? `A(z) ${item.productName} terve üres, vagy nem ehhez a mérethez és tájoláshoz készült. Kérjük, nyisd meg újra a tervezőben.`
+              : "Nem sikerült kiszámolni a nyomtatási díjat.",
+          },
           { status: 400 }
         );
       }
@@ -289,11 +312,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       printFeeHuf = printFee;
     }
 
+    // A photo product's orientation is part of what was ordered: it goes on the line's
+    // size ("A3 · Fekvő"), so the emails, the order page and the admin all show it.
+    // Read from the design the checkout just validated, never from the client.
+    let sizeName = item.sizeName;
+    if (isPhotoProduct && item.designId) {
+      const orientation = await getDesignOrientation(item.designId);
+      if (orientation) sizeName = `${item.sizeName} · ${ORIENTATION_LABELS[orientation]}`;
+    }
+
     const meta: CartItemMeta = {
       source: item.source,
       productName: item.productName,
       colorName: item.colorName,
-      sizeName: item.sizeName,
+      sizeName,
       quantity: item.quantity,
       unitPriceHuf,
       printFeeHuf,

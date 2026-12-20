@@ -43,6 +43,9 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 
 - **Clothing and bags** (t-shirts, sweatshirts, polo shirts; gym bag 912, tote bag 921) — Malfini REST API, copied into Postgres by the daily sync (lib/malfini/sync.ts)
 - **Other** (mugs, etc.) — local Prisma `Product` + `Variant` tables
+- **Photo products** (canvas print `canvas_print`, puzzle `puzzle`) — local products whose
+  size (variant) and orientation (design) give the print area; printing in the price, some
+  sizes order-form only — see ARCHITECTURE.md § Photo products
 
 ---
 
@@ -59,7 +62,8 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 | `lib/pricing/overrides.ts` | Manual per-SKU Malfini prices (`PriceOverride`) — wins over the árrés rule |
 | `lib/malfini/categoryConfig.ts` | What Malfini sells: storefront category + designer print area per product (`getProductDesignConfig`) |
 | `lib/malfini/types.ts` | TypeScript interfaces for Malfini API responses |
-| `lib/services/design.ts` | Design serialization + SVG export |
+| `lib/services/design.ts` | Design serialization + SVG building (`buildDesignSvg`) |
+| `lib/services/productionSvg.ts` | Production SVG: real size in mm, original uploads (webhook export + admin preview) |
 | `lib/services/order.ts` | Order business logic |
 | `lib/cart/cartStore.ts` | Zustand cart (`source: "local" \| "malfini"`) |
 | `lib/kvikk/pricing.ts` | Shipping fee: Kvikk net cost + VAT, rounded UP to a permitted ending |
@@ -72,13 +76,14 @@ Hungarian custom-printed clothing and mugs webshop. Customers design products vi
 | `components/designer/DesignerLayout.tsx` | Designer state, toolbar, canvas, panels (both product modes) |
 | `components/designer/DesignerCanvas.tsx` | Fabric.js canvas ref: `addClipart`, `addImage`, `addText`, `getCanvasJson` |
 | `app/(shop)/designer/page.tsx` | Routes `?code` → Malfini, `?slug` → local, no params → product picker |
-| `app/api/designs/upload/route.ts` | Customer image upload → `designs` bucket `uploads/` subfolder |
+| `app/api/designs/upload-url/route.ts` | Signed upload URLs for a customer image (print file + display copy, `designs` bucket `uploads/`); the browser uploads directly — see `lib/designer/uploadRules.ts` |
 | `app/api/cron/malfini-sync/route.ts` | Daily Malfini sync (Vercel cron); the admin button calls `/api/admin/malfini-sync` |
 | `prisma/schema.prisma` | Database schema |
 | `public/Fekvo-logo.svg` | Brand logo — used in Header and Footer |
 | `public/images/hero-bg.jpg` | Homepage hero background photo (add file here) |
 | `lib/designer/templates.ts` | Print template model + `templateGeometry()` — shared by designer and checkout |
 | `lib/designer/mockupConfig.ts` | Print templates for local products (by `mockupType`) |
+| `lib/designer/photoTemplates.ts` | Photo products: sizes, channels, `photoTemplate(type, size, orientation)` |
 | `lib/designer/colorUtils.ts` | SVG color replacement for local mockups |
 | `lib/consent/consentStore.ts` | Cookie consent (Zustand, localStorage `varazskep-consent`) — gates every tracker |
 | `lib/analytics/track.ts` | **Every analytics event goes through here** (GA4 + Meta Pixel, consent-checked) |

@@ -21,6 +21,7 @@ import type {
   ResolvedOrderFormLine,
   ValidOrderFormSubmission,
 } from "@/lib/orderForm/validate";
+import { sortLocalSizes } from "@/lib/shop/localSizes";
 
 /**
  * The products the order form offers: the Malfini products on the popular list (same
@@ -68,6 +69,12 @@ export async function getOrderFormCatalog(): Promise<OrderFormProduct[]> {
         colors.push(color);
       }
       color.sizes.push({ label: variant.size, ref: variant.id });
+    }
+    // Sizes small to large, as the shop and the designer list them (a photo product's
+    // A6…A0 in template order, its order-form-only sizes included).
+    for (const color of colors) {
+      const order = sortLocalSizes(color.sizes.map((s) => s.label), product.mockupType);
+      color.sizes.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
     }
     if (colors.length === 0) return [];
     return [

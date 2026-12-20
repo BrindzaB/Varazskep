@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createOrder, getOrderBySessionId } from "@/lib/services/order";
-import { exportDesignSvg } from "@/lib/services/design";
+import { exportDesignSvg } from "@/lib/services/productionSvg";
 import {
   sendOrderConfirmationEmail,
   sendOrderNotificationEmail,
@@ -157,7 +157,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   for (const item of cartItems) {
     if (!item.designId) continue;
     try {
-      await exportDesignSvg(item.designId);
+      await exportDesignSvg(
+        item.designId,
+        item.source === "local" && item.variantId
+          ? { source: "local", variantId: item.variantId, designId: item.designId }
+          : item.productSizeCode
+            ? { source: "malfini", productSizeCode: item.productSizeCode, designId: item.designId }
+            : null
+      );
     } catch (err) {
       console.error("[webhook] exportDesignSvg failed:", err);
     }

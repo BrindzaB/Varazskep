@@ -4,7 +4,9 @@ import DesignerLayout, { type InitialClipart } from "@/components/designer/Desig
 import ProductPickerPanel from "@/components/designer/ProductPickerPanel";
 import { getProductBySlug } from "@/lib/services/product";
 import { getActiveClipartById } from "@/lib/services/clipart";
-import { getMockupConfig } from "@/lib/designer/mockupConfig";
+import { isDesignableMockup } from "@/lib/designer/mockupConfig";
+import { isShopSize } from "@/lib/designer/photoTemplates";
+import { sortLocalSizes } from "@/lib/shop/localSizes";
 import { getPickerProducts } from "@/lib/designer/pickerProducts";
 import { buildAvailabilityMap } from "@/lib/malfini/client";
 import {
@@ -171,26 +173,34 @@ export default async function DesignerPage({ searchParams }: Props) {
   // ── Local mode: ?slug=egyedi-bogre&color=Fehér&size=330ml ─────────────────
   const slug = searchParams.slug ?? "egyedi-polo";
 
-  // A product is designable only if its mockupType maps to a real code template.
+  // A product is designable only if its mockupType maps to a real code template: a
+  // fixed one (mug, pillow…) or a photo product's (canvas print, puzzle).
   let product = await getProductBySlug(slug);
-  if (!product || !getMockupConfig(product.mockupType)) {
+  if (!product || !isDesignableMockup(product.mockupType)) {
     product = await getProductBySlug("egyedi-polo");
   }
 
-  if (!product || !getMockupConfig(product.mockupType)) {
+  if (!product || !isDesignableMockup(product.mockupType)) {
     redirect("/products");
   }
 
+  // Sizes sold only through the order form (a canvas print's A1 / A0, the A3+ puzzle)
+  // are not offered here; the checkout refuses them too.
+  const mockupType = product.mockupType;
+  const shopVariants = product.variants.filter((v) => isShopSize(mockupType, v.size));
+  if (shopVariants.length === 0) redirect("/products");
+
   const availableColors = Array.from(
-    new Set(product.variants.map((v) => v.color))
+    new Set(shopVariants.map((v) => v.color))
   );
   const initialColor = availableColors.includes(searchParams.color ?? "")
     ? searchParams.color!
     : (availableColors[0] ?? "");
 
-  const sizesForColor = product.variants
-    .filter((v) => v.color === initialColor)
-    .map((v) => v.size);
+  const sizesForColor = sortLocalSizes(
+    shopVariants.filter((v) => v.color === initialColor).map((v) => v.size),
+    mockupType
+  );
   const initialSize = sizesForColor.includes(searchParams.size ?? "")
     ? searchParams.size!
     : (sizesForColor[0] ?? "");

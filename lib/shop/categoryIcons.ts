@@ -14,6 +14,7 @@ export const CATEGORY_ICONS = {
   gymbag: "Tornazsák",
   gift: "Ajándék",
   image: "Kép / vászon",
+  puzzle: "Puzzle",
   phone: "Telefontok",
   key: "Kulcstartó",
   tag: "Egyéb",

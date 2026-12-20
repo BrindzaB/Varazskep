@@ -28,8 +28,8 @@ vi.mock("@/lib/services/email", () => ({
   sendOrderNotificationEmail: vi.fn(),
 }));
 
-// Mock the design service — exportDesignSvg requires DB + Supabase env vars.
-vi.mock("@/lib/services/design", () => ({
+// Mock the production export — exportDesignSvg requires DB + Supabase env vars.
+vi.mock("@/lib/services/productionSvg", () => ({
   exportDesignSvg: vi.fn(),
 }));
 
@@ -41,7 +41,7 @@ vi.mock("@/lib/supabase", () => ({
 
 import { POST } from "@/app/api/stripe/webhook/route";
 import * as orderService from "@/lib/services/order";
-import * as designService from "@/lib/services/design";
+import * as designService from "@/lib/services/productionSvg";
 import * as emailService from "@/lib/services/email";
 
 const mockCreateOrder = vi.mocked(orderService.createOrder);
@@ -281,9 +281,12 @@ describe("POST /api/stripe/webhook", () => {
       printFeeHuf: 3000,
       designId: "design_1",
     });
-    expect(vi.mocked(designService.exportDesignSvg)).toHaveBeenCalledWith(
-      "design_1"
-    );
+    // With the ordered product, so the production file gets its real size.
+    expect(vi.mocked(designService.exportDesignSvg)).toHaveBeenCalledWith("design_1", {
+      source: "malfini",
+      productSizeCode: expect.any(String),
+      designId: "design_1",
+    });
   });
 
   it("returns 400 instead of storing a partial order when a line is missing", async () => {

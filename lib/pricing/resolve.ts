@@ -16,6 +16,12 @@ import {
 import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
 import { getMockupConfig } from "@/lib/designer/mockupConfig";
 import {
+  getPhotoProduct,
+  isOrientation,
+  isShopSize,
+  photoTemplate,
+} from "@/lib/designer/photoTemplates";
+import {
   templateGeometry,
   type PrintArea,
   type PrintSizeCm,
@@ -23,6 +29,7 @@ import {
 import type { CanvasJson } from "@/lib/services/design";
 import {
   computePrintFeeHuf,
+  photoDesignProblem,
   PRINT_FEE_OVERSIZE,
   PRINT_FEE_UNRESOLVABLE,
 } from "./printFee";
@@ -151,18 +158,32 @@ function grossFor(costNetHuf: number, settings: PricingSettings): number {
 }
 
 /**
- * Authoritative gross price for one local variant, straight from the DB.
- * Lives here so the checkout resolves both product sources through one module;
- * local prices are admin-entered gross figures and get no markup applied.
+ * Authoritative sale data for one local variant, straight from the DB (never from the
+ * request). Lives here so the checkout resolves both product sources through one module.
+ * - `priceHuf`: the admin-entered gross price, used verbatim (no markup on local products).
+ * - `sellable`: false for a photo product size that is sold through the order form only
+ *   (canvas A1/A0, puzzle A3+) or missing from its template. An old cart or a crafted
+ *   request must not be able to pay for one online.
+ * - `requiresDesign`: photo products are sold "with your picture"; a blank canvas or
+ *   puzzle is not a product.
+ * Null when the variant does not exist.
  */
-export async function resolveLocalVariantPrice(
-  variantId: string
-): Promise<number | null> {
+export async function resolveLocalVariantSale(variantId: string): Promise<{
+  priceHuf: number;
+  sellable: boolean;
+  requiresDesign: boolean;
+} | null> {
   const variant = await prisma.variant.findUnique({
     where: { id: variantId },
-    select: { price: true },
+    select: { price: true, size: true, product: { select: { mockupType: true } } },
   });
-  return variant?.price ?? null;
+  if (!variant) return null;
+  const mockupType = variant.product.mockupType;
+  return {
+    priceHuf: variant.price,
+    sellable: isShopSize(mockupType, variant.size),
+    requiresDesign: getPhotoProduct(mockupType) !== null,
+  };
 }
 
 // ── Print fee ────────────────────────────────────────────────────────────────
@@ -197,7 +218,8 @@ export async function resolvePrintFeeHuf(
     return null;
   }
 
-  const area = await resolvePrintArea(ref);
+  const canvasJson = design.canvasJson as unknown as CanvasJson;
+  const area = await resolvePrintArea(ref, canvasJson);
   if (!area) {
     console.error(
       `[pricing] print fee: no designer template for ${JSON.stringify(ref)}`
@@ -205,11 +227,22 @@ export async function resolvePrintFeeHuf(
     return null;
   }
 
+  // Photo products: the printing is in the variant price. Charge nothing, but only for a
+  // design that was really made for this size and orientation.
+  if (area.printFee === "included") {
+    const problem = photoDesignProblem(canvasJson, area.printArea, area.printAreaCm);
+    if (problem) {
+      console.error(`[pricing] photo design ${ref.designId} rejected: ${problem}`);
+      return null;
+    }
+    return 0;
+  }
+
   const settings = await getPricingSettings();
 
   try {
     return computePrintFeeHuf(
-      design.canvasJson as unknown as CanvasJson,
+      canvasJson,
       area.printArea,
       area.printAreaCm,
       printFeesFromSettings(settings)
@@ -232,20 +265,48 @@ export async function resolvePrintFeeHuf(
   }
 }
 
-async function resolvePrintArea(
-  ref: PrintFeeRef
-): Promise<{ printArea: PrintArea; printAreaCm: PrintSizeCm } | null> {
+interface ResolvedPrintArea {
+  printArea: PrintArea;
+  printAreaCm: PrintSizeCm;
+  // "included": a photo product — no per-object fee, design checked instead.
+  printFee: "per-object" | "included";
+}
+
+/**
+ * The print area of a design's product, from server-held config (the same resolution the
+ * checkout prices with). Exported for the production SVG export, which needs its real size.
+ */
+export async function resolvePrintArea(
+  ref: PrintFeeRef,
+  canvasJson: CanvasJson
+): Promise<ResolvedPrintArea | null> {
   if (ref.source === "local") {
     const variant = await prisma.variant.findUnique({
       where: { id: ref.variantId },
-      select: { product: { select: { mockupType: true } } },
+      select: { size: true, product: { select: { mockupType: true } } },
     });
-    const config = getMockupConfig(variant?.product.mockupType ?? null);
-    return config ? templateGeometry(config) : null;
+    if (!variant) return null;
+    const mockupType = variant.product.mockupType;
+
+    // Photo product: the area comes from the variant's size (server-held) and the
+    // design's orientation. The orientation is the customer's own choice and does not
+    // change the price, so reading it from the design is safe — photoDesignProblem()
+    // then checks the design was laid out for exactly this area.
+    if (getPhotoProduct(mockupType)) {
+      if (!isShopSize(mockupType, variant.size)) return null;
+      if (!isOrientation(canvasJson.orientation)) return null;
+      const template = photoTemplate(mockupType, variant.size, canvasJson.orientation);
+      return template
+        ? { ...templateGeometry(template), printFee: "included" }
+        : null;
+    }
+
+    const config = getMockupConfig(mockupType);
+    return config ? { ...templateGeometry(config), printFee: "per-object" } : null;
   }
 
   const product = await findMalfiniProductBySku(ref.productSizeCode);
   if (!product) return null;
   const config = getProductDesignConfig(product);
-  return config ? templateGeometry(config) : null;
+  return config ? { ...templateGeometry(config), printFee: "per-object" } : null;
 }

@@ -2,8 +2,15 @@
 // The admin assigns a template in the product form; a product without one is sellable but
 // not designable. Malfini products use lib/malfini/categoryConfig.ts instead.
 // The template shape and the canvas geometry live in lib/designer/templates.ts.
+//
+// Photo products (canvas print, puzzle) are NOT in MOCKUP_CONFIG: their print area depends
+// on the chosen size and orientation, so they have no single template. They live in
+// lib/designer/photoTemplates.ts (photoTemplate(mockupType, size, orientation)), and
+// getMockupConfig() returns null for them on purpose, so no fixed-template code path can
+// pick them up by mistake.
 
 import type { PrintTemplate } from "./templates";
+import { PHOTO_PRODUCTS, getPhotoProduct } from "./photoTemplates";
 
 export interface MockupConfig extends PrintTemplate {
   // Human-readable label shown in the admin designer-template dropdown.
@@ -57,17 +64,27 @@ export function getMockupConfig(mockupType: string | null): MockupConfig | null 
 // Single source of truth for the admin designer-template dropdown + list labels.
 // When a developer adds a new template to MOCKUP_CONFIG, it appears here
 // automatically, and the admin can then select it to make a product designable.
+// Photo products (canvas print, puzzle) are listed after the fixed templates.
 export function getMockupTemplates(): { key: string; label: string }[] {
-  return Object.entries(MOCKUP_CONFIG).map(([key, cfg]) => ({
-    key,
-    label: cfg.label,
-  }));
+  return [
+    ...Object.entries(MOCKUP_CONFIG).map(([key, cfg]) => ({ key, label: cfg.label })),
+    ...Object.entries(PHOTO_PRODUCTS).map(([key, cfg]) => ({
+      key,
+      label: `${cfg.label} (fotótermék)`,
+    })),
+  ];
 }
 
-// Label for a mockupType key, or null if it has no template (not designable).
+// True when the product has a designer template: a fixed one (mug, pillow…) or a photo
+// product's. The designer, its product chooser and the Minták page gate on this.
+export function isDesignableMockup(mockupType: string | null): boolean {
+  return getMockupConfig(mockupType) !== null || getPhotoProduct(mockupType) !== null;
+}
+
+// Label for a mockupType key (fixed or photo template), or null if it has no template.
 export function getMockupLabel(mockupType: string | null): string | null {
   if (mockupType && mockupType in MOCKUP_CONFIG) {
     return MOCKUP_CONFIG[mockupType].label;
   }
-  return null;
+  return getPhotoProduct(mockupType)?.label ?? null;
 }

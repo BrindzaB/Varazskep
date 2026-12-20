@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/db";
 import { createSupabaseAdmin, BUCKET_DESIGNS } from "@/lib/supabase";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { isOrientation, type Orientation } from "@/lib/designer/photoTemplates";
+import { UPLOAD_PATH_PATTERN } from "@/lib/designer/uploadRules";
+import type { PrintFeeRef } from "@/lib/pricing/resolve";
 
 export interface CanvasJson {
   front: unknown[];
@@ -8,6 +11,9 @@ export interface CanvasJson {
   // Print area pixel boundaries stored at save-time — used to crop the SVG export.
   // Absent in designs saved before this feature was added (falls back to full canvas).
   printAreaPx?: { left: number; top: number; width: number; height: number };
+  // Photo products (canvas print, puzzle) only: the orientation the customer chose. It
+  // decides the print area together with the variant's size; it never affects the price.
+  orientation?: Orientation;
 }
 
 // ── Canvas dimensions — must match DesignerCanvas.tsx ─────────────────────────
@@ -45,6 +51,17 @@ interface FabricImageJson extends FabricBaseJson {
   src?: string;
   width?: number;
   height?: number;
+  // A customer upload's print file, when the canvas showed a smaller display copy.
+  _printSrc?: string;
+}
+
+export interface SvgExportOptions {
+  // The print area's real size: the SVG then states its width and height in mm, so the
+  // production file opens at its true size. Without it the size is in canvas px.
+  printAreaCm?: { width: number; height: number };
+  // Public URL prefix of the designs bucket: an image's `_printSrc` is used only when it
+  // is one of our own uploads under it. Without it, images link what the canvas showed.
+  uploadBase?: string | null;
 }
 
 // ── SVG helpers ───────────────────────────────────────────────────────────────
@@ -58,7 +75,22 @@ function escapeXml(str: string): string {
     .replace(/'/g, "&apos;");
 }
 
-function fabricObjectToSvgElement(obj: unknown): string | null {
+/**
+ * The image file production should use: the customer's original (`_printSrc`) when the
+ * canvas showed a display copy of it and it is one of our own uploads; otherwise the
+ * image the canvas showed. Anything else in `_printSrc` (a design JSON is customer data)
+ * is ignored.
+ */
+export function printSourceOf(img: { src?: string; _printSrc?: string }, uploadBase?: string | null): string {
+  const original = img._printSrc;
+  if (uploadBase && typeof original === "string" && original.startsWith(uploadBase)) {
+    const path = original.slice(uploadBase.length);
+    if (UPLOAD_PATH_PATTERN.test(path) && !path.includes("-display.")) return original;
+  }
+  return img.src ?? "";
+}
+
+function fabricObjectToSvgElement(obj: unknown, uploadBase?: string | null): string | null {
   if (!obj || typeof obj !== "object") return null;
   const base = obj as FabricBaseJson;
 
@@ -118,7 +150,7 @@ function fabricObjectToSvgElement(obj: unknown): string | null {
 
   if (typeKey === "image") {
     const img = obj as FabricImageJson;
-    const src = img.src ?? "";
+    const src = printSourceOf(img, uploadBase);
     const w = img.width ?? 100;
     const h = img.height ?? 100;
     // Draw with center at (0, 0) within the transformed coordinate space.
@@ -143,20 +175,36 @@ export function buildSvgFromObjects(
   viewTop: number,
   viewWidth: number,
   viewHeight: number,
+  options: SvgExportOptions = {},
 ): string {
   const elements = objects
-    .map(fabricObjectToSvgElement)
+    .map((o) => fabricObjectToSvgElement(o, options.uploadBase))
     .filter((el): el is string => el !== null)
-    .join("\n  ");
+    .join("\n    ");
 
+  // Real size in mm when known (the viewBox keeps the canvas px coordinates).
+  const cm = options.printAreaCm;
+  const size = cm
+    ? `width="${mm(cm.width)}mm" height="${mm(cm.height)}mm"`
+    : `width="${viewWidth}" height="${viewHeight}"`;
+
+  // Everything is cropped at the print area's edge explicitly: a photo product's picture
+  // overhangs it on purpose, and not every program hides what lies outside the viewBox.
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"`,
-    `     width="${viewWidth}" height="${viewHeight}" viewBox="${viewLeft} ${viewTop} ${viewWidth} ${viewHeight}">`,
-    elements ? `  ${elements}` : "",
+    `     ${size} viewBox="${viewLeft} ${viewTop} ${viewWidth} ${viewHeight}">`,
+    `  <defs><clipPath id="print-area"><rect x="${viewLeft}" y="${viewTop}" width="${viewWidth}" height="${viewHeight}"/></clipPath></defs>`,
+    elements ? `  <g clip-path="url(#print-area)">\n    ${elements}\n  </g>` : "",
     `</svg>`,
   ]
+    .filter(Boolean)
     .join("\n")
     .trim();
+}
+
+// cm → mm, rounded to 0.01 mm.
+function mm(cm: number): string {
+  return String(Math.round(cm * 1000) / 100);
 }
 
 /**
@@ -165,7 +213,7 @@ export function buildSvgFromObjects(
  * - If both sides have objects: returns a combined SVG with front and back
  *   panels side by side, labelled "Elől" / "Hátul".
  */
-export function buildDesignSvg(canvasJson: CanvasJson): string {
+export function buildDesignSvg(canvasJson: CanvasJson, options: SvgExportOptions = {}): string {
   const frontObjects = Array.isArray(canvasJson.front) ? canvasJson.front : [];
   const backObjects = Array.isArray(canvasJson.back) ? canvasJson.back : [];
   const hasBack = backObjects.length > 0;
@@ -178,24 +226,28 @@ export function buildDesignSvg(canvasJson: CanvasJson): string {
   const vHeight = pa?.height ?? CANVAS_HEIGHT;
 
   if (!hasBack) {
-    return buildSvgFromObjects(frontObjects, vLeft, vTop, vWidth, vHeight);
+    return buildSvgFromObjects(frontObjects, vLeft, vTop, vWidth, vHeight, options);
   }
 
   const totalWidth  = vWidth * 2 + GAP;
   const totalHeight = vHeight + LABEL_HEIGHT;
 
-  const frontElements = frontObjects
-    .map(fabricObjectToSvgElement)
-    .filter((el): el is string => el !== null)
-    .join("\n    ");
+  const toElements = (objects: unknown[]) =>
+    objects
+      .map((o) => fabricObjectToSvgElement(o, options.uploadBase))
+      .filter((el): el is string => el !== null)
+      .join("\n    ");
+  const frontElements = toElements(frontObjects);
+  const backElements = toElements(backObjects);
 
-  const backElements = backObjects
-    .map(fabricObjectToSvgElement)
-    .filter((el): el is string => el !== null)
-    .join("\n    ");
+  // Real size: both panels at print scale, the gap and labels with them.
+  const cmPerPx = options.printAreaCm ? options.printAreaCm.width / vWidth : null;
+  const size = cmPerPx
+    ? `width="${mm(totalWidth * cmPerPx)}mm" height="${mm(totalHeight * cmPerPx)}mm"`
+    : `width="${totalWidth}" height="${totalHeight}"`;
 
-  // The two panels each use the print area viewBox via a nested <svg>.
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${totalWidth}" height="${totalHeight}" viewBox="0 0 ${totalWidth} ${totalHeight}">
+  // The two panels each use the print area viewBox via a nested <svg>, which crops to it.
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ${size} viewBox="0 0 ${totalWidth} ${totalHeight}">
   <!-- Front panel -->
   <svg x="0" y="0" width="${vWidth}" height="${vHeight}" viewBox="${vLeft} ${vTop} ${vWidth} ${vHeight}">
     ${frontElements}
@@ -231,16 +283,17 @@ export function getDesignSvgSize(canvasJson: CanvasJson): {
 // ── Database operations ───────────────────────────────────────────────────────
 
 /**
- * Returns the canvas JSON of one of an order's designs, or null if the design does not
- * belong to the order (or its canvas was already erased at the 45-day lifecycle). An order
- * holds one design per designed line. Used by the admin design-preview route to
- * rebuild the SVG on the fly and serve it inline (see the route for why we don't link the
- * Supabase public URL directly).
+ * Returns the canvas JSON of one of an order's designs with the product it was made for
+ * (the line's variant or Malfini SKU), or null if the design does not belong to the order
+ * (or its canvas was already erased at the 45-day lifecycle). An order holds one design
+ * per designed line. Used by the admin design-preview route to rebuild the SVG on the fly
+ * and serve it inline (see the route for why we don't link the Supabase public URL
+ * directly).
  */
 export async function getDesignCanvasByOrderId(
   orderId: string,
   designId: string
-): Promise<CanvasJson | null> {
+): Promise<{ canvasJson: CanvasJson; ref: PrintFeeRef | null } | null> {
   // The design must belong to the order — either to one of its lines or, on a legacy
   // single-item order, to the order itself.
   const design = await prisma.design.findFirst({
@@ -248,10 +301,31 @@ export async function getDesignCanvasByOrderId(
       id: designId,
       OR: [{ orderItem: { orderId } }, { order: { id: orderId } }],
     },
-    select: { canvasJson: true },
+    select: {
+      canvasJson: true,
+      orderItem: { select: { variantId: true, productSizeCode: true } },
+      order: { select: { variantId: true, productSizeCode: true } },
+    },
   });
   const json = design?.canvasJson;
-  return json ? (json as unknown as CanvasJson) : null;
+  if (!json) return null;
+  const line = design.orderItem ?? design.order;
+  const ref: PrintFeeRef | null = line?.variantId
+    ? { source: "local", variantId: line.variantId, designId }
+    : line?.productSizeCode
+      ? { source: "malfini", productSizeCode: line.productSizeCode, designId }
+      : null;
+  return { canvasJson: json as unknown as CanvasJson, ref };
+}
+
+/** A photo product design's orientation (canvas print, puzzle); null for other designs. */
+export async function getDesignOrientation(designId: string): Promise<Orientation | null> {
+  const design = await prisma.design.findUnique({
+    where: { id: designId },
+    select: { canvasJson: true },
+  });
+  const orientation = (design?.canvasJson as { orientation?: unknown } | null)?.orientation;
+  return isOrientation(orientation) ? orientation : null;
 }
 
 /**
@@ -354,40 +428,4 @@ export async function saveDesignPreview(
     data: { previewUrl },
   });
   return previewUrl;
-}
-
-/**
- * Renders the design to SVG and uploads it to Supabase Storage (designs bucket).
- * Called from the Stripe webhook after order creation. Updates Design.svgUrl on success.
- * Errors are thrown — callers should catch and log without failing the webhook.
- */
-export async function exportDesignSvg(designId: string): Promise<void> {
-  const design = await prisma.design.findUnique({ where: { id: designId } });
-  if (!design) throw new Error(`Design not found: ${designId}`);
-
-  const canvasJson = design.canvasJson as unknown as CanvasJson;
-  const svgContent = buildDesignSvg(canvasJson);
-
-  const supabase = createSupabaseAdmin();
-  const fileName = `${designId}.svg`;
-
-  const { error: uploadError } = await supabase.storage
-    .from(BUCKET_DESIGNS)
-    .upload(fileName, Buffer.from(svgContent, "utf-8"), {
-      contentType: "image/svg+xml",
-      upsert: true,
-    });
-
-  if (uploadError) {
-    throw new Error(`Supabase upload failed for ${fileName}: ${uploadError.message}`);
-  }
-
-  const { data: urlData } = supabase.storage
-    .from(BUCKET_DESIGNS)
-    .getPublicUrl(fileName);
-
-  await prisma.design.update({
-    where: { id: designId },
-    data: { svgUrl: urlData.publicUrl },
-  });
 }

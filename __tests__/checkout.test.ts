@@ -14,7 +14,7 @@ vi.mock("stripe", () => ({
 // Authoritative prices / weights / Kvikk pricing come from the DB and APIs — mocked here.
 vi.mock("@/lib/pricing/resolve", () => ({
   getMalfiniPriceMap: vi.fn().mockResolvedValue({}),
-  resolveLocalVariantPrice: vi.fn().mockResolvedValue(3990),
+  resolveLocalVariantSale: vi.fn(),
   resolvePrintFeeHuf: vi.fn(),
 }));
 vi.mock("@/lib/services/shipping", () => ({
@@ -23,15 +23,24 @@ vi.mock("@/lib/services/shipping", () => ({
 vi.mock("@/lib/kvikk/pricing", () => ({
   getShippingQuote: vi.fn(),
 }));
+vi.mock("@/lib/services/design", () => ({
+  getDesignOrientation: vi.fn(async () => "landscape"),
+}));
 vi.mock("@/lib/malfini/catalog", () => ({
   filterOrderableSkus: vi.fn().mockResolvedValue(new Set()),
 }));
 
 import { POST } from "@/app/api/stripe/checkout/route";
 import { getShippingQuote } from "@/lib/kvikk/pricing";
+import { resolveLocalVariantSale, resolvePrintFeeHuf } from "@/lib/pricing/resolve";
 import { STORE_ORDER_ADDRESS } from "@/lib/shop/storeInfo";
 
 const mockQuote = vi.mocked(getShippingQuote);
+const mockSale = vi.mocked(resolveLocalVariantSale);
+const mockPrintFee = vi.mocked(resolvePrintFeeHuf);
+
+// A mug: sold online, design optional.
+const MUG_SALE = { priceHuf: 3990, sellable: true, requiresDesign: false };
 
 function makeBody(shipping: Record<string, unknown>) {
   return {
@@ -81,6 +90,7 @@ describe("POST /api/stripe/checkout — personal pickup", () => {
     vi.clearAllMocks();
     process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
     mockSessionCreate.mockResolvedValue({ url: "https://stripe.test/session" });
+    mockSale.mockResolvedValue(MUG_SALE);
   });
 
   it("creates a session with no shipping line, no courier and the shop's address", async () => {
@@ -139,5 +149,97 @@ describe("POST /api/stripe/checkout — personal pickup", () => {
     const params = mockSessionCreate.mock.calls[0][0];
     expect(params.line_items).toHaveLength(2); // mug + shipping
     expect(params.metadata.shippingCourier).toBe("gls");
+  });
+});
+
+describe("POST /api/stripe/checkout — photo products (canvas print, puzzle)", () => {
+  const PICKUP = { deliveryType: "PERSONAL_PICKUP", cost: 0 };
+
+  function photoBody(extra: Record<string, unknown>) {
+    const body = makeBody(PICKUP);
+    body.items = [
+      {
+        ...body.items[0],
+        variantId: "variant_canvas_a3",
+        productName: "Egyedi vászonkép",
+        sizeName: "A3",
+        price: 12500,
+        ...extra,
+      },
+    ];
+    return body;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+    mockSessionCreate.mockResolvedValue({ url: "https://stripe.test/session" });
+    mockSale.mockResolvedValue({ priceHuf: 12500, sellable: true, requiresDesign: true });
+  });
+
+  it("charges the variant price and no print fee line for a valid design", async () => {
+    mockPrintFee.mockResolvedValue(0);
+    const res = await POST(makeRequest(photoBody({ designId: "design_1" })));
+    expect(res.status).toBe(200);
+
+    const params = mockSessionCreate.mock.calls[0][0];
+    expect(params.line_items).toHaveLength(1); // the canvas only
+    expect(params.line_items[0].price_data.unit_amount).toBe(12500 * 100);
+    expect(mockPrintFee).toHaveBeenCalledWith({
+      source: "local",
+      variantId: "variant_canvas_a3",
+      designId: "design_1",
+    });
+  });
+
+  it("puts the design's orientation on the ordered line's size", async () => {
+    mockPrintFee.mockResolvedValue(0);
+    const res = await POST(makeRequest(photoBody({ designId: "design_1" })));
+    expect(res.status).toBe(200);
+    const params = mockSessionCreate.mock.calls[0][0];
+    expect(JSON.parse(params.metadata.item_0).sizeName).toBe("A3 · Fekvő");
+  });
+
+  it("ignores the price the client sends", async () => {
+    mockPrintFee.mockResolvedValue(0);
+    const res = await POST(makeRequest(photoBody({ designId: "design_1", price: 1 })));
+    expect(res.status).toBe(200);
+    const params = mockSessionCreate.mock.calls[0][0];
+    expect(params.line_items[0].price_data.unit_amount).toBe(12500 * 100);
+  });
+
+  it("rejects a photo product without a design", async () => {
+    const res = await POST(makeRequest(photoBody({})));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("csak saját képpel");
+    expect(mockSessionCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects an order-form-only size (canvas A1/A0, puzzle A3+)", async () => {
+    mockSale.mockResolvedValue({ priceHuf: 31500, sellable: false, requiresDesign: true });
+    const res = await POST(makeRequest(photoBody({ designId: "design_1", sizeName: "A0" })));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("megrendelő lapon");
+    expect(mockPrintFee).not.toHaveBeenCalled();
+    expect(mockSessionCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects a design that does not fit the size, with a photo-specific message", async () => {
+    mockPrintFee.mockResolvedValue(null);
+    const res = await POST(makeRequest(photoBody({ designId: "design_1" })));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("nem ehhez a mérethez");
+    expect(mockSessionCreate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the old message for a mug whose fee cannot be resolved", async () => {
+    mockSale.mockResolvedValue(MUG_SALE);
+    mockPrintFee.mockResolvedValue(null);
+    const body = makeBody(PICKUP);
+    const res = await POST(
+      makeRequest({ ...body, items: [{ ...body.items[0], designId: "design_mug" }] })
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Nem sikerült kiszámolni a nyomtatási díjat.");
   });
 });

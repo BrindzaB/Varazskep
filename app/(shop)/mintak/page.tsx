@@ -6,7 +6,8 @@ import MintakPageClient, {
 import { getActiveClipart } from "@/lib/services/clipart";
 import { getProductBySlug } from "@/lib/services/product";
 import { getPickerProducts } from "@/lib/designer/pickerProducts";
-import { getMockupConfig } from "@/lib/designer/mockupConfig";
+import { isDesignableMockup } from "@/lib/designer/mockupConfig";
+import { isShopSize } from "@/lib/designer/photoTemplates";
 import { getShownProduct } from "@/lib/malfini/catalog";
 import { getProductDesignConfig } from "@/lib/malfini/categoryConfig";
 import { compareNamesHu, PRODUCTS_CATEGORY_PARAM } from "@/lib/shop/productList";
@@ -60,11 +61,13 @@ async function resolveProductContext(
 
   if (searchParams.slug) {
     const product = await getProductBySlug(searchParams.slug);
-    if (!product || !getMockupConfig(product.mockupType)) return null;
+    if (!product || !isDesignableMockup(product.mockupType)) return null;
+    // Only sizes sold in the webshop (a photo product's order-form sizes are not).
+    const variants = product.variants.filter((v) => isShopSize(product.mockupType, v.size));
     const variant =
-      product.variants.find((v) => v.color === searchParams.color && v.size === searchParams.size) ??
-      product.variants.find((v) => v.color === searchParams.color) ??
-      product.variants[0];
+      variants.find((v) => v.color === searchParams.color && v.size === searchParams.size) ??
+      variants.find((v) => v.color === searchParams.color) ??
+      variants[0];
     const params = new URLSearchParams({ slug: product.slug });
     if (variant) {
       params.set("color", variant.color);

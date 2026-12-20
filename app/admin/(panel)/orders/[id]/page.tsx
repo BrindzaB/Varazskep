@@ -7,6 +7,8 @@ import PickupReadyAction from "@/components/admin/PickupReadyAction";
 import OrderPhoneEditor from "@/components/admin/OrderPhoneEditor";
 import { getOrderById, PII_ERASED_SENTINEL } from "@/lib/services/order";
 import { getDesignSvgSize, type CanvasJson } from "@/lib/services/design";
+import { photoProductionInfo, type PhotoProductionInfo } from "@/lib/orders/photoProduction";
+import { PHOTO_QUALITY_LABELS } from "@/lib/designer/photoQuality";
 import GdprEraseButton from "@/components/admin/GdprEraseButton";
 import { describeShipping, formatShippingCost } from "@/lib/shipping/display";
 import { getOrderLines, type OrderLine } from "@/lib/orders/lines";
@@ -28,25 +30,27 @@ interface DesignObject {
 }
 
 // Extracts URLs of customer-uploaded images from canvasJson.
-// Uploaded images are stored under the "uploads/" path prefix in the designs bucket.
+// Uploaded images are stored under the "uploads/" path prefix in the designs bucket. A large
+// image was shown on the canvas from a smaller display copy; the link is its original
+// (`_printSrc`), the file production needs.
 function extractCustomerUploadUrls(canvasJson: unknown): string[] {
   const json = canvasJson as { front?: unknown[]; back?: unknown[] };
   const seen = new Set<string>();
   const urls: string[] = [];
   for (const side of ["front", "back"] as const) {
     for (const obj of json[side] ?? []) {
-      const o = obj as { type?: string; src?: string };
+      const o = obj as { type?: string; src?: string; _printSrc?: unknown };
+      const url =
+        typeof o._printSrc === "string" && o._printSrc.includes("/uploads/")
+          ? o._printSrc
+          : o.src;
       // Fabric v7 serializes as "Image" (capital I); older versions used "image".
       // Normalise before comparing.
       const typeKey = (o.type ?? "").toLowerCase();
-      if (
-        typeKey === "image" &&
-        typeof o.src === "string" &&
-        o.src.includes("/uploads/")
-      ) {
-        if (!seen.has(o.src)) {
-          seen.add(o.src);
-          urls.push(o.src);
+      if (typeKey === "image" && typeof url === "string" && url.includes("/uploads/")) {
+        if (!seen.has(url)) {
+          seen.add(url);
+          urls.push(url);
         }
       }
     }
@@ -84,6 +88,63 @@ function CustomerUploadedImages({ canvasJson }: { canvasJson: unknown }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// cm with a decimal comma, as the shop writes sizes ("29,7").
+function formatCm(n: number): string {
+  return String(Math.round(n * 10) / 10).replace(".", ",");
+}
+
+const QUALITY_TEXT_CLASS = {
+  good: "text-green-700",
+  fair: "text-amber-700",
+  poor: "text-red-700",
+} as const;
+
+// Photo products (canvas print, puzzle): what production needs at a glance.
+function PhotoProductionCard({ info }: { info: PhotoProductionInfo }) {
+  const rows: [string, string][] = [
+    ["Termék", `${info.productLabel}, ${info.sizeKey}`],
+    ["Tájolás", info.orientationLabel],
+    [
+      info.wrapCm > 0 ? "Kész méret (elülső felület)" : "Kész méret",
+      `${formatCm(info.faceCm.width)} × ${formatCm(info.faceCm.height)} cm`,
+    ],
+  ];
+  if (info.wrapCm > 0) {
+    rows.push(
+      ["Áthajlás", `${formatCm(info.wrapCm)} cm minden oldalon`],
+      [
+        "Nyomtatott méret",
+        `${formatCm(info.printCm.width)} × ${formatCm(info.printCm.height)} cm`,
+      ]
+    );
+  }
+  if (info.pieces) rows.push(["Darabszám", `kb. ${info.pieces} db`]);
+
+  return (
+    <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5">
+      <h2 className="mb-3 text-sm font-semibold text-gray-700">Gyártási adatok</h2>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-gray-500">{label}</dt>
+            <dd className="text-gray-900">{value}</dd>
+          </div>
+        ))}
+        <dt className="text-gray-500">Képfelbontás</dt>
+        <dd className={info.quality ? QUALITY_TEXT_CLASS[info.quality] : "text-gray-900"}>
+          {info.minDpi === null || !info.quality
+            ? "Nincs feltöltött fotó"
+            : `${Math.round(info.minDpi)} DPI – ${PHOTO_QUALITY_LABELS[info.quality]}`}
+        </dd>
+      </dl>
+      <p className="mt-3 text-xs text-gray-500">
+        A nyomdai SVG a nyomtatott méretben készül, a vevő eredeti képével; a kép a
+        nyomtatott terület szélén van levágva.
+      </p>
     </div>
   );
 }
@@ -558,10 +619,13 @@ export default async function AdminOrderDetailPage({
       : null;
   // Each designed line with its stored design. Legacy orders keep theirs on the order.
   const designedLines = lines.flatMap((line) => {
-    const design =
-      order.items.find((item) => item.id === line.key)?.design ??
-      (line.key === order.id ? order.design : null);
-    return design?.canvasJson ? [{ line, design }] : [];
+    const item = order.items.find((i) => i.id === line.key);
+    const design = item?.design ?? (line.key === order.id ? order.design : null);
+    if (!design?.canvasJson) return [];
+    const photo = item?.variant
+      ? photoProductionInfo(item.variant.product.mockupType, item.variant.size, design.canvasJson)
+      : null;
+    return [{ line, design, photo }];
   });
 
   return (
@@ -795,8 +859,10 @@ export default async function AdminOrderDetailPage({
           </div>
         )}
 
-        {designedLines.map(({ line, design }) => (
+        {designedLines.map(({ line, design, photo }) => (
           <div key={design.id}>
+            {photo && <PhotoProductionCard info={photo} />}
+
             <DesignPreview
               orderId={order.id}
               designId={design.id}
