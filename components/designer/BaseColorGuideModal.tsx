@@ -101,8 +101,9 @@ export default function BaseColorGuideModal({ onClose }: { onClose: () => void }
         </div>
 
         <p id="base-guide-text" className="-mt-1 text-sm leading-relaxed text-charcoal sm:text-[15px]">
-          Sok mintánknak két változata van: egy világos és egy sötét termékekhez. Ha a minta
-          színe túl közel van a termék színéhez, nyomtatva szinte eltűnik.
+          Legtöbb mintánknak két változata van: egy a világos, és egy másik a sötét
+          termékekhez. Ha a minta színe túl közel van a termék színéhez, nyomtatva szinte
+          eltűnik.
         </p>
 
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
