@@ -108,7 +108,7 @@ export default function ClipartUploadForm({ existingCategories }: Props) {
           <p className="mt-1 text-xs text-gray-500">{darkFile.name}</p>
         )}
         <p className="mt-1 text-xs text-gray-400">
-          A tervezőben a „Sötét alap” nézetnél ez a verzió jelenik meg. Ha
+          A tervezőben a „Sötét termékre” állásnál ez a verzió jelenik meg. Ha
           üresen hagyod, a minta csak világos alapon lesz elérhető.
         </p>
       </div>
