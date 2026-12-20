@@ -13,6 +13,8 @@ import {
   useState,
 } from "react";
 import { cartItemToTracked } from "@/lib/analytics/items";
+import { BASE_GUIDE_SEEN_KEY, hasSeen, markSeen } from "@/lib/designer/designerGuide";
+import { useGuideStore } from "@/lib/designer/guideStore";
 import { trackAddToCart } from "@/lib/analytics/track";
 import {
   CANVAS_WIDTH,
@@ -90,6 +92,8 @@ export function ScaledCanvasWrapper({
       style={fill ? undefined : { height: canvasHeight * scale }}
     >
       <div
+        // The tour's "Vászon" step outlines the canvas as drawn (scaled).
+        data-tour="canvas"
         style={{
           transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale})`,
           transformOrigin: "top left",
@@ -244,8 +248,8 @@ export function insertClipart(
 }
 
 // The switches above the canvas: Elöl / Hátul where the product has two printable
-// sides, Világos / Sötét alap once a motif with a dark variant is on the design, and the
-// Előnézet toggle.
+// sides, Világos / Sötét termékre once a motif with a dark variant is on the design (with
+// an ⓘ that explains it), and the Előnézet toggle.
 export function StageSwitches({
   hasSides,
   side,
@@ -268,6 +272,15 @@ export function StageSwitches({
   // More switches before the preview toggle (photo products: the puzzle lines).
   extra?: ReactNode;
 }) {
+  // The explanation opens by itself the first time the switch appears — when a motif with
+  // two versions is first put on a design — unless the tour is on screen; then it waits.
+  const tourOpen = useGuideStore((s) => s.tourOpen);
+  useEffect(() => {
+    if (!hasDarkCliparts || tourOpen || hasSeen(BASE_GUIDE_SEEN_KEY)) return;
+    markSeen(BASE_GUIDE_SEEN_KEY);
+    useGuideStore.getState().openBaseGuide();
+  }, [hasDarkCliparts, tourOpen]);
+
   return (
     <>
       {hasSides ? (
@@ -285,20 +298,55 @@ export function StageSwitches({
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {hasDarkCliparts && (
-          <SegmentedSwitch
-            label="Minták változata"
-            value={showDark ? "dark" : "light"}
-            onChange={(v) => onDarkChange(v === "dark")}
-            options={[
-              { value: "light", label: "Világos alap" },
-              { value: "dark", label: "Sötét alap" },
-            ]}
-          />
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            <SegmentedSwitch
+              label="Minták változata"
+              value={showDark ? "dark" : "light"}
+              onChange={(v) => onDarkChange(v === "dark")}
+              options={[
+                {
+                  value: "light",
+                  label: "Világos termékre",
+                  icon: <ColorDot className="border-[1.5px] border-border-medium bg-white" />,
+                },
+                {
+                  value: "dark",
+                  label: "Sötét termékre",
+                  icon: <ColorDot className="bg-[#24282c]" />,
+                },
+              ]}
+            />
+            <button
+              type="button"
+              onClick={() => useGuideStore.getState().openBaseGuide()}
+              aria-label="Mit jelent a Világos / Sötét termékre kapcsoló?"
+              title="Mit jelent ez?"
+              className="grid h-9 w-9 flex-none place-items-center rounded-full bg-surface sm:h-[42px] sm:w-[42px] text-[#0b7fb6] transition-colors hover:bg-border-light"
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d="M12 10.5v6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                <circle cx="12" cy="7.4" r="1.3" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
         )}
         {extra}
         <PreviewToggle on={preview} onChange={onPreviewChange} />
       </div>
     </>
+  );
+}
+
+// The product-colour dot before the Világos / Sötét termékre labels, like the colour
+// swatches of the product card. Phones leave it out: the switch and its ⓘ must fit on one
+// line of the canvas card.
+function ColorDot({ className }: { className: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`box-border hidden h-3 w-3 flex-none rounded-full sm:block ${className}`}
+    />
   );
 }
 

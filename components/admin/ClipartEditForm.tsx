@@ -152,7 +152,7 @@ export default function ClipartEditForm({
         <p className="mt-1 text-xs text-gray-400">
           {darkFile
             ? `Új: ${darkFile.name}`
-            : "A tervező „Sötét alap” nézeténél ez jelenik meg."}
+            : "A tervező „Sötét termékre” állásánál ez jelenik meg."}
         </p>
         {hasDark && !darkFile && (
           <label className="mt-2 flex items-center gap-2 text-sm text-gray-600">
