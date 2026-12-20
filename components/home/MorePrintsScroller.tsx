@@ -1,42 +1,29 @@
 "use client";
 
 import { useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 
-/** A product the webshop sells, shown first and leading to its landing or category page. */
+/** A card of the row: a picture, a name and where it leads. */
 export interface AvailablePrint {
   href: string;
-  /** Its landing page's first picture (an admin upload) or a photo in /images. */
+  /** An admin upload (landing page or product picture) or a photo in /images. */
   image: string;
   label: string;
 }
 
-// Print products the shop makes but the webshop (and the order form) cannot take yet, so
-// the cards are marked "Hamarosan" and lead nowhere.
-const PRINTS = [
-  { src: "/images/Termekek_matrica.jpg", label: "Matrica" },
-  { src: "/images/Termekek_naptar.jpg", label: "Naptár" },
-  { src: "/images/Termekek_hutomagnes.jpg", label: "Hűtőmágnes" },
-  { src: "/images/Termekek_egerpad.jpg", label: "Egérpad" },
-  { src: "/images/Termekek_fotonyomtatas.jpg", label: "Fotónyomtatás" },
-  { src: "/images/Termekek_nyakpant.jpg", label: "Nyakpánt" },
-  { src: "/images/Termekek_sportmez.jpg", label: "Sportmez" },
-  { src: "/images/Termekek_munkaruha.jpg", label: "Munkaruha" },
-  { src: "/images/Termekek_Molino.jpg", label: "Molino" },
-  { src: "/images/Termekek_Nevjegykartya.jpg", label: "Névjegykártya" },
-  { src: "/images/Termekek_Plakat1.jpg", label: "Plakát" },
-  { src: "/images/Termekek_tabla.jpg", label: "Tábla" },
-];
-
+// available: products the webshop sells, shown first, leading to their landing or
+// category page. custom: order-form-only products (Admin → Termékek), marked
+// "Egyedi rendelés" and opening the order form with the product chosen.
 // bleed: on wide screens the row runs out to the window's right edge. The page must clip
 // horizontal overflow around it (overflow-x-clip), or 100vw would add a scrollbar.
 export default function MorePrintsScroller({
   available = [],
+  custom = [],
   bleed = false,
 }: {
   available?: AvailablePrint[];
+  custom?: AvailablePrint[];
   bleed?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -53,9 +40,12 @@ export default function MorePrintsScroller({
           <h2 className="text-2xl font-extrabold tracking-tight text-charcoal-dark sm:text-[2rem]">
             Mit nyomtatunk még?
           </h2>
-          <p className="mt-1 text-muted">
-            A „Hamarosan” jelölésű termékek rövidesen a webshopban is rendelhetők lesznek.
-          </p>
+          {custom.length > 0 && (
+            <p className="mt-1 text-muted">
+              Az „Egyedi rendelés” jelölésű termékeket a megrendelő lapon kérheted, az árat
+              veled egyeztetjük.
+            </p>
+          )}
         </div>
         <div className="hidden flex-none gap-2 sm:flex">
           <ArrowButton label="Előző termékek" onClick={() => scrollBy(-1)} flip />
@@ -68,7 +58,10 @@ export default function MorePrintsScroller({
           bleed ? "xl:mr-[calc(50%-50vw)]" : ""
         }`}
       >
-        {available.map((item) => (
+        {[
+          ...available.map((item) => ({ ...item, custom: false })),
+          ...custom.map((item) => ({ ...item, custom: true })),
+        ].map((item) => (
           <Link
             key={item.href}
             href={item.href}
@@ -83,21 +76,12 @@ export default function MorePrintsScroller({
                 loading="lazy"
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(.22,.61,.36,1)] group-hover:scale-[1.045] motion-reduce:transition-none"
               />
+              {item.custom && (
+                <CustomOrderBadge className="absolute left-2.5 top-2.5 text-[11px] shadow-[0_2px_8px_rgb(16_24_40/0.15)] 2xl:left-3 2xl:top-3 2xl:text-xs" />
+              )}
               <Caption>{item.label}</Caption>
             </div>
           </Link>
-        ))}
-        {PRINTS.map((item) => (
-          <div
-            key={item.label}
-            className={`w-[150px] flex-none snap-start overflow-hidden rounded-[22px] bg-white sm:w-[190px] 2xl:w-[240px] 2xl:rounded-[26px] ${CARD_SHADOW}`}
-          >
-            <div className="relative aspect-square">
-              <Image src={item.src} alt="" fill sizes="(min-width: 1536px) 240px, 190px" className="object-cover" />
-              <SoonBadge className="absolute left-2.5 top-2.5 text-[11px] shadow-[0_2px_8px_rgb(16_24_40/0.15)] 2xl:left-3 2xl:top-3 2xl:text-xs" />
-              <Caption>{item.label}</Caption>
-            </div>
-          </div>
         ))}
       </div>
     </section>
@@ -113,12 +97,12 @@ function Caption({ children }: { children: string }) {
   );
 }
 
-function SoonBadge({ className = "" }: { className?: string }) {
+function CustomOrderBadge({ className = "" }: { className?: string }) {
   return (
     <span
       className={`inline-flex items-center rounded-full bg-brand-violet px-2.5 py-1 font-bold uppercase leading-none tracking-wide text-white ${className}`}
     >
-      Hamarosan
+      Egyedi rendelés
     </span>
   );
 }

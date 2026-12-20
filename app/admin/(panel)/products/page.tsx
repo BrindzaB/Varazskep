@@ -26,7 +26,8 @@ export default async function AdminProductsPage() {
       getCategoryIcons(),
     ]);
 
-  // Every shown Malfini product and every local product can be made popular.
+  // Every shown Malfini product and every webshop local product can be made popular
+  // (an order-form-only product has no storefront card to put in the popular row).
   const popularOptions = [
     ...malfiniProducts.map((p) => ({
       value: popularKey({ source: "malfini", code: p.code }),
@@ -34,7 +35,7 @@ export default async function AdminProductsPage() {
       label: malfiniProductLabel(p),
     })),
     ...products
-      .filter((p) => p.active)
+      .filter((p) => p.active && !p.orderFormOnly)
       .map((p) => ({
         value: popularKey({ source: "local", productId: p.id }),
         tag: "saját",
@@ -96,7 +97,14 @@ export default async function AdminProductsPage() {
               <tbody className="divide-y divide-gray-100">
                 {products.map((product) => (
                   <tr key={product.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-3 font-medium text-gray-900">{product.name}</td>
+                    <td className="px-4 py-3 font-medium text-gray-900">
+                      {product.name}
+                      {product.orderFormOnly && (
+                        <span className="ml-2 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800">
+                          Csak megrendelő lap
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-600">{product.slug}</td>
                     <td className="px-4 py-3 text-gray-600">{product.category ?? "-"}</td>
                     <td className="px-4 py-3 text-gray-600">

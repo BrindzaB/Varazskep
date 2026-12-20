@@ -210,6 +210,15 @@ describe("resolveLocalVariantSale", () => {
     expect((await resolveLocalVariantSale("v1"))?.sellable).toBe(false);
   });
 
+  it("refuses every variant of an order-form-only product", async () => {
+    variant.findUnique.mockResolvedValue({
+      price: 3990,
+      size: "Egy méret",
+      product: { mockupType: null, orderFormOnly: true },
+    });
+    expect((await resolveLocalVariantSale("v1"))?.sellable).toBe(false);
+  });
+
   it("leaves mugs and undesignable products as they were", async () => {
     variant.findUnique.mockResolvedValue({ price: 3490, size: "330ml", product: { mockupType: "basic_mug" } });
     expect(await resolveLocalVariantSale("v1")).toEqual({

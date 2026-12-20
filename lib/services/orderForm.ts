@@ -8,7 +8,7 @@ import { getShownProductsByCodes } from "@/lib/malfini/catalog";
 import { malfiniSizeLabel, sortNomenclatures } from "@/lib/malfini/sizeOrder";
 import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import { malfiniCategoryLabel } from "@/lib/malfini/categoryConfig";
-import { getActiveProducts } from "@/lib/services/product";
+import { getOrderFormProducts } from "@/lib/services/product";
 import { getPopularProductKeys } from "@/lib/services/popular";
 import { orderByPopular, popularMalfiniCodes } from "@/lib/shop/popular";
 import {
@@ -26,12 +26,13 @@ import { sortLocalSizes } from "@/lib/shop/localSizes";
 /**
  * The products the order form offers: the Malfini products on the popular list (same
  * choice as the designer picker) and every active local product, popular ones first in
- * list order. Also the authority the submission is validated against.
+ * list order. Order-form-only products are local products too, so they come
+ * with them. Also the authority the submission is validated against.
  */
 export async function getOrderFormCatalog(): Promise<OrderFormProduct[]> {
   const [popularKeys, localProducts] = await Promise.all([
     getPopularProductKeys(),
-    getActiveProducts(),
+    getOrderFormProducts(),
   ]);
   const popularMalfini = await getShownProductsByCodes(popularMalfiniCodes(popularKeys));
 
@@ -83,6 +84,10 @@ export async function getOrderFormCatalog(): Promise<OrderFormProduct[]> {
         name: product.name,
         group: product.category ?? "Egyéb termékek",
         colors,
+        ...(product.orderFormOnly && {
+          optionLabel: "Típus",
+          optionHidden: colors.length === 1,
+        }),
       },
     ];
   });

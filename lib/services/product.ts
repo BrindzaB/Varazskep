@@ -9,9 +9,22 @@ export type ProductWithVariants = Awaited<
   ReturnType<typeof getActiveProducts>
 >[number];
 
+/**
+ * The local products the webshop sells: active and not order-form-only. Feeds the product
+ * list, product pages, landing pages, the designer picker and the sitemap.
+ */
 export async function getActiveProducts() {
+  return findActiveProducts({ orderFormOnly: false });
+}
+
+/** Every active local product, the order-form-only ones included (the order form). */
+export async function getOrderFormProducts() {
+  return findActiveProducts({});
+}
+
+function findActiveProducts(where: { orderFormOnly?: boolean }) {
   return prisma.product.findMany({
-    where: { active: true },
+    where: { active: true, ...where },
     include: {
       variants: {
         orderBy: { price: "asc" },
@@ -21,9 +34,22 @@ export async function getActiveProducts() {
   });
 }
 
+/**
+ * Active order-form-only products with a picture, oldest first: the "Egyedi rendelés"
+ * cards of the home page's "Mit nyomtatunk még?" row.
+ */
+export async function getOrderFormOnlyCards() {
+  return prisma.product.findMany({
+    where: { active: true, orderFormOnly: true, imageUrl: { not: null }, NOT: { imageUrl: "" } },
+    select: { id: true, name: true, imageUrl: true },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
+// Order-form-only products have no product page (and so no designer or /mintak link).
 export async function getProductBySlug(slug: string) {
   return prisma.product.findUnique({
-    where: { slug, active: true },
+    where: { slug, active: true, orderFormOnly: false },
     include: {
       variants: {
         orderBy: [{ color: "asc" }, { price: "asc" }],
@@ -56,6 +82,7 @@ export interface ProductInput {
   category: string | null;
   mockupType: string | null;
   active: boolean;
+  orderFormOnly: boolean;
 }
 
 // Distinct, non-empty storefront categories — used for the admin datalist.
@@ -151,7 +178,7 @@ export async function setProductGallery(id: string, images: string[]) {
 export interface VariantInput {
   color: string;
   size: string;
-  price: number; // HUF, integer
+  price: number; // HUF, integer; 0 = "árajánlat alapján" (order-form-only products only)
   stock: number; // integer >= 0
   weightGrams: number | null; // gross package weight; null → 500 g shipping fallback
 }
@@ -174,9 +201,11 @@ export function validateVariantInput(
   if (!color) return { ok: false, error: "A szín megadása kötelező." };
   if (!size) return { ok: false, error: "A méret megadása kötelező." };
 
+  // 0 is allowed here and refused by variantProblem() unless the product is
+  // order-form-only, where it means "árajánlat alapján".
   const price = Number(b.price);
-  if (!Number.isInteger(price) || price <= 0) {
-    return { ok: false, error: "Az ár pozitív egész szám legyen (Ft)." };
+  if (!Number.isInteger(price) || price < 0) {
+    return { ok: false, error: "Az ár nem negatív egész szám legyen (Ft)." };
   }
 
   const stockRaw = b.stock;
@@ -201,16 +230,30 @@ export function validateVariantInput(
 }
 
 /**
- * A photo product's variant sizes must be template sizes (A4, A3…): the designer, the
- * checkout and the production file look the size up there. Hungarian error, or null when
- * the size is fine or the product is not a photo product.
+ * Checks a validated variant against its product. Hungarian error, or null when fine:
+ * - a photo product's variant sizes must be template sizes (A4, A3…): the designer, the
+ *   checkout and the production file look the size up there;
+ * - a 0 Ft price ("árajánlat alapján") is only for order-form-only products, which are
+ *   never sold online. A webshop product at 0 Ft would be given away at the checkout.
  */
-export async function variantSizeProblem(productId: string, size: string): Promise<string | null> {
+export async function variantProblem(
+  productId: string,
+  input: Pick<VariantInput, "size" | "price">,
+): Promise<string | null> {
   const product = await prisma.product.findUnique({
     where: { id: productId },
-    select: { mockupType: true },
+    select: { mockupType: true, orderFormOnly: true },
   });
-  return photoVariantSizeProblem(product?.mockupType, size);
+  if (input.price === 0 && !product?.orderFormOnly) {
+    return "Az ár pozitív egész szám legyen (Ft). 0 Ft csak megrendelő lapos terméknél adható meg.";
+  }
+  return photoVariantSizeProblem(product?.mockupType, input.size);
+}
+
+/** True if the product has a 0 Ft ("árajánlat alapján") variant. */
+export async function hasQuotePricedVariant(productId: string): Promise<boolean> {
+  const count = await prisma.variant.count({ where: { productId, price: 0 } });
+  return count > 0;
 }
 
 export async function getVariantById(variantId: string) {
@@ -287,7 +330,7 @@ export async function deleteVariant(variantId: string) {
 
 export async function getAllProductSlugs() {
   const products = await prisma.product.findMany({
-    where: { active: true },
+    where: { active: true, orderFormOnly: false },
     select: { slug: true },
   });
   return products.map((p) => ({ slug: p.slug }));

@@ -19,6 +19,9 @@ model Product {
   // photo. The products have no front/back views like the Malfini garments.
   galleryImages String[]  @default([])
   active        Boolean   @default(true)
+  // Sold only through the order form (megrendelő lap): no product page, no designer, no
+  // checkout. For print work the shop quotes by hand (matrica, molinó, névjegykártya…).
+  orderFormOnly Boolean   @default(false)
   // Storefront category tab for local products (e.g. "Bögrék", "Párnák").
   // Admin-editable, independent of mockupType. null → shown only under "Összes".
   category      String?

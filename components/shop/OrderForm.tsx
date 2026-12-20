@@ -16,6 +16,8 @@ import {
 
 interface Props {
   products: OrderFormProduct[];
+  /** Chosen in the first line on arrival (a home page "Egyedi rendelés" card). */
+  initialProductKey?: string;
 }
 
 interface LineState {
@@ -47,9 +49,20 @@ const emptyLine = (): LineState => ({
   quantity: "",
 });
 
-// Order form (megrendelő lap): a quick request for larger, typically corporate orders.
-// No prices and no payment — the shop contacts the customer to agree the details.
-export default function OrderForm({ products }: Props) {
+// The line fields for a chosen product, preselecting colour and size where there is
+// only one choice.
+function productChoice(product: OrderFormProduct | undefined) {
+  const onlyColor = product?.colors.length === 1 ? product.colors[0] : undefined;
+  return {
+    productKey: product?.key ?? "",
+    colorName: onlyColor?.name ?? "",
+    ref: onlyColor?.sizes.length === 1 ? onlyColor.sizes[0].ref : "",
+  };
+}
+
+// Order form (megrendelő lap): a quick request for larger, typically corporate orders,
+// and the only way to order the order-form-only print products. No prices and no payment — the shop contacts the customer to agree the details.
+export default function OrderForm({ products, initialProductKey }: Props) {
   const [fields, setFields] = useState({
     name: "",
     email: "",
@@ -59,7 +72,10 @@ export default function OrderForm({ products }: Props) {
     gdprConsent: false,
     website: "", // honeypot
   });
-  const [lines, setLines] = useState<LineState[]>([emptyLine()]);
+  const [lines, setLines] = useState<LineState[]>(() => {
+    const initial = products.find((p) => p.key === initialProductKey);
+    return [initial ? { ...emptyLine(), ...productChoice(initial) } : emptyLine()];
+  });
   const [files, setFiles] = useState<FileState[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -185,7 +201,7 @@ export default function OrderForm({ products }: Props) {
         qty > ORDER_FORM_LIMITS.maxQuantity
       ) {
         e[`line-${line.id}`] =
-          "Válassz terméket, színt, méretet, és adj meg darabszámot.";
+          "Válassz terméket, változatot, méretet, és adj meg darabszámot.";
       }
     }
     if (files.some((f) => f.status === "uploading"))
@@ -325,9 +341,10 @@ export default function OrderForm({ products }: Props) {
           {/* Products */}
           <Section step={2} title="Termékek">
             <p className="-mt-2 mb-4 text-[13px] text-muted">
-              Válaszd ki a termékeket színnel, mérettel és darabszámmal. Több méret
-              vagy szín esetén adj hozzá új sort. Ha a kívánt termék nem szerepel a
-              listában, írd le a megrendelés szövegében.
+              Válaszd ki a termékeket színnel vagy típussal, mérettel és darabszámmal.
+              Több méret vagy szín esetén adj hozzá új sort. „Egyedi méret” esetén a
+              pontos méretet a megrendelés szövegében add meg. Ha a kívánt termék nem
+              szerepel a listában, írd le ugyanott.
             </p>
 
             <div className="grid gap-3">
@@ -359,26 +376,24 @@ export default function OrderForm({ products }: Props) {
                         </svg>
                       </button>
                     </div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
+                    <div
+                      className={`grid grid-cols-2 gap-3 ${
+                        product?.optionHidden
+                          ? "sm:grid-cols-[minmax(0,3.3fr)_minmax(0,1fr)_minmax(0,0.8fr)]"
+                          : "sm:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)]"
+                      }`}
+                    >
                       <div className="col-span-2 sm:col-span-1">
                         <FieldLabel small>Termék</FieldLabel>
                         <Select
                           value={line.productKey}
                           error={error}
-                          onChange={(value) => {
-                            const next = productOf(value);
+                          onChange={(value) =>
                             updateLine(line.id, {
+                              ...productChoice(productOf(value)),
                               productKey: value,
-                              // Preselect when there is only one choice.
-                              colorName:
-                                next?.colors.length === 1 ? next.colors[0].name : "",
-                              ref:
-                                next?.colors.length === 1 &&
-                                next.colors[0].sizes.length === 1
-                                  ? next.colors[0].sizes[0].ref
-                                  : "",
-                            });
-                          }}
+                            })
+                          }
                         >
                           <option value="">Válassz…</option>
                           {groups.map((group) => (
@@ -394,28 +409,31 @@ export default function OrderForm({ products }: Props) {
                           ))}
                         </Select>
                       </div>
-                      <div className="col-span-2 sm:col-span-1">
-                        <FieldLabel small>Szín</FieldLabel>
-                        <Select
-                          value={line.colorName}
-                          disabled={!product}
-                          error={error}
-                          onChange={(value) => {
-                            const next = product?.colors.find((c) => c.name === value);
-                            updateLine(line.id, {
-                              colorName: value,
-                              ref: next?.sizes.length === 1 ? next.sizes[0].ref : "",
-                            });
-                          }}
-                        >
-                          <option value="">Válassz…</option>
-                          {product?.colors.map((c) => (
-                            <option key={c.name} value={c.name}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
+                      {/* A single type ("Alap") is preselected and not shown. */}
+                      {!product?.optionHidden && (
+                        <div className="col-span-2 sm:col-span-1">
+                          <FieldLabel small>{product?.optionLabel ?? "Szín"}</FieldLabel>
+                          <Select
+                            value={line.colorName}
+                            disabled={!product}
+                            error={error}
+                            onChange={(value) => {
+                              const next = product?.colors.find((c) => c.name === value);
+                              updateLine(line.id, {
+                                colorName: value,
+                                ref: next?.sizes.length === 1 ? next.sizes[0].ref : "",
+                              });
+                            }}
+                          >
+                            <option value="">Válassz…</option>
+                            {product?.colors.map((c) => (
+                              <option key={c.name} value={c.name}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                      )}
                       <div>
                         <FieldLabel small>Méret</FieldLabel>
                         <Select
