@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { type DragEvent, type ReactNode, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import ClipartPicker from "./ClipartPicker";
+import BaseColorGuideModal from "./BaseColorGuideModal";
+import DesignerTour, { useTourAutoStart } from "./DesignerTour";
+import { useGuideStore } from "@/lib/designer/guideStore";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { formatHuf } from "@/lib/utils/format";
 
@@ -58,6 +61,11 @@ export default function DesignerWorkbench({
 }: DesignerWorkbenchProps) {
   const [tool, setTool] = useState<Tool | null>(null);
   const asideRef = useRef<HTMLElement>(null);
+  const tourOpen = useGuideStore((s) => s.tourOpen);
+  const baseGuideOpen = useGuideStore((s) => s.baseGuideOpen);
+  useTourAutoStart();
+  // Leaving the designer closes any guide, so none is open on the next visit.
+  useEffect(() => () => useGuideStore.getState().reset(), []);
 
   const toggle = (next: Tool) => {
     onToolUse?.();
@@ -72,23 +80,26 @@ export default function DesignerWorkbench({
         <nav
           aria-label="Tervezőeszközök"
           // Phones: a capsule kept in view just under the sticky site header (73px).
-          className={`sticky top-[81px] z-20 grid grid-cols-4 gap-1 self-start rounded-full bg-white p-1.5 lg:static lg:h-full lg:grid-cols-1 lg:content-start lg:gap-2 lg:rounded-none lg:border-r lg:border-border-light lg:px-2 lg:py-4 lg:shadow-none ${CARD_SHADOW}`}
+          className={`sticky top-[81px] z-20 grid grid-cols-5 gap-1 self-start rounded-full bg-white p-1.5 lg:static lg:h-full lg:grid-cols-1 lg:grid-rows-[repeat(4,auto)_1fr] lg:content-start lg:gap-2 lg:rounded-none lg:border-r lg:border-border-light lg:px-2 lg:py-4 lg:shadow-none ${CARD_SHADOW}`}
         >
-          <RailLink href={productPickerHref} label="Termék" icon={ICONS.bag} />
+          <RailLink href={productPickerHref} label="Termék" icon={ICONS.bag} tourId="product" />
           <RailButton
             label="Minta"
+            tourId="clip"
             icon={ICONS.clip}
             active={tool === "clip"}
             onClick={() => toggle("clip")}
           />
           <RailButton
             label="Kép"
+            tourId="img"
             icon={upload.isUploading ? ICONS.spinner : ICONS.img}
             active={tool === "img"}
             onClick={() => toggle("img")}
           />
           <RailButton
             label="Szöveg"
+            tourId="text"
             icon={ICONS.txt}
             active={false}
             onClick={() => {
@@ -97,6 +108,21 @@ export default function DesignerWorkbench({
               onAddText();
             }}
           />
+          {/* Restarts the tour; on desktop it sits at the bottom of the rail. */}
+          <button
+            type="button"
+            data-tour="help"
+            onClick={() => {
+              setTool(null);
+              useGuideStore.getState().openTour();
+            }}
+            className={`${RAIL_ITEM_CLASS} text-muted lg:self-end`}
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-full border-[1.5px] border-border-light bg-white text-base font-extrabold text-[#0b7fb6] transition-colors group-hover:border-brand-blue sm:h-11 sm:w-11 sm:text-lg">
+              ?
+            </span>
+            Súgó
+          </button>
         </nav>
 
         <section
@@ -164,11 +190,17 @@ export default function DesignerWorkbench({
 
         <aside
           ref={asideRef}
+          data-tour="options"
           className={`flex min-w-0 flex-col gap-5 rounded-3xl bg-white p-5 lg:h-full lg:overflow-y-auto lg:rounded-none lg:border-l lg:border-border-light lg:p-6 lg:shadow-none ${CARD_SHADOW}`}
         >
           {side}
         </aside>
       </div>
+
+      {tourOpen && <DesignerTour onClose={() => useGuideStore.getState().closeTour()} />}
+      {baseGuideOpen && (
+        <BaseColorGuideModal onClose={() => useGuideStore.getState().closeBaseGuide()} />
+      )}
     </div>
   );
 }
@@ -188,11 +220,14 @@ function railIconClass(active: boolean): string {
 
 function RailButton({
   label,
+  tourId,
   icon,
   active,
   onClick,
 }: {
   label: string;
+  // The tour step that points at this button (data-tour).
+  tourId: string;
   icon: ReactNode;
   active: boolean;
   onClick: () => void;
@@ -200,6 +235,7 @@ function RailButton({
   return (
     <button
       type="button"
+      data-tour={tourId}
       onClick={onClick}
       aria-pressed={active}
       className={`${RAIL_ITEM_CLASS} ${active ? "text-charcoal-dark" : "text-muted"}`}
@@ -210,9 +246,22 @@ function RailButton({
   );
 }
 
-function RailLink({ href, label, icon }: { href: string; label: string; icon: ReactNode }) {
+function RailLink({
+  href,
+  label,
+  icon,
+  tourId,
+}: {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  tourId: string;
+}) {
   return (
-    <Link href={href} title="Másik termék választása" className={`${RAIL_ITEM_CLASS} text-muted`}>
+    <Link
+      href={href}
+      data-tour={tourId}
+      title="Másik termék választása" className={`${RAIL_ITEM_CLASS} text-muted`}>
       <span className={railIconClass(false)}>{icon}</span>
       {label}
     </Link>
@@ -383,6 +432,7 @@ export function PreviewToggle({
   return (
     <button
       type="button"
+      data-tour="preview"
       onClick={() => onChange(!on)}
       aria-pressed={on}
       title={on ? "Vissza a szerkesztéshez" : "A termék megtekintése segédvonalak nélkül"}
@@ -398,14 +448,15 @@ export function PreviewToggle({
   );
 }
 
-// Capsule switch (Elöl / Hátul, Világos / Sötét alap), as on the product page photo.
+// Capsule switch (Elöl / Hátul, Világos / Sötét termékre), as on the product page photo.
 export function SegmentedSwitch<T extends string>({
   options,
   value,
   onChange,
   label,
 }: {
-  options: { value: T; label: string }[];
+  // icon: a small mark before the label (the Világos / Sötét termékre colour dots).
+  options: { value: T; label: string; icon?: ReactNode }[];
   value: T;
   onChange: (value: T) => void;
   label: string;
@@ -420,12 +471,16 @@ export function SegmentedSwitch<T extends string>({
             type="button"
             onClick={() => onChange(option.value)}
             aria-pressed={on}
-            className={`h-[34px] whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors ${
+            // With an icon (the colour dots) the segments are a little narrower on phones.
+            className={`inline-flex h-[34px] items-center gap-[7px] whitespace-nowrap rounded-full text-[13px] font-semibold transition-colors ${
+              option.icon ? "px-3 sm:px-4" : "px-4"
+            } ${
               on
                 ? "bg-white text-charcoal-dark shadow-[0_1px_2px_rgb(16_24_40/0.12)]"
                 : "text-muted hover:text-charcoal-dark"
             }`}
           >
+            {option.icon}
             {option.label}
           </button>
         );
