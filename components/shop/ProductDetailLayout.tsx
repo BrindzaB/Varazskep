@@ -407,6 +407,8 @@ export function DetailActions({
   addDisabled,
   designerHref,
   motifsHref,
+  designRequired = false,
+  designDisabled = false,
 }: {
   onAddToCart: () => void;
   addDisabled: boolean;
@@ -414,7 +416,35 @@ export function DetailActions({
   // The Minták page with this product, colour and size in context: a motif picked there
   // opens the designer on this product. Only for designable products.
   motifsHref?: string | null;
+  // Photo products (canvas print, puzzle) are only sold with the customer's picture: one
+  // "Kép feltöltése" button into the designer instead of Kosárba + Tervező megnyitása.
+  designRequired?: boolean;
+  // The chosen size cannot be ordered (out of stock): the button is shown but inactive.
+  designDisabled?: boolean;
 }) {
+  if (designRequired && designerHref) {
+    return (
+      <div className="mt-5">
+        {designDisabled ? (
+          <span
+            aria-disabled="true"
+            className={`${ACTION_CLASS} w-full cursor-not-allowed bg-brand-blue opacity-45`}
+          >
+            <UploadIcon />
+            Kép feltöltése
+          </span>
+        ) : (
+          <Link href={designerHref} className={`${ACTION_CLASS} w-full bg-brand-blue`}>
+            <UploadIcon />
+            Kép feltöltése
+          </Link>
+        )}
+        <p className="mt-2 text-[13px] text-muted">
+          A Tervezőben feltöltöd a fotódat, elrendezed, és onnan teszed a kosárba.
+        </p>
+      </div>
+    );
+  }
   return (
     <>
     <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
@@ -506,6 +536,21 @@ function CartIcon() {
       />
       <circle cx="9" cy="19.5" r="1.6" fill="currentColor" />
       <circle cx="17" cy="19.5" r="1.6" fill="currentColor" />
+    </svg>
+  );
+}
+
+function UploadIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] flex-none" aria-hidden="true">
+      <path
+        d="M12 15V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

@@ -176,3 +176,64 @@ export function computePrintFeeHuf(
   }
   return total;
 }
+
+// ── Photo products: printing included in the price ───────────────────────────
+//
+// Canvas prints and puzzles are sold with the image included in the variant price, so
+// there is no per-object fee and no A3 cap (an A2 canvas print is filled edge to edge).
+// The design still has to be checked before it is charged: it is what gets printed.
+
+// A saved print area may differ from the server's by floating-point noise only — both
+// come from templateGeometry(). One canvas pixel is far below any real mismatch: the
+// nearest other shape (A4 vs A2 canvas, portrait vs landscape) differs by tens of pixels.
+const PRINT_AREA_TOLERANCE_PX = 1;
+
+/**
+ * Why a photo product design cannot be ordered, or null if it can.
+ *
+ * - it must have at least one object, all on the front (photo products have one side);
+ * - every object needs readable geometry (same rule as the fee path);
+ * - it must have been made for this print area: the saved printAreaPx has to match the
+ *   server's geometry for the variant's size and the design's orientation. Otherwise an
+ *   edited cart line or a crafted request could pair a design with a size it was not
+ *   laid out for, and the print would come out cropped or stretched.
+ *
+ * Objects may extend beyond the print area (a photo filling a canvas is cropped at the
+ * edge), so neither the A3 cap nor the edges are checked.
+ */
+export function photoDesignProblem(
+  canvasJson: CanvasJson,
+  printArea: PrintArea,
+  printAreaCm: PrintSizeCm
+): string | null {
+  const front = Array.isArray(canvasJson.front) ? canvasJson.front : null;
+  const back = Array.isArray(canvasJson.back) ? canvasJson.back : [];
+  if (!front || front.length === 0) return "empty design";
+  if (back.length > 0) return "objects on the back side";
+
+  for (const obj of front) {
+    if (objectSizeCm(obj, printArea, printAreaCm) === null) {
+      return "unreadable object geometry";
+    }
+  }
+
+  const saved = canvasJson.printAreaPx;
+  if (!saved) return "no saved print area";
+  const expected = {
+    left: printArea.centerX - printArea.width / 2,
+    top: printArea.centerY - printArea.height / 2,
+    width: printArea.width,
+    height: printArea.height,
+  };
+  for (const key of ["left", "top", "width", "height"] as const) {
+    const value = saved[key];
+    if (
+      typeof value !== "number" ||
+      !Number.isFinite(value) ||
+      Math.abs(value - expected[key]) > PRINT_AREA_TOLERANCE_PX
+    ) {
+      return "print area does not match the size and orientation";
+    }
+  }
+  return null;
+}

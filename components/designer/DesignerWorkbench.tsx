@@ -320,6 +320,7 @@ export function DesignerCheckout({
   onAddToCart,
   isEditing = false,
   notice = null,
+  printIncluded = false,
 }: {
   productLabel: string;
   price: number | null;
@@ -330,8 +331,10 @@ export function DesignerCheckout({
   onAddToCart: () => void;
   // A cart line is being edited: the button updates that line instead of adding one.
   isEditing?: boolean;
-  // A note about the edit (the saved design could not be loaded).
+  // A note about the edit (the saved design could not be loaded), or what is missing.
   notice?: string | null;
+  // Photo products: the printing is part of the product price, not a fee of its own.
+  printIncluded?: boolean;
 }) {
   return (
     <div className="mt-auto grid gap-3 lg:sticky lg:-bottom-6 lg:-mx-6 lg:-mb-6 lg:bg-white lg:px-6 lg:pb-6 lg:pt-3">
@@ -343,7 +346,9 @@ export function DesignerCheckout({
           </div>
           <div className="flex justify-between gap-3">
             <span>Nyomtatás</span>
-            <span className="whitespace-nowrap">{printFee > 0 ? formatHuf(printFee) : "-"}</span>
+            <span className="whitespace-nowrap">
+              {printIncluded ? "Az árban" : printFee > 0 ? formatHuf(printFee) : "-"}
+            </span>
           </div>
           <div className="mt-0.5 flex items-baseline justify-between gap-3 border-t border-border-light pt-2 text-lg font-extrabold text-charcoal-dark">
             <span>Összesen</span>

@@ -4,6 +4,7 @@ import ProductForm from "@/components/admin/ProductForm";
 import VariantManager from "@/components/admin/VariantManager";
 import { getProductByIdAdmin, getProductCategories } from "@/lib/services/product";
 import { COLOR_MAP } from "@/lib/utils/colors";
+import { photoSizeOptions } from "@/lib/designer/photoTemplates";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,7 @@ export default async function EditProductPage({
               imageUrl: v.imageUrl,
             }))}
             colorSuggestions={Object.keys(COLOR_MAP)}
+            sizeOptions={photoSizeOptions(product.mockupType)}
           />
         </div>
       </main>

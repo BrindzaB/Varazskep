@@ -19,6 +19,9 @@ interface Props {
   // Known color names (from COLOR_MAP) offered as datalist suggestions so the
   // designer's colour-based mockup rendering keeps working.
   colorSuggestions: string[];
+  // Photo products (canvas print, puzzle): the only sizes allowed, with labels. Null for
+  // other products, whose sizes are free text.
+  sizeOptions?: { key: string; label: string }[] | null;
 }
 
 // Number fields are edited as strings so inputs can be cleared while typing.
@@ -67,11 +70,18 @@ interface VariantPayload {
 // Client-side mirror of the server validation, for immediate feedback.
 function parseRow(
   r: RowState,
+  sizeOptions: { key: string }[] | null,
 ): { ok: true; value: VariantPayload } | { ok: false; error: string } {
   const color = r.color.trim();
   const size = r.size.trim();
   if (!color) return { ok: false, error: "A szín megadása kötelező." };
   if (!size) return { ok: false, error: "A méret megadása kötelező." };
+  if (sizeOptions && !sizeOptions.some((o) => o.key === size)) {
+    return {
+      ok: false,
+      error: `Ennél a terméknél a méret csak ez lehet: ${sizeOptions.map((o) => o.key).join(", ")}.`,
+    };
+  }
 
   const price = Number(r.price);
   if (!Number.isInteger(price) || price <= 0) {
@@ -102,6 +112,7 @@ export default function VariantManager({
   productId,
   initialVariants,
   colorSuggestions,
+  sizeOptions = null,
 }: Props) {
   const [rows, setRows] = useState<Row[]>(() =>
     initialVariants.map((v) => ({
@@ -213,7 +224,7 @@ export default function VariantManager({
   async function saveRow(id: string) {
     const row = rows.find((r) => r.id === id);
     if (!row) return;
-    const parsed = parseRow(row.current);
+    const parsed = parseRow(row.current, sizeOptions);
     if (!parsed.ok) {
       setError(parsed.error);
       return;
@@ -269,7 +280,7 @@ export default function VariantManager({
   }
 
   async function addDraft() {
-    const parsed = parseRow(draft);
+    const parsed = parseRow(draft, sizeOptions);
     if (!parsed.ok) {
       setError(parsed.error);
       return;
@@ -344,6 +355,7 @@ export default function VariantManager({
                     </td>
                     <td className="py-2 pr-3">
                       <input
+                        list={sizeOptions ? "variant-size-suggestions" : undefined}
                         value={row.current.size}
                         onChange={(e) =>
                           updateRowField(row.id, "size", e.target.value)
@@ -432,9 +444,10 @@ export default function VariantManager({
           <div>
             <label className="mb-1 block text-xs text-gray-500">Méret</label>
             <input
+              list={sizeOptions ? "variant-size-suggestions" : undefined}
               value={draft.size}
               onChange={(e) => setDraft({ ...draft, size: e.target.value })}
-              placeholder="pl. M"
+              placeholder={sizeOptions ? `pl. ${sizeOptions[0]?.key ?? ""}` : "pl. M"}
               className={inputCls}
             />
           </div>
@@ -566,6 +579,29 @@ export default function VariantManager({
         színezhető termékeknél (pl. póló, bögre) használj a felkínált listából
         ismert színnevet. A súly üresen hagyva 500 g-mal számol a szállítás.
       </p>
+
+      {sizeOptions && (
+        <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
+          <p className="mb-1 font-medium text-gray-700">
+            Fotótermék: a méret csak a sablon egyik mérete lehet
+          </p>
+          <ul className="space-y-0.5">
+            {sizeOptions.map((o) => (
+              <li key={o.key}>{o.label}</li>
+            ))}
+          </ul>
+          <p className="mt-1">
+            A „csak megrendelő lap” méretek a webshopban és a tervezőben nem jelennek meg,
+            a megrendelő lapon választhatók.
+          </p>
+        </div>
+      )}
+
+      <datalist id="variant-size-suggestions">
+        {(sizeOptions ?? []).map((o) => (
+          <option key={o.key} value={o.key} label={o.label} />
+        ))}
+      </datalist>
 
       <datalist id="variant-color-suggestions">
         {colorSuggestions.map((c) => (

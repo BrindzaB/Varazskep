@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { photoVariantSizeProblem } from "@/lib/designer/photoTemplates";
 
 // Re-export formatting utils so callers that only need server-side data
 // can import everything from one place.
@@ -161,6 +162,19 @@ export function validateVariantInput(
   }
 
   return { ok: true, value: { color, size, price, stock, weightGrams } };
+}
+
+/**
+ * A photo product's variant sizes must be template sizes (A4, A3…): the designer, the
+ * checkout and the production file look the size up there. Hungarian error, or null when
+ * the size is fine or the product is not a photo product.
+ */
+export async function variantSizeProblem(productId: string, size: string): Promise<string | null> {
+  const product = await prisma.product.findUnique({
+    where: { id: productId },
+    select: { mockupType: true },
+  });
+  return photoVariantSizeProblem(product?.mockupType, size);
 }
 
 export async function getVariantById(variantId: string) {

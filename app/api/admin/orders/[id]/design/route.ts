@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
-import {
-  buildDesignSvg,
-  getDesignCanvasByOrderId,
-} from "@/lib/services/design";
+import { getDesignCanvasByOrderId } from "@/lib/services/design";
+import { buildProductionSvg } from "@/lib/services/productionSvg";
 
 // Serves the order's custom-design SVG for the admin preview, rebuilt on the fly from the
 // stored canvas. We serve it ourselves instead of linking the Supabase public URL because
@@ -25,12 +23,13 @@ export async function GET(
     return NextResponse.json({ error: "Missing designId" }, { status: 400 });
   }
 
-  const canvasJson = await getDesignCanvasByOrderId(params.id, designId);
-  if (!canvasJson) {
+  const design = await getDesignCanvasByOrderId(params.id, designId);
+  if (!design) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const svg = buildDesignSvg(canvasJson);
+  // The same file production gets: real size, the customer's original images.
+  const svg = await buildProductionSvg(design.canvasJson, design.ref);
   return new NextResponse(svg, {
     status: 200,
     headers: {

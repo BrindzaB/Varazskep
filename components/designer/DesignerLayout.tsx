@@ -1,34 +1,28 @@
 "use client";
 
-import {
-  type ChangeEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { cartItemToTracked, localItemId, malfiniItemId } from "@/lib/analytics/items";
-import { trackAddToCart, trackDesignerOpen } from "@/lib/analytics/track";
+import { localItemId, malfiniItemId } from "@/lib/analytics/items";
+import { trackDesignerOpen } from "@/lib/analytics/track";
 import { useTrackOnce } from "@/lib/analytics/useTrackOnce";
-import DesignerCanvas, {
-  CANVAS_WIDTH,
-  CANVAS_HEIGHT,
-  type DesignerCanvasRef,
-  type SavedDesign,
-} from "./DesignerCanvas";
+import DesignerCanvas, { type DesignerCanvasRef } from "./DesignerCanvas";
 import DesignerWorkbench, {
   DesignerCheckout,
   DesignerProductHeader,
-  PreviewToggle,
-  SegmentedSwitch,
-  type WorkbenchUpload,
 } from "./DesignerWorkbench";
-import TextToolbar, {
-  DEFAULT_TEXT_FONT,
-  DEFAULT_TEXT_COLOR,
-} from "./TextToolbar";
+import PhotoDesignerLayout from "./PhotoDesignerLayout";
+import {
+  SAVE_ERROR,
+  ScaledCanvasWrapper,
+  StageSwitches,
+  insertClipart,
+  productPickerHref,
+  saveDesign,
+  useActiveText,
+  useCartLineEdit,
+  useImageUpload,
+  type InitialClipart,
+} from "./designerShared";
 import {
   OPTION_ASIDE_CLASS,
   OptionLabel,
@@ -39,6 +33,8 @@ import {
 import type { PrintFees } from "@/lib/pricing/printFee";
 import { COLOR_MAP } from "@/lib/utils/colors";
 import { getMockupConfig } from "@/lib/designer/mockupConfig";
+import { isPhotoProduct } from "@/lib/designer/photoTemplates";
+import { sortLocalSizes } from "@/lib/shop/localSizes";
 import { templateGeometry } from "@/lib/designer/templates";
 import { buildColoredDataUrl } from "@/lib/designer/colorUtils";
 import {
@@ -47,7 +43,6 @@ import {
 } from "@/lib/malfini/categoryConfig";
 import { GENDER_LABELS } from "@/lib/malfini/genderLabels";
 import { malfiniSizeLabel, sortNomenclatures } from "@/lib/malfini/sizeOrder";
-import { useCartStore, type CartItem } from "@/lib/cart/cartStore";
 import type { ProductWithVariants } from "@/lib/services/product";
 import type {
   MalfiniProduct,
@@ -55,298 +50,11 @@ import type {
   MalfiniNomenclature,
 } from "@/lib/malfini/types";
 
-// ── Canvas scaling wrapper ────────────────────────────────────────────────────
-// Phones and tablets: shrinks the canvas to the container's width (never above 1:1).
-// Desktop (lg+, the full-window workbench): the wrapper fills the stage and the canvas is
-// scaled to fit both its width and height, up to MAX_CANVAS_SCALE. Only the on-screen
-// size changes: the canvas keeps its 500px coordinates, and DesignerCanvas renders at a
-// higher pixel ratio so the enlarged view stays sharp.
-// Uses ResizeObserver so it reacts to layout changes without a window resize listener.
-const MAX_CANVAS_SCALE = 2;
-const FILL_QUERY = "(min-width: 1024px)";
-
-function ScaledCanvasWrapper({
-  children,
-  canvasHeight = CANVAS_HEIGHT,
-}: {
-  children: ReactNode;
-  canvasHeight?: number;
-}) {
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ width: CANVAS_WIDTH, height: canvasHeight });
-  const [fill, setFill] = useState(false);
-
-  useEffect(() => {
-    const el = wrapperRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      setBox({ width: entry.contentRect.width, height: entry.contentRect.height });
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const media = window.matchMedia(FILL_QUERY);
-    const update = () => setFill(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  const scale = fill
-    ? Math.max(
-        0.1,
-        Math.min(box.width / CANVAS_WIDTH, box.height / canvasHeight, MAX_CANVAS_SCALE),
-      )
-    : Math.min(1, box.width / CANVAS_WIDTH);
-  // margin: auto doesn't center an element wider than its container — compute the
-  // offsets explicitly so the scaled canvas is always perfectly centered.
-  const offsetX = (box.width - CANVAS_WIDTH * scale) / 2;
-  const offsetY = fill ? Math.max(0, (box.height - canvasHeight * scale) / 2) : 0;
-
-  return (
-    <div
-      ref={wrapperRef}
-      className={fill ? "absolute inset-x-0 inset-y-4 overflow-hidden" : "w-full overflow-hidden"}
-      style={fill ? undefined : { height: canvasHeight * scale }}
-    >
-      <div
-        style={{
-          transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale})`,
-          transformOrigin: "top left",
-          width: CANVAS_WIDTH,
-        }}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
-// ── Shared designer behaviour ─────────────────────────────────────────────────
-// Everything both product sources do the same way: image upload, design saving,
-// clipart insertion and the controls around the canvas.
-
-// Uploads a customer image (picked or dropped) and places it on the canvas.
-function useImageUpload(
-  canvasRef: RefObject<DesignerCanvasRef | null>
-): WorkbenchUpload & { fileInput: ReactNode } {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function uploadFile(file: File): Promise<boolean> {
-    setIsUploading(true);
-    setError(null);
-
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/designs/upload", {
-        method: "POST",
-        body: formData,
-      });
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error ?? "Upload failed");
-      }
-      const { url } = (await res.json()) as { url: string };
-      await canvasRef.current?.addImage(url);
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "A feltöltés sikertelen.");
-      return false;
-    } finally {
-      setIsUploading(false);
-    }
-  }
-
-  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    // Reset input so the same file can be re-selected if needed
-    e.target.value = "";
-    if (file) void uploadFile(file);
-  }
-
-  const fileInput = (
-    <input
-      ref={fileInputRef}
-      type="file"
-      accept="image/png,image/jpeg,image/webp"
-      className="hidden"
-      onChange={handleFileChange}
-    />
-  );
-
-  return {
-    isUploading,
-    error,
-    pick: () => fileInputRef.current?.click(),
-    uploadFile,
-    fileInput,
-  };
-}
-
-// Saves the canvas (both sides + preview image) and returns the design's id and the
-// URL of its preview image — the picture the cart shows (null if none could be made).
-// `mockups` is each side's mockup image, for drawing the side that is not on screen.
-// Editing a cart line (`editDesignId`) overwrites that design instead of adding one; the
-// server answers with a new id if it could not (the design was ordered or expired).
-async function saveDesign(
-  canvasRef: RefObject<DesignerCanvasRef | null>,
-  mockups: Record<"front" | "back", string>,
-  editDesignId: string | undefined
-): Promise<{ id: string; previewUrl: string | null }> {
-  const canvasData = canvasRef.current?.getCanvasJson() ?? {
-    front: [],
-    back: [],
-  };
-  const previewDataUrl =
-    (await canvasRef.current?.getPreviewDataUrl(mockups)) ?? null;
-  const res = await fetch(
-    editDesignId ? `/api/designs/${encodeURIComponent(editDesignId)}` : "/api/designs",
-    {
-      method: editDesignId ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ canvasJson: canvasData, previewDataUrl }),
-    }
-  );
-  if (!res.ok) throw new Error("Design save failed");
-  return (await res.json()) as { id: string; previewUrl: string | null };
-}
-
-// Inserts a clipart in whichever variant the light/dark toggle currently shows, so a newly
-// added motif matches the active mode. Falls back to the light variant when the clipart has
-// no dark version.
-function insertClipart(
-  canvasRef: RefObject<DesignerCanvasRef | null>,
-  showDark: boolean,
-  svgUrl: string,
-  darkSvgUrl: string | null
-) {
-  const displayUrl = showDark && darkSvgUrl ? darkSvgUrl : svgUrl;
-  canvasRef.current?.addClipart(displayUrl, svgUrl, darkSvgUrl);
-}
-
-// The switches above the canvas: Elöl / Hátul where the product has two printable
-// sides, Világos / Sötét alap once a motif with a dark variant is on the design, and the
-// Előnézet toggle.
-function StageSwitches({
-  hasSides,
-  side,
-  onSideChange,
-  hasDarkCliparts,
-  showDark,
-  onDarkChange,
-  preview,
-  onPreviewChange,
-}: {
-  hasSides: boolean;
-  side: "front" | "back";
-  onSideChange: (side: "front" | "back") => void;
-  hasDarkCliparts: boolean;
-  showDark: boolean;
-  onDarkChange: (dark: boolean) => void;
-  preview: boolean;
-  onPreviewChange: (preview: boolean) => void;
-}) {
-  return (
-    <>
-      {hasSides ? (
-        <SegmentedSwitch
-          label="Oldal"
-          value={side}
-          onChange={onSideChange}
-          options={[
-            { value: "front", label: "Elöl" },
-            { value: "back", label: "Hátul" },
-          ]}
-        />
-      ) : (
-        <span />
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {hasDarkCliparts && (
-          <SegmentedSwitch
-            label="Minták változata"
-            value={showDark ? "dark" : "light"}
-            onChange={(v) => onDarkChange(v === "dark")}
-            options={[
-              { value: "light", label: "Világos alap" },
-              { value: "dark", label: "Sötét alap" },
-            ]}
-          />
-        )}
-        <PreviewToggle on={preview} onChange={onPreviewChange} />
-      </div>
-    </>
-  );
-}
-
-const SAVE_ERROR = "Hiba történt a mentés során. Kérem, próbálja újra.";
-
-const EDIT_LOAD_ERROR =
-  "A korábbi terv már nem tölthető be. Tervezd meg újra – mentéskor a kosárban lévő tétel frissül.";
-
-// Editing a cart line (/designer?design=<id>, from the cart): loads the saved design onto
-// the canvas once it is ready, and on save puts the result in place of that line.
-function useCartLineEdit(
-  canvasRef: RefObject<DesignerCanvasRef | null>,
-  editDesignId: string | undefined,
-  onShowsDark: (dark: boolean) => void
-) {
-  const [notice, setNotice] = useState<string | null>(null);
-
-  async function load() {
-    if (!editDesignId) return;
-    try {
-      const res = await fetch(`/api/designs/${encodeURIComponent(editDesignId)}`);
-      if (!res.ok) throw new Error(`Design load failed: ${res.status}`);
-      const { canvasJson } = (await res.json()) as { canvasJson: SavedDesign };
-      const loaded = await canvasRef.current?.loadDesign(canvasJson);
-      if (loaded?.showsDark) onShowsDark(true);
-    } catch (err) {
-      console.error(err);
-      setNotice(EDIT_LOAD_ERROR);
-    }
-  }
-
-  // The edited line keeps its place and quantity in the cart; if it was removed
-  // meanwhile, the design goes in as a new line.
-  function commit(item: Omit<CartItem, "quantity">) {
-    const cart = useCartStore.getState();
-    if (editDesignId && cart.items.some((i) => i.designId === editDesignId)) {
-      // Same line, new design: not a new add to cart.
-      cart.replaceItem(editDesignId, item);
-    } else {
-      cart.addItem(item);
-      trackAddToCart(cartItemToTracked(item));
-    }
-  }
-
-  return { load, commit, notice, isEditing: Boolean(editDesignId) };
-}
-
-// A motif chosen on the Minták page (/designer?clipart=<id>): it is on the canvas when the
-// designer opens, and changing the product keeps it chosen.
-export interface InitialClipart {
-  id: string;
-  svgUrl: string;
-  darkSvgUrl: string | null;
-}
-
-// Where "Csere" and the rail's Termék button lead: the product chooser, still carrying the
-// motif the design was started from, so swapping the product does not lose it.
-function productPickerHref(initialClipart: InitialClipart | undefined): string {
-  return initialClipart
-    ? `/designer?clipart=${encodeURIComponent(initialClipart.id)}`
-    : "/designer";
-}
+export type { InitialClipart };
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
-type LocalProps = {
+export type LocalProps = {
   source: "local";
   product: ProductWithVariants;
   initialColor: string;
@@ -375,49 +83,12 @@ type DesignerLayoutProps = LocalProps | MalfiniProps;
 
 export default function DesignerLayout(props: DesignerLayoutProps) {
   if (props.source === "malfini") return <MalfiniDesignerLayout {...props} />;
+  // Canvas prints and puzzles: a size and orientation of their own, no colour.
+  if (isPhotoProduct(props.product.mockupType)) return <PhotoDesignerLayout {...props} />;
   return <LocalDesignerLayout {...props} />;
 }
 
-// Font/colour of the selected text object, mirrored from the canvas for the toolbar.
-function useActiveText(canvasRef: RefObject<DesignerCanvasRef | null>) {
-  const [isTextSelected, setIsTextSelected] = useState(false);
-  const [activeFont, setActiveFont] = useState<string>(DEFAULT_TEXT_FONT);
-  const [activeColor, setActiveColor] = useState<string>(DEFAULT_TEXT_COLOR);
-
-  function handleActiveTextChange(
-    isText: boolean,
-    font: string,
-    color: string
-  ) {
-    setIsTextSelected(isText);
-    if (isText) {
-      setActiveFont(font);
-      setActiveColor(color);
-    }
-  }
-
-  const toolbar = isTextSelected ? (
-    <TextToolbar
-      currentFont={activeFont}
-      currentColor={activeColor}
-      onFontChange={(f) => {
-        setActiveFont(f);
-        canvasRef.current?.setTextFont(f);
-      }}
-      onColorChange={(c) => {
-        setActiveColor(c);
-        canvasRef.current?.setTextColor(c);
-      }}
-      onDelete={() => canvasRef.current?.deleteActive()}
-    />
-  ) : null;
-
-  return { handleActiveTextChange, toolbar };
-}
-
 // ── Local mode ────────────────────────────────────────────────────────────────
-
-const LOCAL_SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
 function LocalDesignerLayout({
   product,
@@ -453,10 +124,10 @@ function LocalDesignerLayout({
   const [showDark, setShowDark] = useState(false);
   const [preview, setPreview] = useState(false);
 
-  const sizesForColor = product.variants
-    .filter((v) => v.color === shirtColorName)
-    .map((v) => v.size)
-    .sort((a, b) => LOCAL_SIZE_ORDER.indexOf(a) - LOCAL_SIZE_ORDER.indexOf(b));
+  const sizesForColor = sortLocalSizes(
+    product.variants.filter((v) => v.color === shirtColorName).map((v) => v.size),
+    product.mockupType
+  );
 
   const [selectedSize, setSelectedSize] = useState(initialSize);
 

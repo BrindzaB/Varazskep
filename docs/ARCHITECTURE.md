@@ -41,7 +41,7 @@ varazskep/
 │   ├── admin/                           # Admin panel (JWT cookie, see § Admin Panel)
 │   ├── api/
 │   │   ├── stripe/checkout · stripe/webhook
-│   │   ├── designs (POST: Design + preview PNG) · designs/upload (customer image)
+│   │   ├── designs (POST: Design + preview PNG) · designs/upload-url (signed URLs for a customer image)
 │   │   ├── clipart (GET, force-dynamic)
 │   │   ├── shipping/quote · kvikk/webhook
 │   │   ├── order-form · order-form/upload-url
@@ -144,7 +144,7 @@ Deleting an `Order` row does **not** cascade to `Design` or Storage — the FK i
 | `products` | product / per-colour photos | Admin product upload | Permanent |
 | `designs` | `{designId}.svg` | Stripe webhook (SVG export) | 45 days |
 | `designs` | `{designId}-preview.png` | `POST /api/designs` (canvas snapshot) | 45 days |
-| `designs` | `uploads/{uuid}.{ext}` | `POST /api/designs/upload` | 45 days |
+| `designs` | `uploads/{uuid}.{ext}` + `uploads/{uuid}-display.{ext}` | browser, via `POST /api/designs/upload-url` | 45 days |
 | `order-files` (private) | `{yyyy-mm}/{uuid}.{ext}` | Browser, via signed upload URL from `POST /api/order-form/upload-url` | None set |
 
 Bucket names come from env vars with these defaults (`lib/supabase.ts`).
@@ -398,6 +398,37 @@ the photo loads directly and only the preview is skipped.
 
 `DesignerCanvas` receives a single `imageUrl: string` prop — the parent (`DesignerLayout`) computes the correct URL regardless of source.
 
+### Photo products (canvas print, puzzle)
+
+Local products whose `mockupType` is `canvas_print` or `puzzle`. They are **not** in
+`MOCKUP_CONFIG` (`getMockupConfig()` is null for them on purpose): the print area depends on
+the chosen size and orientation, so `lib/designer/photoTemplates.ts` builds the template —
+`photoTemplate(mockupType, variant.size, orientation)`. `isDesignableMockup()` (mockupConfig)
+is the gate for "has a designer" (designer page, product chooser, Minták page).
+
+- **Sizes** are the variant's `size`, which must be a template key (`PHOTO_PRODUCTS`): canvas
+  A4–A0, puzzle A6/A4/A3/A3+. The admin variant editor and the variant API refuse any other
+  (`photoVariantSizeProblem`). Each size has a `channel`: canvas A1/A0 and puzzle A3+ are
+  `orderForm` — kept as variants for the order form, but **`isShopSize()` hides them** from the
+  product page, the designer and the Minták page, and the checkout refuses them.
+- **Geometry:** print area = face + `wrapCm` (canvas 3 cm wrap round the frame) on every side;
+  the puzzle has a 1 cm `safeCm` margin and a piece grid (`puzzleGrid`). The mockup is a
+  generated SVG (`photoMockupDataUrl`). The canvas is 500 × 600 (portrait) or 500 × 420
+  (landscape). The **orientation** is saved in the design (`canvasJson.orientation`).
+- **Designer:** `PhotoDesignerLayout` (size, orientation, Kitöltés / Teljes kép, print quality
+  badge — `lib/designer/photoQuality.ts`, ≥150 DPI jó, ≥100 elfogadható). `DesignerCanvas`
+  photo mode: no A3 cap and no per-object fee; pictures may overhang the print area (cropped
+  at its edge, the overhang shown faintly while selected, the centre kept on the product);
+  the first upload fills the product; wrap band / safe margin / puzzle cut guides
+  (`lib/designer/photoGuides.ts`, never saved or printed); a 3D-ish preview. Changing size or
+  orientation mounts a new canvas and lays the design out again (`loadDesign`).
+- **Price:** printing is in the variant price (`printFee: "included"`). The checkout prices
+  the variant only, after `photoDesignProblem()` confirms the design was made for exactly this
+  size and orientation; a photo product line needs a design.
+- **Storefront:** the product page offers the webshop sizes with cm (and pieces), a line to
+  the order form for the larger sizes, and **"Kép feltöltése"** (into the designer) instead of
+  Kosárba — the picture is the product.
+
 ### URL params
 
 | Mode | URL format |
@@ -412,14 +443,31 @@ the photo loads directly and only the preview is skipped.
 ### Saved design artefacts
 - `Design.canvasJson` — the source of truth; the checkout re-prices from it.
 - `Design.previewUrl` — PNG of mockup + design as the customer saw it, captured at add to cart.
-- `Design.svgUrl` — print SVG exported by the webhook (`lib/services/design.ts`).
+- `Design.svgUrl` — print SVG exported by the webhook (`exportDesignSvg`,
+  `lib/services/productionSvg.ts`). The ordered product's print area is resolved as the
+  checkout does (`resolvePrintArea`), so the SVG states its real size in mm (viewBox in
+  canvas px); objects are cropped at the print area (a photo product's picture overhangs
+  it); each customer image links its original upload (`_printSrc`, accepted only for our
+  own `uploads/` files — `printSourceOf`), not the display copy. The admin preview route
+  serves the same file.
+- Photo products: the checkout writes the design's orientation into the line's size
+  ("A3 · Fekvő"), so emails, the order page and the admin show it; the admin order page adds
+  a production card (finished / printed size, wrap, pieces, lowest photo DPI —
+  `lib/orders/photoProduction.ts`).
 - The admin order page shows the preview (with an open-in-new-tab link), the SVG
   (`/api/admin/orders/[id]/design`) and every customer upload.
 
 ### Customer image upload
-PNG/JPG/WebP ≤ 10 MB via the designer's image tool → `POST /api/designs/upload` (no auth;
-MIME + size validated) → `designs` bucket `uploads/{uuid}.{ext}` → public URL →
-`addImage(url)`; the URL is embedded in the canvas JSON. The admin order detail finds image
+PNG/JPG/WebP ≤ 25 MB via the designer's image tool. The browser prepares the files
+(`lib/designer/prepareUpload.ts`): the **print file** is the original, or an upright JPEG
+re-encode when a JPEG carries an EXIF orientation tag; a **display copy** (≤ 2500 px) is made
+when the image is larger. `POST /api/designs/upload-url` (no auth, rate-limited, MIME + size
+validated by `lib/designer/uploadRules.ts`) returns signed upload URLs; the browser uploads
+straight to the `designs` bucket (`uploads/{uuid}.{ext}`, `uploads/{uuid}-display.{ext}`) —
+a serverless function cannot take a body over ~4.5 MB. The canvas shows the display copy
+(`addImage(displayUrl, { printSrc, width, height })`) and saves `_printSrc`, `_srcW`,
+`_srcH` with the object; the print resolution (photo products' quality badge) is measured
+against `_srcW`. The bucket's own file size limit must allow 25 MB. The admin order detail finds image
 objects whose `src` contains `/uploads/` and links them. Detection uses
 `(o.type ?? "").toLowerCase() === "image"` — Fabric v7 serializes `"Image"` with a capital I.
 
@@ -553,7 +601,7 @@ Every customer-facing product price resolves through `lib/pricing/`.
 | `lib/pricing/settings.ts` | `PricingSetting` key/value table: árrés %, VAT %, product + shipping price endings, EUR rate, print fees. Missing rows fall back to `PRICING_DEFAULTS`, so an empty table prices correctly. |
 | `lib/pricing/printFee.ts` | Pure: per-object print fee from the design geometry + the 10×10 / A4 / A3 tiers and the A3 cap. Shared by the designer and the checkout. |
 | `lib/pricing/overrides.ts` | `PriceOverride` table: manual per-SKU prices, top of the resolution chain. Sparse — clearing one is a delete. |
-| `lib/pricing/resolve.ts` | The entry point. `getMalfiniPriceMap(skus)` (storefront), `getMalfiniPriceDetails(skus)` (admin), `resolveLocalVariantPrice(id)` + `resolvePrintFeeHuf(ref)` (checkout). |
+| `lib/pricing/resolve.ts` | The entry point. `getMalfiniPriceMap(skus)` (storefront), `getMalfiniPriceDetails(skus)` (admin), `resolveLocalVariantSale(id)` + `resolvePrintFeeHuf(ref)` (checkout). |
 
 **Terminology — "árrés" means markup on cost.** The difference between the net selling
 price and the purchase price, as a percentage *of the purchase price*. 1200 Ft cost at 30%
@@ -609,6 +657,9 @@ cm, A4 (21 × 29.7) or A3 (29.7 × 42) — **in either orientation** (a wide log
 across an A4 sheet is A4). Dimensions are compared, not areas: area would leave a long,
 thin line of text in the cheap tier forever. All three fees are admin-editable
 (`printFeeSmallHuf` / `printFeeA4Huf` / `printFeeA3Huf`, default 2000 / 3000 / 3500).
+
+Photo products (canvas print, puzzle) have no print fee and no A3 cap: the printing is in
+the variant price (see § Photo products).
 
 **Nothing is printed larger than A3.** The designer caps every object at A3 (corner drag,
 upload, typing) and also keeps typed text inside the print area; the checkout rejects a

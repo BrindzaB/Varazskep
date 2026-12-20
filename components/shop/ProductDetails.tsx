@@ -9,6 +9,10 @@ import { trackAddToCart, trackViewItem } from "@/lib/analytics/track";
 import { useTrackOnce } from "@/lib/analytics/useTrackOnce";
 import type { ProductWithVariants } from "@/lib/services/product";
 import { productsCategoryHref } from "@/lib/shop/productList";
+import { sortLocalSizes } from "@/lib/shop/localSizes";
+import { getPhotoProduct, isShopSize } from "@/lib/designer/photoTemplates";
+import { photoSizeDetail } from "@/lib/designer/photoQuality";
+import Link from "next/link";
 import ProductDetailLayout, {
   DETAIL_FACTS,
   DetailActions,
@@ -25,15 +29,9 @@ function processNoun(category: string | null): string {
   const c = (category ?? "").toLowerCase();
   if (c.startsWith("bögr")) return "bögréd";
   if (c.startsWith("párn")) return "párnád";
+  if (c.startsWith("vászonk")) return "vászonképed";
+  if (c.startsWith("puzzle")) return "puzzle-öd";
   return "terméked";
-}
-
-const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
-
-function sortSizes(sizes: string[]): string[] {
-  return [...sizes].sort(
-    (a, b) => SIZE_ORDER.indexOf(a) - SIZE_ORDER.indexOf(b),
-  );
 }
 
 interface ProductDetailsProps {
@@ -49,7 +47,17 @@ export default function ProductDetails({
   colorImages,
   popular = false,
 }: ProductDetailsProps) {
-  const { variants } = product;
+  // Photo products (canvas print, puzzle): sold with the customer's picture only, and only
+  // in the webshop sizes — the order-form-only ones (canvas A1/A0, puzzle A3+) are not
+  // offered here (the designer and the checkout refuse them too).
+  const photo = getPhotoProduct(product.mockupType);
+  const variants = product.variants.filter((v) => isShopSize(product.mockupType, v.size));
+  const orderFormSizes = photo
+    ? photo.sizes
+        .filter((s) => s.channel === "orderForm")
+        .filter((s) => product.variants.some((v) => v.size === s.key))
+        .map((s) => s.key)
+    : [];
   const addItem = useCartStore((state) => state.addItem);
   const router = useRouter();
 
@@ -62,8 +70,9 @@ export default function ProductDetails({
   );
 
   // Sizes available for the selected color, always in S→XXL order
-  const sizesForColor = sortSizes(
+  const sizesForColor = sortLocalSizes(
     variants.filter((v) => v.color === selectedColor).map((v) => v.size),
+    product.mockupType,
   );
 
   const [selectedSize, setSelectedSize] = useState(sizesForColor[0] ?? "");
@@ -87,6 +96,7 @@ export default function ProductDetails({
 
   // A single size (a mug) is no choice: no size note next to the price or the stock.
   const sizeLabel = sizesForColor.length > 1 ? selectedSize : "";
+  const photoSize = photo?.sizes.find((s) => s.key === selectedSize) ?? null;
 
   // URL for the designer with product context pre-loaded
   // The designer and the Minták page take the same product parameters.
@@ -141,14 +151,16 @@ export default function ProductDetails({
               title: `Így készül a ${processNoun(product.category)}`,
               steps: [
                 // Only the choices this product offers.
-                colors.length > 1 && sizesForColor.length > 1
+                photo
+                  ? "Méret kiválasztása"
+                  : colors.length > 1 && sizesForColor.length > 1
                   ? "Szín és méret kiválasztása"
                   : colors.length > 1
                     ? "Szín kiválasztása"
                     : sizesForColor.length > 1
                       ? "Méret kiválasztása"
                       : "Termék kiválasztása",
-                "Tervezés a Tervezőben",
+                photo ? "Kép feltöltése és elrendezése a Tervezőben" : "Tervezés a Tervezőben",
                 "Gyártás és szállítás",
               ],
             }
@@ -181,7 +193,14 @@ export default function ProductDetails({
         </div>
       )}
 
-      <OptionLabel label="Méret" />
+      <OptionLabel
+        label="Méret"
+        aside={
+          photoSize ? (
+            <span className={OPTION_ASIDE_CLASS}>{photoSizeDetail(photoSize)}</span>
+          ) : undefined
+        }
+      />
       <div className="flex flex-wrap gap-2">
         {sizesForColor.map((size) => (
           <button
@@ -196,6 +215,14 @@ export default function ProductDetails({
         ))}
       </div>
       {selectedVariant && <StockLine inStock={isInStock} sizeLabel={sizeLabel} />}
+      {orderFormSizes.length > 0 && (
+        <p className="mt-1.5 text-[13px] text-muted">
+          Nagyobb méret ({orderFormSizes.join(", ")})?{" "}
+          <Link href="/megrendelo-lap" className="font-semibold text-brand-blue hover:underline">
+            Kérd a megrendelő lapon
+          </Link>
+        </p>
+      )}
 
       <DetailActions
         addDisabled={!isInStock || !selectedVariant}
@@ -220,7 +247,10 @@ export default function ProductDetails({
         }}
         // Only for products that have a designer mockup
         designerHref={product.mockupType ? designerUrl : null}
-        motifsHref={motifsUrl}
+        // A photo product is the customer's picture: no plain add to cart, no motifs.
+        designRequired={photo !== null}
+        designDisabled={!isInStock || !selectedVariant}
+        motifsHref={photo ? null : motifsUrl}
       />
     </ProductDetailLayout>
   );

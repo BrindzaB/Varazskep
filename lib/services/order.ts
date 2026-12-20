@@ -236,7 +236,14 @@ export async function getOrderById(orderId: string) {
   return prisma.order.findUnique({
     where: { id: orderId },
     include: {
-      items: { orderBy: { position: "asc" }, include: { design: true } },
+      items: {
+        orderBy: { position: "asc" },
+        include: {
+          design: true,
+          // Photo products: the admin shows the production size from the variant's size.
+          variant: { select: { size: true, product: { select: { mockupType: true } } } },
+        },
+      },
       design: true, // LEGACY single-item orders
       attachments: { orderBy: { createdAt: "asc" } },
     },

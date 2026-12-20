@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase", () => ({
   BUCKET_DESIGNS: "designs",
 }));
 
-import { buildSvgFromObjects, buildDesignSvg } from "@/lib/services/design";
+import { buildSvgFromObjects, buildDesignSvg, printSourceOf } from "@/lib/services/design";
 
 // ── buildSvgFromObjects ───────────────────────────────────────────────────────
 
@@ -126,9 +126,66 @@ describe("buildSvgFromObjects", () => {
   it("skips unknown object types silently", () => {
     const objects = [{ type: "rect", left: 100, top: 100 }];
     const svg = buildSvgFromObjects(objects, 0, 0, 500, 600);
-    // Should still be a valid SVG but contain no user elements beyond the background rect
+    // Still a valid SVG, with no user elements: only the print area crop frame (in defs).
     expect(svg).toContain("<svg");
-    expect(svg).not.toContain("<rect x=");
+    expect(svg.replace(/<defs>[\s\S]*?<\/defs>/, "")).not.toContain("<rect");
+    expect(svg).not.toContain("clip-path=");
+  });
+});
+
+// ── Production export: real size, crop, original images ───────────────────────
+
+const BASE = "https://x.supabase.co/storage/v1/object/public/designs/";
+const UUID = "3f2b6c1e-9a7d-4c2e-8b1f-0a9d8c7b6e5f";
+
+describe("production SVG options", () => {
+  const photo = {
+    type: "Image",
+    src: `${BASE}uploads/${UUID}-display.jpg`,
+    _printSrc: `${BASE}uploads/${UUID}.jpg`,
+    left: 250,
+    top: 300,
+    width: 2500,
+    height: 1875,
+    scaleX: 0.3,
+    scaleY: 0.3,
+  };
+
+  it("states the real size in mm and keeps the px viewBox", () => {
+    const svg = buildSvgFromObjects([photo], 55, 38, 390, 524.4, {
+      printAreaCm: { width: 35.7, height: 48 },
+    });
+    expect(svg).toContain('width="357mm" height="480mm"');
+    expect(svg).toContain('viewBox="55 38 390 524.4"');
+  });
+
+  it("crops the objects at the print area", () => {
+    const svg = buildSvgFromObjects([photo], 55, 38, 390, 524.4);
+    expect(svg).toContain('<clipPath id="print-area"><rect x="55" y="38" width="390" height="524.4"/>');
+    expect(svg).toContain('<g clip-path="url(#print-area)">');
+  });
+
+  it("links the original upload instead of the display copy", () => {
+    const svg = buildSvgFromObjects([photo], 0, 0, 500, 600, { uploadBase: BASE });
+    expect(svg).toContain(`href="${BASE}uploads/${UUID}.jpg"`);
+    expect(svg).not.toContain("-display");
+  });
+
+  it("ignores a _printSrc that is not one of our uploads", () => {
+    expect(printSourceOf({ src: "a.jpg", _printSrc: "https://evil.example/x.jpg" }, BASE)).toBe("a.jpg");
+    expect(printSourceOf({ src: "a.jpg", _printSrc: `${BASE}previews/${UUID}.jpg` }, BASE)).toBe("a.jpg");
+    expect(printSourceOf({ src: "a.jpg", _printSrc: `${BASE}uploads/${UUID}-display.jpg` }, BASE)).toBe("a.jpg");
+    expect(printSourceOf({ src: "a.jpg", _printSrc: `${BASE}uploads/${UUID}.jpg` }, null)).toBe("a.jpg");
+  });
+
+  it("scales a two-sided design to mm as a whole", () => {
+    const text = { type: "IText", text: "x", left: 250, top: 280 };
+    const svg = buildDesignSvg(
+      { front: [text], back: [text], printAreaPx: { left: 0, top: 0, width: 300, height: 400 } },
+      { printAreaCm: { width: 30, height: 40 } }
+    );
+    // (300 × 2 + 16 gap) px at 0.1 cm/px; (400 + 28 label) px.
+    expect(svg).toContain('width="616mm" height="428mm"');
   });
 });
 
