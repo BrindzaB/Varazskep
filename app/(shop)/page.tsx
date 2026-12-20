@@ -37,6 +37,13 @@ const EXTRA_PRINTS = [
   { category: "polo-shirts", label: "Galléros póló" },
   { category: "gym-bags", label: "Tornazsák" },
 ];
+// Local photo products (canvas print, puzzle) in the same row, after the Malfini ones:
+// a fixed photo, leading to the category's landing page once one is active, until then
+// to the Termékek page on that category. `category` is the admin's category name.
+const LOCAL_PRINTS = [
+  { category: "Puzzle", label: "Puzzle", image: "/images/Termekek_puzzle.jpg" },
+  { category: "Vászonkép", label: "Vászonkép", image: "/images/Termekek_vaszonkep.jpg" },
+];
 
 // The three tiles of the second category row share one size.
 const SMALL_TILE = "aspect-square lg:col-span-4 lg:aspect-auto lg:h-[320px] xl:h-[370px] 2xl:h-[440px]";
@@ -83,6 +90,9 @@ export default async function HomePage() {
       }),
     )
   ).filter((p): p is AvailablePrint => p !== null);
+  for (const { category, label, image } of LOCAL_PRINTS) {
+    availablePrints.push({ href: await categoryHref("local", category), image, label });
+  }
 
   return (
     <>

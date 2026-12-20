@@ -19,6 +19,7 @@ import ProductDetailLayout, {
   OPTION_ASIDE_CLASS,
   OptionLabel,
   ProductDetailPhoto,
+  type PhotoView,
   StockLine,
   sizeClass,
   swatchClass,
@@ -68,6 +69,8 @@ export default function ProductDetails({
   const [displayImageUrl, setDisplayImageUrl] = useState(
     colorImages[colors[0] ?? ""] ?? product.imageUrl ?? null,
   );
+  // Which photo is shown: "main" (the colour's or the product's photo) or a gallery index.
+  const [view, setView] = useState("main");
 
   // Sizes available for the selected color, always in S→XXL order
   const sizesForColor = sortLocalSizes(
@@ -84,7 +87,24 @@ export default function ProductDetails({
     setSelectedSize(firstSize);
     const img = colorImages[color];
     if (img) setDisplayImageUrl(img);
+    setView("main");
   }
+
+  // The main photo first, then the admin's gallery photos, as a thumbnail strip (the
+  // Malfini garments' front / back / side views); no strip without gallery photos.
+  const gallery = product.galleryImages.filter((url) => url !== displayImageUrl);
+  const views: PhotoView[] = displayImageUrl
+    ? [
+        { key: "main", label: product.name, thumbUrl: displayImageUrl, thumbOnly: true },
+        ...gallery.map((url, i) => ({
+          key: `gallery-${i}`,
+          label: `${product.name} – ${i + 2}. kép`,
+          thumbUrl: url,
+          thumbOnly: true,
+        })),
+      ]
+    : [];
+  const shownImageUrl = views.find((v) => v.key === view)?.thumbUrl ?? displayImageUrl;
 
   // The specific variant matching the current selection
   const selectedVariant =
@@ -136,10 +156,13 @@ export default function ProductDetails({
       priceNote={sizeLabel ? `${sizeLabel} méret` : undefined}
       photo={
         <ProductDetailPhoto
-          imageUrl={displayImageUrl}
+          imageUrl={shownImageUrl}
           alt={product.name}
           fit="cover"
           popular={popular}
+          views={views}
+          activeView={views.some((v) => v.key === view) ? view : "main"}
+          onViewChange={setView}
         />
       }
       features={features}

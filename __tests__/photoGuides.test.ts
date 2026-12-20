@@ -45,12 +45,11 @@ describe("photoGuideGeometry — canvas print", () => {
 });
 
 describe("photoGuideGeometry — puzzle", () => {
-  it("uses the whole print area as the board, with a 1 cm safe margin", () => {
-    const { g, geo } = guides("puzzle", "A4", "portrait");
-    const pxPerCm = g.printArea.width / g.printAreaCm.width;
+  it("uses the whole print area as the board, without a safe margin", () => {
+    const { geo } = guides("puzzle", "A4", "portrait");
     expect(geo.wrapPx).toBe(0);
     expect(geo.face).toEqual(geo.print);
-    expect(geo.safe!.left - geo.face.left).toBeCloseTo(pxPerCm, 9);
+    expect(geo.safe).toBeNull();
     expect(geo.edgeDepthPx).toBe(0);
   });
 
