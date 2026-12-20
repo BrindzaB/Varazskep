@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   updateProduct,
   toggleProductActive,
+  hasQuotePricedVariant,
   deleteProduct,
 } from "@/lib/services/product";
 import { verifyAdminToken, COOKIE_NAME } from "@/lib/auth/jwt";
@@ -32,6 +33,17 @@ export async function PATCH(
       return NextResponse.json({ error: "Name and slug are required" }, { status: 400 });
     }
 
+    // A 0 Ft variant would be sold for nothing once the product reaches the webshop.
+    if (body.orderFormOnly !== true && (await hasQuotePricedVariant(params.id))) {
+      return NextResponse.json(
+        {
+          error:
+            "A terméknek van 0 Ft-os (árajánlat alapján) változata, ezért csak megrendelő lapos maradhat. Előbb adj meg árat minden változatnak.",
+        },
+        { status: 400 }
+      );
+    }
+
     const updated = await updateProduct(params.id, {
       name: body.name.trim(),
       slug: body.slug.trim(),
@@ -40,6 +52,7 @@ export async function PATCH(
       category: body.category?.trim() || null,
       mockupType: body.mockupType || null,
       active: body.active ?? true,
+      orderFormOnly: body.orderFormOnly === true,
     });
     revalidateStorefront();
     return NextResponse.json(updated);

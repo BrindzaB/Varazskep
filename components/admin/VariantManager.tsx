@@ -22,6 +22,8 @@ interface Props {
   // Photo products (canvas print, puzzle): the only sizes allowed, with labels. Null for
   // other products, whose sizes are free text.
   sizeOptions?: { key: string; label: string }[] | null;
+  // Order-form-only products may use 0 Ft, meaning "árajánlat alapján".
+  quotePriceAllowed?: boolean;
 }
 
 // Number fields are edited as strings so inputs can be cleared while typing.
@@ -71,6 +73,7 @@ interface VariantPayload {
 function parseRow(
   r: RowState,
   sizeOptions: { key: string }[] | null,
+  quotePriceAllowed: boolean,
 ): { ok: true; value: VariantPayload } | { ok: false; error: string } {
   const color = r.color.trim();
   const size = r.size.trim();
@@ -84,8 +87,13 @@ function parseRow(
   }
 
   const price = Number(r.price);
-  if (!Number.isInteger(price) || price <= 0) {
-    return { ok: false, error: "Az ár pozitív egész szám legyen (Ft)." };
+  if (!Number.isInteger(price) || price < (quotePriceAllowed ? 0 : 1)) {
+    return {
+      ok: false,
+      error: quotePriceAllowed
+        ? "Az ár nem negatív egész szám legyen (Ft); 0 = árajánlat alapján."
+        : "Az ár pozitív egész szám legyen (Ft).",
+    };
   }
 
   const stock = r.stock === "" ? 0 : Number(r.stock);
@@ -113,6 +121,7 @@ export default function VariantManager({
   initialVariants,
   colorSuggestions,
   sizeOptions = null,
+  quotePriceAllowed = false,
 }: Props) {
   const [rows, setRows] = useState<Row[]>(() =>
     initialVariants.map((v) => ({
@@ -224,7 +233,7 @@ export default function VariantManager({
   async function saveRow(id: string) {
     const row = rows.find((r) => r.id === id);
     if (!row) return;
-    const parsed = parseRow(row.current, sizeOptions);
+    const parsed = parseRow(row.current, sizeOptions, quotePriceAllowed);
     if (!parsed.ok) {
       setError(parsed.error);
       return;
@@ -280,7 +289,7 @@ export default function VariantManager({
   }
 
   async function addDraft() {
-    const parsed = parseRow(draft, sizeOptions);
+    const parsed = parseRow(draft, sizeOptions, quotePriceAllowed);
     if (!parsed.ok) {
       setError(parsed.error);
       return;
@@ -366,7 +375,7 @@ export default function VariantManager({
                     <td className="py-2 pr-3">
                       <input
                         type="number"
-                        min={1}
+                        min={quotePriceAllowed ? 0 : 1}
                         value={row.current.price}
                         onChange={(e) =>
                           updateRowField(row.id, "price", e.target.value)
@@ -455,7 +464,7 @@ export default function VariantManager({
             <label className="mb-1 block text-xs text-gray-500">Ár (Ft)</label>
             <input
               type="number"
-              min={1}
+              min={quotePriceAllowed ? 0 : 1}
               value={draft.price}
               onChange={(e) => setDraft({ ...draft, price: e.target.value })}
               placeholder="pl. 4990"
@@ -579,6 +588,14 @@ export default function VariantManager({
         színezhető termékeknél (pl. póló, bögre) használj a felkínált listából
         ismert színnevet. A súly üresen hagyva 500 g-mal számol a szállítás.
       </p>
+
+      {quotePriceAllowed && (
+        <p className="mt-2 text-xs text-gray-500">
+          Megrendelő lapos termék: a „Szín” mezőbe a típus kerül (pl. Kétoldalas, PVC 5 mm),
+          a 0 Ft-os ár jelentése „árajánlat alapján”. Négyzetméteres termékeknél az ár 1 m²-re
+          vonatkozik, a pontos méretet a vevő a megrendelés szövegében adja meg.
+        </p>
+      )}
 
       {sizeOptions && (
         <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-600">

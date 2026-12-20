@@ -50,6 +50,7 @@ export default async function EditProductPage({
               category: product.category ?? "",
               mockupType: product.mockupType ?? "",
               active: product.active,
+              orderFormOnly: product.orderFormOnly,
             }}
           />
         </div>
@@ -86,6 +87,7 @@ export default async function EditProductPage({
             }))}
             colorSuggestions={Object.keys(COLOR_MAP)}
             sizeOptions={photoSizeOptions(product.mockupType)}
+            quotePriceAllowed={product.orderFormOnly}
           />
         </div>
       </main>

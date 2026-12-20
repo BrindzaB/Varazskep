@@ -13,6 +13,7 @@ export interface ProductFormValues {
   category: string;
   mockupType: string;
   active: boolean;
+  orderFormOnly: boolean;
 }
 
 interface Props {
@@ -37,6 +38,7 @@ const DEFAULT_VALUES: ProductFormValues = {
   category: "",
   mockupType: "",
   active: true,
+  orderFormOnly: false,
 };
 
 export default function ProductForm({
@@ -303,6 +305,27 @@ export default function ProductForm({
         <label htmlFor="active" className="text-sm font-medium text-gray-700">
           Aktív (látható a webshopban)
         </label>
+      </div>
+
+      <div>
+        <div className="flex items-center gap-2">
+          <input
+            id="orderFormOnly"
+            name="orderFormOnly"
+            type="checkbox"
+            checked={values.orderFormOnly}
+            onChange={handleChange}
+            className="w-4 h-4 rounded border-gray-300"
+          />
+          <label htmlFor="orderFormOnly" className="text-sm font-medium text-gray-700">
+            Csak megrendelő lapon rendelhető
+          </label>
+        </div>
+        <p className="text-xs text-gray-500 mt-1 ml-6">
+          Nincs termékoldala, nem tervezhető és nem tehető kosárba; a vevő a megrendelő
+          lapon választhatja ki, az árat egyedileg egyeztetitek. A tervező sablon ilyenkor
+          nem számít.
+        </p>
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}

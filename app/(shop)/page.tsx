@@ -8,6 +8,8 @@ import { storeJsonLd, websiteJsonLd } from "@/lib/seo";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import { productsCategoryHref } from "@/lib/shop/productList";
 import { getCategoryLandingCard, getCategoryLandingHref } from "@/lib/services/landingPages";
+import { getOrderFormOnlyCards } from "@/lib/services/product";
+import { orderFormProductHref } from "@/lib/orderForm/links";
 import {
   STORE_ADDRESS,
   STORE_ADDRESS_NOTE,
@@ -93,6 +95,13 @@ export default async function HomePage() {
   for (const { category, label, image } of LOCAL_PRINTS) {
     availablePrints.push({ href: await categoryHref("local", category), image, label });
   }
+  // Then the order-form-only products (Admin → Termékek), each opening the order form
+  // with itself already chosen.
+  const customPrints: AvailablePrint[] = (await getOrderFormOnlyCards()).map((p) => ({
+    href: orderFormProductHref(p.id),
+    image: p.imageUrl ?? "",
+    label: p.name,
+  }));
 
   return (
     <>
@@ -233,7 +242,7 @@ export default async function HomePage() {
       <div className="overflow-x-clip">
       <div className="mx-auto max-w-wide px-4">
         <div className="pt-11 sm:pt-16 2xl:pt-24">
-          <MorePrintsScroller available={availablePrints} bleed />
+          <MorePrintsScroller available={availablePrints} custom={customPrints} bleed />
         </div>
 
         <section className="grid gap-2.5 pb-10 pt-7 sm:gap-4 sm:pb-16 sm:pt-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] 2xl:gap-5">

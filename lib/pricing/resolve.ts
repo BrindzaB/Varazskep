@@ -161,8 +161,9 @@ function grossFor(costNetHuf: number, settings: PricingSettings): number {
  * Authoritative sale data for one local variant, straight from the DB (never from the
  * request). Lives here so the checkout resolves both product sources through one module.
  * - `priceHuf`: the admin-entered gross price, used verbatim (no markup on local products).
- * - `sellable`: false for a photo product size that is sold through the order form only
- *   (canvas A1/A0, puzzle A3+) or missing from its template. An old cart or a crafted
+ * - `sellable`: false for an order-form-only product, and for a photo product size that
+ *   is sold through the order form only (canvas A1/A0, puzzle A3+) or missing from its
+ *   template. An old cart or a crafted
  *   request must not be able to pay for one online.
  * - `requiresDesign`: photo products are sold "with your picture"; a blank canvas or
  *   puzzle is not a product.
@@ -175,13 +176,17 @@ export async function resolveLocalVariantSale(variantId: string): Promise<{
 } | null> {
   const variant = await prisma.variant.findUnique({
     where: { id: variantId },
-    select: { price: true, size: true, product: { select: { mockupType: true } } },
+    select: {
+      price: true,
+      size: true,
+      product: { select: { mockupType: true, orderFormOnly: true } },
+    },
   });
   if (!variant) return null;
   const mockupType = variant.product.mockupType;
   return {
     priceHuf: variant.price,
-    sellable: isShopSize(mockupType, variant.size),
+    sellable: !variant.product.orderFormOnly && isShopSize(mockupType, variant.size),
     requiresDesign: getPhotoProduct(mockupType) !== null,
   };
 }

@@ -25,6 +25,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       category: body.category?.trim() || null,
       mockupType: body.mockupType || null,
       active: body.active ?? true,
+      orderFormOnly: body.orderFormOnly === true,
     });
     revalidateStorefront();
     return NextResponse.json(product, { status: 201 });

@@ -18,6 +18,11 @@ export interface OrderFormProduct {
   name: string; // display name, also stored on the order line
   group: string; // dropdown group, e.g. "Ruházat"
   colors: OrderFormColor[];
+  // Order-form-only products keep their type (e.g. "Kétoldalas") in the colour field, so
+  // the form labels it "Típus"; default "Szín". With a single choice ("Alap") the field
+  // is hidden and the choice preselected.
+  optionLabel?: string;
+  optionHidden?: boolean;
 }
 
 export interface OrderFormLineInput {

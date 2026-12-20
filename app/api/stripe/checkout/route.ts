@@ -209,10 +209,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           { status: 400 }
         );
       }
-      // Photo product sizes sold only through the order form (canvas A1/A0, puzzle A3+).
+      // Order-form-only products, and photo product sizes sold only through the order
+      // form (canvas A1/A0, puzzle A3+).
       if (!sale.sellable) {
         return NextResponse.json(
-          { error: `A(z) ${item.productName} ebben a méretben csak a megrendelő lapon rendelhető. Kérjük, távolítsd el a kosárból.` },
+          { error: `A(z) ${item.productName} ebben a változatban csak a megrendelő lapon rendelhető. Kérjük, távolítsd el a kosárból.` },
           { status: 400 }
         );
       }
