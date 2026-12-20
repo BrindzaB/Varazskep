@@ -7,7 +7,7 @@ import ProductCard from "@/components/shop/ProductCard";
 import JsonLd from "@/components/seo/JsonLd";
 import { CARD_SHADOW } from "@/components/shop/productCardStyles";
 import ClosedFaqHeight from "@/components/shop/ClosedFaqHeight";
-import { getStorefrontCardsByCodes } from "@/lib/malfini/catalog";
+import { getStorefrontCards, getStorefrontCardsByCodes } from "@/lib/malfini/catalog";
 import { MALFINI_CATEGORY_LABELS, malfiniCategoryKey } from "@/lib/malfini/categoryConfig";
 import { getMalfiniPriceMap } from "@/lib/pricing/resolve";
 import { getActiveProducts } from "@/lib/services/product";
@@ -56,14 +56,23 @@ function categoryLabel(page: LandingPageRecord): string {
 
 // The products marked popular in the admin (Termékek → Népszerű termékek) that belong to
 // this page's category, in the admin's order. Gone or inactive products are skipped.
+// None when the category sells a single product (a pillow, a tote bag, a canvas print):
+// a "popular" pick from one product is no pick, whether or not the admin listed it.
 async function loadPopular(page: LandingPageRecord) {
+  const none = { malfini: [], local: [] };
   const popularKeys = await getPopularProductKeys();
 
   if (page.categoryKind === "malfini") {
+    const inCategory = (await getStorefrontCards()).filter(
+      (p) =>
+        malfiniCategoryKey(p) === page.category &&
+        matchesGender(p.genderCode, page.gender ?? "Összes"),
+    );
+    if (inCategory.length <= 1) return none;
     const codes = popularKeys
       .filter((k) => k.startsWith("malfini:"))
       .map((k) => k.slice("malfini:".length));
-    if (codes.length === 0) return { malfini: [], local: [] };
+    if (codes.length === 0) return none;
     const products = (await getStorefrontCardsByCodes(codes)).filter(
       (p) =>
         malfiniCategoryKey(p) === page.category &&
@@ -85,8 +94,9 @@ async function loadPopular(page: LandingPageRecord) {
   const ids = popularKeys
     .filter((k) => k.startsWith("local:"))
     .map((k) => k.slice("local:".length));
-  if (ids.length === 0) return { malfini: [], local: [] };
+  if (ids.length === 0) return none;
   const active = await getActiveProducts();
+  if (active.filter((p) => p.category === page.category).length <= 1) return none;
   const local = ids
     .map((id) => active.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => p !== undefined && p.category === page.category);
